@@ -15,6 +15,12 @@ const SUBAGENT_SELECTION_MESSAGES = {
 export function resolveSubagentSelection(input: {
   profileSelection?: ModelSelection | null;
   parentSelection?: ModelSelection | null;
+  /**
+   * 模型方案 subtask 槽位缺省（specs/model-presets.md §5 注入点 5）：排在 profile 显式
+   * 之后、父继承之前——用户裁决（2026-12-03）subagent 缺省用子任务模型，profile 单独
+   * 指定仍然优先。缺席 = 既有父继承链不变。
+   */
+  defaultSelection?: ModelSelection;
   overrideSelection?: ModelSelection;
   resolveSelection?: (selection: ModelSelection) => EffectiveModelSelectionResult;
 }): { hasConcreteModel: boolean; selection: ModelSelection } {
@@ -25,10 +31,14 @@ export function resolveSubagentSelection(input: {
       ? input.resolveSelection
         ? input.resolveSelection(cloneModelSelection(explicit))
         : { effectiveSelection: explicit }
-      : { effectiveSelection: input.parentSelection ?? null };
+      : input.defaultSelection
+        ? input.resolveSelection
+          ? input.resolveSelection(cloneModelSelection(input.defaultSelection))
+          : { effectiveSelection: input.defaultSelection }
+        : { effectiveSelection: input.parentSelection ?? null };
   if (!result.effectiveSelection || result.selectionIssue) {
     const reason = result.selectionIssue ?? "selection-missing";
-    const requested = input.overrideSelection ?? explicit ?? input.parentSelection;
+    const requested = input.overrideSelection ?? explicit ?? input.defaultSelection ?? input.parentSelection;
     const identity = requested ? `; selection=${requested.providerId}/${requested.modelId}` : "";
     // 解析失败不能落回父模型，否则会悄悄改变用户显式指定的子任务模型。
     // 公共错误投影不读取结构化字段（只有 selectionIssue 时消费方看不到）；后台也只保留 message。

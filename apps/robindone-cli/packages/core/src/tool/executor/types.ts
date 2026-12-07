@@ -33,6 +33,7 @@ import type {
   SubagentRunOptions,
   ToolArtifactStorePort,
   OpsPanelRuntimePort,
+  ProjectEnvRuntimePort,
   TriggerRuntimePort,
   WorkerSessionIdentity,
   TraceContext,
@@ -120,6 +121,8 @@ export interface ToolExecutorOptions {
   triggerRuntimePort?: TriggerRuntimePort;
   /** 需求/审批/反馈面板端口（2026-11-24 MVP）：opsPanel/* 反向请求；缺席报错引导。 */
   opsPanelRuntimePort?: OpsPanelRuntimePort;
+  /** 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求；缺席报错引导。 */
+  projectEnvRuntimePort?: ProjectEnvRuntimePort;
   workflowSubmitPort?: WorkflowSubmitPort;
   /** actor 的升级端口；存在即为该会话注册 escalate。 */
   workflowEscalatePort?: WorkflowEscalatePort;
@@ -259,6 +262,8 @@ export interface ToolExecutorDeps {
   triggerRuntimePort?: TriggerRuntimePort;
   /** 需求/审批/反馈面板端口（2026-11-24 MVP）：opsPanel/* 反向请求；缺席报错引导。 */
   opsPanelRuntimePort?: OpsPanelRuntimePort;
+  /** 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求；缺席报错引导。 */
+  projectEnvRuntimePort?: ProjectEnvRuntimePort;
   workflowSubmitPort?: WorkflowSubmitPort;
   /** actor 的升级端口；存在即为该会话注册 escalate。 */
   workflowEscalatePort?: WorkflowEscalatePort;

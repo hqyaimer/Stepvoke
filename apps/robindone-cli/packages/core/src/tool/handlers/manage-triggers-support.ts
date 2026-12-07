@@ -345,7 +345,22 @@ export function normalizeConfig(
       : previous?.headed !== undefined
         ? { headed: previous.headed }
         : {}),
+    // 项目环境变量依赖声明（2026-12-03，specs/project-env-vars.md）：显式传值（含空
+    // 数组 = 清空声明）优先；update 缺席沿用旧值。key 归一化在这里收口（trim + 大写、
+    // 去重），合法性（pattern/禁用名）在变量写入侧由 shared validateProjectEnvKey 把关
+    // ——声明不要求变量已存在，先声明后填值是标准流。
+    ...(normalizeEnvKeysInput(input.envKeys) ??
+      (previous?.envKeys !== undefined ? { envKeys: previous.envKeys } : {})),
   };
+}
+
+/** envKeys 声明归一化：undefined → 不覆盖（沿用旧值）；数组 → trim+大写去重。 */
+function normalizeEnvKeysInput(
+  envKeys: string[] | undefined,
+): { envKeys: string[] } | undefined {
+  if (envKeys === undefined) return undefined;
+  const normalized = [...new Set(envKeys.map((key) => key.trim().toUpperCase()))];
+  return normalized.length > 0 ? { envKeys: normalized } : { envKeys: [] };
 }
 
 /** scheduled 模式 README 行内计划描述（cron/interval 的人类可读形态；schema superRefine

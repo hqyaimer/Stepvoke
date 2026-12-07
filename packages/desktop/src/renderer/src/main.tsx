@@ -75,9 +75,11 @@ function registerE2EStoreBridgesIfEnabled() {
   });
 }
 
-// 初始化主题：默认 Zai dark，后续由 useTheme hook 接管
+// 初始化主题：无已保存偏好时默认 Zai light，后续由 useTheme hook 接管。
+// 兜底值必须与 store 的缺省主题一致（第二十六批系统默认主题改浅色）：主窗口很快被 useTheme
+// 接管看不出差异，但不挂 useTheme 的独立窗口（如更新窗口）会一直停在这个兜底值上。
 {
-  const saved = localStorage.getItem("robindone-theme") || "zai-dark";
+  const saved = localStorage.getItem("robindone-theme") || "zai-light";
   const resolved =
     saved === "system"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches

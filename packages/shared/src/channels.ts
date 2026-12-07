@@ -124,6 +124,8 @@ export const ServiceChannels = {
   TaskGroups: "task-groups",
   /** RobinDone 触发器引擎（host 常驻服务：调度/脚本/webhook/会话路由，2026-11-19 设计） */
   TriggerEngine: "trigger-engine",
+  /** 项目环境变量表（2026-12-03，specs/project-env-vars.md：读写/依赖解析，specs 正身） */
+  ProjectEnv: "project-env",
   RemoteProjects: "remote-projects",
   /** 手机远端 attachment 的窗口目录；原 project 继续属于工作区。 */
   WindowProject: "window-project",

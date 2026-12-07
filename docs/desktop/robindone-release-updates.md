@@ -50,7 +50,9 @@ RobinDone 的方案：**静态 manifest（latest\*.yml）+ GitHub Release 附件
    **唯一事实源**，发布流水线把它用在两处：①注入各平台 latest.yml 的 `releaseNotes`
    （及 `releaseNotesByLocale`）字段，随应用内更新弹窗展示；②作为 GitHub Release 页正文
    （缺失时 Release 页退回 `--generate-notes` 的 changelog 链接形态，弹窗无说明区块——
-   都不是故障）。说明用 markdown，首个 `# ` 标题会成为弹窗说明区的标题。
+   都不是故障）。说明用 markdown，首个 `# ` 标题会成为弹窗说明区的标题——**标题行保留在
+   文件首行**：2026-11-29 起客户端在 `payload.title` 取自该行时自动把它从正文剥离（更新弹窗 /
+   入口 hover / 安装后说明三个展示面只渲染一次标题；Release 页仍用整份文件，不受影响）。
 3. `git tag v0.x.y && git push origin v0.x.y` → 触发 `.github/workflows/release.yml`：
    - **build 矩阵**：`windows-latest`(win-x64)、`macos-latest`(mac-arm64)、`macos-15-intel`(mac-x64)、
      `ubuntu-latest`(linux-x64)；各跑 `pnpm bundle:desktop -- --os <os> --arch <arch>`。
@@ -113,6 +115,17 @@ release.yml 已改为 `find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +` 全清�
 `--robindone-update-feed-url http://127.0.0.1:8000/windows-x86_64/latest.yml`
 （调试输入只在非打包态生效）把更新器指过去，把测试包版本调低一档即可完整走一遍检测 → 弹窗 →
 下载 → 安装。`packages/desktop/dev-app-update.yml` 是 electron-updater dev 初始化的配套占位。
+
+### 独立更新窗口高度与说明区（2026-11-29 修订）
+
+更新提示是独立 `BrowserWindow`（`windowKind=update-status`），**高度由 main 按状态固定、宽度 512**：
+`resolveUpdateStatusWindowHeight`（`packages/desktop/src/main/index.ts`）——下载中 224；发现新版本
+205、已就绪 170 是上游"无说明"口径，状态携带 `releaseNotes` 时各追加
+`UPDATE_STATUS_WINDOW_RELEASE_NOTES_EXTRA_HEIGHT`（330）。renderer 侧 `UpdateStatusDialog` 的
+`edgeToEdge` 说明区填满中间网格行后内部滚动，高度数值与那边的手写样式一一对应（标签行 16 +
+间距 6 + 面板 288 + 网格间距 20）——**改说明区样式必须同步改这个常量**，否则重现 v0.0.5 的
+"说明被底部按钮盖住"。2026-11-29 实测教训：第二十六批加说明面板时只改了 UI，窗口高度与网格
+行模板没跟（详见 progress.md 第三十二批）。
 
 ## 强制升级（最低可用版本）
 

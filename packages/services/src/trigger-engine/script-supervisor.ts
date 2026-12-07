@@ -108,6 +108,15 @@ export interface ScriptSupervisorCallbacks {
     headed: boolean,
   ): Promise<{ ok: true; cdpEndpoint: string } | { ok: false; error: string }>;
   releaseBrowser?(workspacePath: string, profile: string): Promise<void>;
+  /**
+   * 项目环境变量解析（2026-12-03，specs/project-env-vars.md；引擎注入：中央库读值 +
+   * 机密解密 + workspacePath→projectId 映射）。缺席 = 项目环境变量未接线（测试/headless）：
+   * envKeys 声明不注入、不参与可用性判定（旧行为，存量触发器零回归）。
+   */
+  resolveProjectEnv?(
+    workspacePath: string,
+    envKeys: string[],
+  ): Promise<{ vars: Record<string, string>; missingKeys: string[] }>;
 }
 
 export interface ScriptWorkspaceSnapshot {
@@ -116,6 +125,12 @@ export interface ScriptWorkspaceSnapshot {
   triggers: TriggerEntry[];
   /** 本地 webhook 服务基址（脚本 env 透传 ROBINDONE_WEBHOOK_BASE_URL）。 */
   webhookBaseUrl?: string;
+  /**
+   * 本轮 reconcile 携带的待处理环境变量变更 key（2026-12-03，specs/project-env-vars.md
+   * §5；env 服务防抖路径传入并消费）。依赖命中这些 key 的常驻脚本重启吃新值；5s 轮询
+   * 路径不带本字段（不消费不扰动，避免连续编辑窗口内按中间态重启）。
+   */
+  envChangeKeys?: string[];
 }
 
 /**
@@ -390,14 +405,41 @@ export class TriggerScriptSupervisor {
       const want = desired.get(key);
       const stillActive =
         want !== undefined && want.entry.status === "active" && want.entry.config.kind === "script";
-      let changeReason: "config-changed" | "script-changed" | undefined;
+      let changeReason:
+        | "config-changed"
+        | "script-changed"
+        | "env-invalid"
+        | "env-changed"
+        | undefined;
       if (stillActive && want !== undefined && running.mode === "resident") {
         if (running.signature !== signatureOf(want.entry)) {
           changeReason = "config-changed";
         } else {
           // 脚本内容热重载（2026-11-23）：主 entry 文件 mtime/size 变化 → 重启读新代码。
           const stamp = await contentStampOf(want.snapshot, want.entry);
-          if (running.contentStamp !== stamp) changeReason = "script-changed";
+          if (running.contentStamp !== stamp) {
+            changeReason = "script-changed";
+          } else {
+            // 项目环境变量（2026-12-03，specs/project-env-vars.md §5.1）：依赖转无效 →
+            // 停（「不可用」派生态，specs §4.2）；依赖命中本轮变更 key → 重启吃新值
+            // （裁决 3：只有依赖被改的脚本才重启）。解析失败 fail-open（不因 env 服务
+            // 抖动把脚本停掉）。
+            const envKeys =
+              want.entry.config.kind === "script" ? (want.entry.config.envKeys ?? []) : [];
+            if (envKeys.length > 0) {
+              const resolution = await this.resolveEnvGuarded(want.snapshot.workspacePath, envKeys);
+              if (resolution !== null) {
+                if (resolution.missingKeys.length > 0) {
+                  changeReason = "env-invalid";
+                } else {
+                  const changedKeys = want.snapshot.envChangeKeys;
+                  if (changedKeys !== undefined && changedKeys.some((k) => envKeys.includes(k))) {
+                    changeReason = "env-changed";
+                  }
+                }
+              }
+            }
+          }
         }
       }
       if (!stillActive || changeReason !== undefined) {
@@ -412,6 +454,22 @@ export class TriggerScriptSupervisor {
       if (want.entry.status !== "active") continue;
       if (want.entry.config.kind === "script" && want.entry.config.runMode === "scheduled")
         continue;
+      // 项目环境变量「不可用」门（2026-12-03，specs/project-env-vars.md §4.2）：依赖无效
+      // 不拉起。只打日志不记审计——本门每轮 5s 轮询都会重复走到，记审计会刷屏；不可用
+      // 状态经快照投影 missingEnvKeysByTrigger 对 UI 可见（徽章 + 悬浮提示）。
+      {
+        const envKeys =
+          want.entry.config.kind === "script" ? (want.entry.config.envKeys ?? []) : [];
+        if (envKeys.length > 0) {
+          const resolution = await this.resolveEnvGuarded(want.snapshot.workspacePath, envKeys);
+          if (resolution !== null && resolution.missingKeys.length > 0) {
+            this.callbacks.log(
+              `script start skipped (missing env keys: ${resolution.missingKeys.join(", ")}): ${key}`,
+            );
+            continue;
+          }
+        }
+      }
       const backoff = this.backoffUntil.get(key);
       if (backoff !== undefined) {
         if (want.entry.consecutiveFailures === 0) {
@@ -439,6 +497,26 @@ export class TriggerScriptSupervisor {
         continue;
       }
       await this.startProcess(want.snapshot, want.entry);
+    }
+  }
+
+  /**
+   * env 解析的守卫包装（reconcile 双门用）：回调缺席或解析失败返回 null（fail-open——
+   * 门控不因 env 服务抖动把脚本停掉/拦下）。startProcess 的注入路径不走本包装：
+   * 解析失败显式中止 spawn（错误可见、下轮自然重试），不静默注入空值。
+   */
+  private async resolveEnvGuarded(
+    workspacePath: string,
+    envKeys: string[],
+  ): Promise<{ vars: Record<string, string>; missingKeys: string[] } | null> {
+    if (this.callbacks.resolveProjectEnv === undefined) return null;
+    try {
+      return await this.callbacks.resolveProjectEnv(workspacePath, envKeys);
+    } catch (error) {
+      this.callbacks.log(
+        `project env resolution failed (fail-open): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
     }
   }
 
@@ -575,6 +653,49 @@ export class TriggerScriptSupervisor {
         undefined,
       );
       return;
+    }
+
+    // 项目环境变量注入（2026-12-03，specs/project-env-vars.md §4.3）：仅声明的 envKeys
+    // 叠加进 plan.env（声明即契约；引擎保留名在变量写入侧已禁，叠加无冲突）。缺失/
+    // 解析失败中止本次 spawn：记审计不记崩溃——配置缺失是环境问题不是脚本故障（熔断
+    // 计数不适用），reconcile 下轮自然重试，补齐后自动拉起。
+    if (
+      entry.config.envKeys !== undefined &&
+      entry.config.envKeys.length > 0 &&
+      this.callbacks.resolveProjectEnv !== undefined
+    ) {
+      let envResolution: { vars: Record<string, string>; missingKeys: string[] };
+      try {
+        envResolution = await this.callbacks.resolveProjectEnv(
+          snapshot.workspacePath,
+          entry.config.envKeys,
+        );
+      } catch (error) {
+        this.callbacks.log(
+          `spawn aborted (project env resolution failed): ${entry.id} — ${error instanceof Error ? error.message : String(error)}`,
+        );
+        void this.callbacks
+          .audit(snapshot.workspacePath, entry.id, {
+            action: "spawn-aborted",
+            reason: "env-resolution-failed",
+          })
+          .catch(() => undefined);
+        return;
+      }
+      if (envResolution.missingKeys.length > 0) {
+        this.callbacks.log(
+          `spawn aborted (missing env keys: ${envResolution.missingKeys.join(", ")}): ${entry.id}`,
+        );
+        void this.callbacks
+          .audit(snapshot.workspacePath, entry.id, {
+            action: "spawn-aborted",
+            reason: "env-missing",
+            missingKeys: envResolution.missingKeys,
+          })
+          .catch(() => undefined);
+        return;
+      }
+      Object.assign(plan.env, envResolution.vars);
     }
 
     // 启动日志按 mode 分变体（2026-11-25 真机反馈：scheduled 走本路径时打"resident"

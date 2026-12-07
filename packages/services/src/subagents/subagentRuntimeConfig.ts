@@ -9,6 +9,7 @@ import {
   workerRegistryFileName,
   workerRegistrySchema,
   type AgentProfile,
+  type ModelSelection,
   type SubagentRuntimeConfig,
   type SubagentRuntimeState,
   type WorkerRegistry,
@@ -30,6 +31,15 @@ interface ConfigReader {
   readUserRoot(): Promise<string>;
   readStatePath(): Promise<string>;
   readState(path: string): Promise<SubagentRuntimeState>;
+}
+
+/**
+ * 模型方案 subtask 槽位的实时读取钩子（specs/model-presets.md §5 注入点 5）：Host 在每次
+ * readRuntimeConfig（= 每个父轮）时解析当前方案的槽位并附加到 ready 快照——方案切换对下一
+ * 父轮派生的 subagent 生效。读取失败按缺席处理（subagent 维持父继承既有链），不阻断配置读取。
+ */
+interface PresetSubtaskReader {
+  readPresetSubtaskModelSelection(): Promise<ModelSelection | undefined>;
 }
 type Profiles = Map<string, ReturnType<typeof parseAgentProfileFromMarkdown>>;
 type Scope<T> = ReturnType<typeof createSubagentConfigScope<T>>;
@@ -178,7 +188,10 @@ const profiles = (documents: Profiles) =>
     .flatMap(([, parsed]) => (parsed.profile ? [parsed.profile] : []));
 
 /** Host 是解析结果的唯一 owner；每个父 turn 的 RPC 只复制已完成的内存 snapshot。 */
-export function createSubagentRuntimeConfigCache(reader: ConfigReader) {
+export function createSubagentRuntimeConfigCache(
+  reader: ConfigReader,
+  presetHooks?: PresetSubtaskReader,
+) {
   let disposed = false;
   let user: { path: string; scope: Scope<Profiles> } | undefined;
   let state: { path: string; scope: Scope<SubagentRuntimeState> } | undefined;
@@ -333,7 +346,20 @@ export function createSubagentRuntimeConfigCache(reader: ConfigReader) {
       }
       const snapshot = snapshots.get(key(workspace));
       if (!snapshot) throw new Error("Subagent runtime configuration is not prepared");
-      return structuredClone(snapshot);
+      const cloned = structuredClone(snapshot);
+      // 模型方案 subtask 槽位（specs/model-presets.md §5 注入点 5）：read 时实时附加，
+      // 不进缓存快照——方案切换即时反映到下一次父轮读取；失败按缺席（既有链），不阻断。
+      if (cloned.kind === "ready" && presetHooks?.readPresetSubtaskModelSelection) {
+        const presetSubtask = await presetHooks
+          .readPresetSubtaskModelSelection()
+          .catch((error) => {
+            logger.warn(undefined, "模型方案 subtask 槽位读取失败，本轮按缺席处理", error);
+            return undefined;
+          });
+        if (presetSubtask) cloned.presetSubtaskModelSelection = presetSubtask;
+        else delete cloned.presetSubtaskModelSelection;
+      }
+      return cloned;
     },
     dispose() {
       disposed = true;

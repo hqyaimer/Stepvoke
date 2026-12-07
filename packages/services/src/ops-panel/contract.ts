@@ -7,29 +7,36 @@ import {
   type OpsPanelWakeupRequest,
   type ProgressEntry,
   type ProgressView,
+  type ReviewItem,
+  type ReviewItemDecision,
 } from "@robindone/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 /**
- * 需求/审批/反馈面板服务（2026-11-24 MVP，RobinDoneOps dev/specs 对应需求说明）。
+ * 运营面板服务（2026-11-24 MVP；v2 2026-11-30 重定位，specs/requirements-approval-feedback-panel.md）。
  *
- * 三类管理原语的状态机 + 串行唤醒队列的 host 常驻服务：条目与队列状态落
- * tasks-index.sqlite（重启不丢）；唤醒经 OpsPanelDispatchPort 投到 master 主会话
- * （用户可旁观/可插话，不落隐藏触发器会话）。权限矩阵（需求 §4）在服务层强制：
- * user=UI 面（提需求/提反馈/批审批/读全部），master=工具面（起草审批/提反馈/处置/
- * 分诊/确认执行），worker=工具面（仅提反馈 + 只读自己提交的条目——数据/接口层过滤）。
+ * 面板 = 数据面：审核（对外内容人工签核，安全与审核专用）/ 反馈（下情上达）/ 进度账本
+ * （specs/progress-ledger.md）。一切决策与问询走会话（v2 裁决）——面板的智能体写入面只剩
+ * 打包送审与记录反馈。状态机 + 串行唤醒队列的 host 常驻服务：条目与队列状态落
+ * tasks-index.sqlite（ops_panel_work_items，0012 迁移；重启不丢）；唤醒经
+ * OpsPanelDispatchPort 投到系统订阅绑定会话。权限矩阵（specs §4）在服务层强制：
+ * user=UI 面（逐项判定审核/读全部），master=工具面（打包送审/提反馈/分诊/确认执行），
+ * worker=工具面（仅提反馈 + 只读自己提交的条目——数据/接口层过滤）。
  */
 
-/** master 执行确认后的 APP 决定值（复用批准/驳回词表，执行确认不改用户可见状态）。 */
-export type OpsApprovalDecision = "approved" | "rejected";
-
-/** REQ 处置结果四选一（需求 §2）。 */
-export type OpsRequirementOutcome = "accepted" | "rejected" | "suspended" | "converted_to_approval";
+/** 一次逐项判定（用户在审核弹窗给出；decisions 必须覆盖内容包全部项，specs §2）。 */
+export interface OpsReviewItemDecisionInput {
+  /** 内容项序号（1 起，创建时分配）。 */
+  index: number;
+  decision: ReviewItemDecision;
+  /** 逐项备注/驳回理由（可选）。 */
+  note?: string;
+}
 
 /** 一次串行唤醒投递的载荷（协议类型在 shared ops-panel 定义；此处 re-export 供装配面使用）。 */
 export type { OpsPanelWakeupRequest } from "@robindone/shared";
 
-/** 服务 → host 的唤醒投递端口（host 装配注入：解析 master 主会话 + sendPrompt）。 */
+/** 服务 → host 的唤醒投递端口（host 装配注入：解析系统订阅绑定会话 + sendPrompt）。 */
 export interface OpsPanelDispatchPort {
   dispatchOpsPanelWakeup(request: OpsPanelWakeupRequest): Promise<{ taskId: string }>;
 }
@@ -63,23 +70,23 @@ export interface OpsPanelProjectMetaPort {
   resolveProjectCreatedAtMs(params: { workspacePath: string }): Promise<number | null>;
 }
 
-/** master 代录需求/反馈时的来源标记（2026-11-24 录入与来源拆分）：author=来源、recordedBy=master。 */
+/** master 代录反馈时的来源标记（2026-11-24 录入与来源拆分）：author=来源、recordedBy=master。 */
 export type OpsEntryAuthorOverride = "user" | "master";
 
 export interface IOpsPanelService {
-  /** 面板整体视图（条目 + 待处理队列）；worker actor 只见自己提交的条目。 */
+  /** 面板整体视图（审核/反馈条目 + 待处理队列）；worker actor 只见自己提交的条目。 */
   getPanelView(params: {
     workspacePath: string;
     workspaceIdentity?: string;
     actor: OpsPanelActor;
   }): Promise<OpsPanelView>;
   /**
-   * 创建条目（权限矩阵收口，2026-11-24 用户裁决"对话代录"）：requirement 仅 agent
-   * master（author 固定 user——用户对话转述，master 落账）；approval 仅 agent master
-   * （author=master）；feedback：master 可代录（author=user|master 显式传入）或 worker
-   * 自录（author=worker:<id>，机制层派生）；user actor 不再直接创建（UI 表单退役，
-   * 用户经对话转述）。recordedBy 机制层派生；master 录入的条目不产生唤醒（录入方在
-   * 场——豁免由订阅配置 wakeRules 声明，见服务实现）；APP 创建不入队。
+   * 创建工作项（权限矩阵收口）：review 仅 agent master（author=master 派生，items
+   * 必填——内容包多项清单，index 服务端分配）；feedback：master 可代录（author=user|
+   * master 显式传入）或 worker 自录（author=worker:<id>，机制层派生）；user actor 不
+   * 直接创建（UI 表单退役，用户经对话转述）。recordedBy 机制层派生；master 录入的
+   * 条目不产生唤醒（录入方在场——豁免由订阅配置 wakeRules 声明，见服务实现）；
+   * review 创建不入队（唤醒走 review.decided）。
    */
   createEntry(params: {
     workspacePath: string;
@@ -87,26 +94,24 @@ export interface IOpsPanelService {
     kind: OpsEntryKind;
     title: string;
     body: string;
-    /** 来源标记：master 代录时必传（requirement 恒 "user"；feedback "user"|"master"）；worker 自录忽略。 */
+    /** 审核内容包清单（kind=review 必填 1..N 项；index/decision/note 由服务端收口）。 */
+    items?: Array<Omit<ReviewItem, "index" | "decision" | "note"> & { index?: number }>;
+    /** 来源标记：master 代录反馈时必传（"user"=用户转述 | "master"=master 自见）；review 忽略。 */
     author?: OpsEntryAuthorOverride;
     links?: Record<string, string>;
     actor: OpsPanelActor;
   }): Promise<OpsPanelEntry>;
-  /** 用户批准/驳回审批（批准/驳回后经串行队列唤醒 master 执行）。 */
-  decideApproval(params: {
+  /**
+   * 用户逐项判定审核包（UI 弹窗专属动作，master/worker actor 服务层拒绝）：decisions
+   * 必须恰好覆盖内容包全部项（不完整/越界即拒绝）；聚合状态由判定派生（approved /
+   * partially_rejected / rejected）。判定完成后经串行队列唤醒 master 执行。
+   */
+  decideReview(params: {
     workspacePath: string;
     workspaceIdentity?: string;
     entryId: string;
-    decision: OpsApprovalDecision;
-    note?: string;
-    actor: OpsPanelActor;
-  }): Promise<OpsPanelEntry>;
-  /** master 处置需求（四选一 + 备注；处置即释放队列）。 */
-  decideRequirement(params: {
-    workspacePath: string;
-    workspaceIdentity?: string;
-    entryId: string;
-    outcome: OpsRequirementOutcome;
+    decisions: OpsReviewItemDecisionInput[];
+    /** 总体备注（可选，存条目级 note；逐项备注在 item.note）。 */
     note?: string;
     actor: OpsPanelActor;
   }): Promise<OpsPanelEntry>;
@@ -118,8 +123,8 @@ export interface IOpsPanelService {
     note?: string;
     actor: OpsPanelActor;
   }): Promise<OpsPanelEntry>;
-  /** master 确认审批已执行（队列释放点；不改用户可见状态，置 acknowledgedAt）。 */
-  acknowledgeApproval(params: {
+  /** master 确认审核判定已执行（队列释放点；不改用户可见状态，置 acknowledgedAt）。 */
+  acknowledgeReview(params: {
     workspacePath: string;
     workspaceIdentity?: string;
     entryId: string;

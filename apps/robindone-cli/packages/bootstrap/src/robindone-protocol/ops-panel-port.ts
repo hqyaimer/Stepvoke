@@ -3,9 +3,8 @@ import type {
   OpsPanelListEntriesRequest,
   OpsPanelGetEntryRequest,
   OpsPanelCreateEntryRequest,
-  OpsPanelDecideRequirementRequest,
   OpsPanelResolveFeedbackRequest,
-  OpsPanelAcknowledgeApprovalRequest,
+  OpsPanelAcknowledgeReviewRequest,
   OpsPanelAppendProgressRequest,
   OpsPanelUpdateProgressRequest,
   OpsPanelDeleteProgressRequest,
@@ -20,9 +19,8 @@ import {
   robindoneOpsPanelListEntriesParamsSchema,
   robindoneOpsPanelGetEntryParamsSchema,
   robindoneOpsPanelCreateEntryParamsSchema,
-  robindoneOpsPanelDecideRequirementParamsSchema,
   robindoneOpsPanelResolveFeedbackParamsSchema,
-  robindoneOpsPanelAcknowledgeApprovalParamsSchema,
+  robindoneOpsPanelAcknowledgeReviewParamsSchema,
   robindoneOpsPanelAppendProgressParamsSchema,
   robindoneOpsPanelUpdateProgressParamsSchema,
   robindoneOpsPanelDeleteProgressParamsSchema,
@@ -41,12 +39,12 @@ import {
 } from "./server-types.js";
 
 /**
- * ProtocolOpsPanelPort —— OpsPanelRuntimePort 的 CLI 侧实现（2026-11-24 需求/审批/反馈
- * 面板 MVP）：ManageOpsPanel 每个动作转成 opsPanel/* 反向请求，由 Host 落到面板服务
- * （IOpsPanelService，权限矩阵 + worker 可见性在服务层强制）。actor 由 handler 按会话
- * 身份机制层派生后随请求携带；请求在途直至完成/失败（面板动作是本地 SQLite + 可能的
- * 会话唤醒投递，协议逐请求超时不适用）；独立 CLI（无 Host）时 requestClient 失败 →
- * handler 报错引导（诚实拒绝）。triggerRuntimePort 同款机制（server-types 的
+ * ProtocolOpsPanelPort —— OpsPanelRuntimePort 的 CLI 侧实现（2026-11-24 运营面板 MVP；
+ * v2 2026-11-30 重定位）：ManageOpsPanel 每个动作转成 opsPanel/* 反向请求，由 Host 落
+ * 到面板服务（IOpsPanelService，权限矩阵 + worker 可见性在服务层强制）。actor 由 handler
+ * 按会话身份机制层派生后随请求携带；请求在途直至完成/失败（面板动作是本地 SQLite +
+ * 可能的会话唤醒投递，协议逐请求超时不适用）；独立 CLI（无 Host）时 requestClient 失败
+ * → handler 报错引导（诚实拒绝）。triggerRuntimePort 同款机制（server-types 的
  * requestClient 信封路由）。
  */
 export function createProtocolOpsPanelPort(
@@ -113,28 +111,12 @@ export function createProtocolOpsPanelPort(
           kind: request.kind,
           title: request.title,
           body: request.body,
+          // 审核内容包清单（v2 重定位：一次提审 = 内容包多项清单；index/判定字段服务端收口）。
+          ...(request.items !== undefined ? { items: request.items } : {}),
           // 来源标记（2026-11-24 录入与来源拆分）：master 代录反馈必传 user|master。
           // 2026-11-25 实测缺陷（P1-2）：此处漏转发 author，工具链六段唯独这一段断——
           // 服务层按"缺 author"误报，master 的 create_feedback 完全不可用。
           ...(request.author !== undefined ? { author: request.author } : {}),
-        }),
-        robindoneOpsPanelEntryResultSchema,
-        requestOptions,
-      );
-    },
-    async decideRequirement(
-      request: OpsPanelDecideRequirementRequest,
-    ): Promise<OpsPanelPortEntryResult> {
-      const { workspaceEnvelope, requestOptions } = envelope(request);
-      return await context.requestClient(
-        robindoneProtocolMethods.opsPanelDecideRequirement,
-        robindoneOpsPanelDecideRequirementParamsSchema.parse({
-          sessionId: request.sessionId,
-          ...workspaceEnvelope,
-          actor: request.actor,
-          entryId: request.entryId,
-          outcome: request.outcome,
-          ...(request.note !== undefined ? { note: request.note } : {}),
         }),
         robindoneOpsPanelEntryResultSchema,
         requestOptions,
@@ -157,13 +139,13 @@ export function createProtocolOpsPanelPort(
         requestOptions,
       );
     },
-    async acknowledgeApproval(
-      request: OpsPanelAcknowledgeApprovalRequest,
+    async acknowledgeReview(
+      request: OpsPanelAcknowledgeReviewRequest,
     ): Promise<OpsPanelPortEntryResult> {
       const { workspaceEnvelope, requestOptions } = envelope(request);
       return await context.requestClient(
-        robindoneProtocolMethods.opsPanelAcknowledgeApproval,
-        robindoneOpsPanelAcknowledgeApprovalParamsSchema.parse({
+        robindoneProtocolMethods.opsPanelAcknowledgeReview,
+        robindoneOpsPanelAcknowledgeReviewParamsSchema.parse({
           sessionId: request.sessionId,
           ...workspaceEnvelope,
           actor: request.actor,

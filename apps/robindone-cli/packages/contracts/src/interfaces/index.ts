@@ -15,6 +15,7 @@ export * from "./subagent.port.js";
 export * from "./agent-contact.port.js";
 export * from "./trigger-runtime.port.js";
 export * from "./ops-panel.port.js";
+export * from "./project-env.port.js";
 export * from "./workflow.port.js";
 export * from "./workflow-submit.port.js";
 export * from "./workflow-escalate.port.js";

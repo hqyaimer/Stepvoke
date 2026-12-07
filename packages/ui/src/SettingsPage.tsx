@@ -22,6 +22,7 @@ import type {
   IntegratedTerminalShellOption,
   IntegratedTerminalShellSelection,
   Locale,
+  ModelPreset,
   UsageEntitlementSnapshot,
   UserInfo,
   RobinDoneInteractionBehavior,
@@ -91,6 +92,7 @@ import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSectio
 import { MemorySettingsSection } from "@/settings/MemorySettingsSection.js";
 import { TriggersSettingsSection } from "@/settings/TriggersSettingsSection.js";
 import { LanRemoteControlSettingsSection } from "@/settings/LanRemoteControlSettingsSection.js";
+import { ModelPresetsSection } from "@/settings/ModelPresetsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
 import { ComputerUseSection } from "@/settings/ComputerUseSection.js";
@@ -806,6 +808,10 @@ export function SettingsPage({
   // LAN 局域网远控（正身 docs/web-remote-control/lan-remote-control.md §1.1）：开关默认关、端口默认 43112。
   const lanRemoteControlEnabled = sharedSettings?.lanRemoteControlEnabled === true;
   const lanRemoteControlPort = sharedSettings?.lanRemoteControlPort ?? 43112;
+  // 模型方案（specs/model-presets.md §6）：注册表与当前生效 id；activeModelPresetId 悬空
+  // 由消费方按未启用处理，这里原样透传。
+  const modelPresets = sharedSettings?.modelPresets ?? [];
+  const activeModelPresetId = sharedSettings?.activeModelPresetId;
   const toolSearchMode = sharedSettings?.toolSearchMode ?? "off";
   const nativeSearchEnhancementsEnabled = sharedSettings?.nativeSearchEnhancementsEnabled !== false;
   const askUserQuestionAutoResolutionEnabled =
@@ -1307,6 +1313,38 @@ export function SettingsPage({
         action: "change_lan_remote_control_port",
         trigger: "keyboard",
         operation: () => updateSharedSettings({ lanRemoteControlPort: next }),
+        completed: {
+          resultSource: "shared_settings",
+        },
+      });
+    },
+    [updateSharedSettings],
+  );
+  // 模型方案（specs/model-presets.md §6）：注册表/当前 id 走 useSettings 统一通道，保存即
+  // 全局生效（AppSettings 广播链覆盖全部窗口与手机页）。
+  const handleModelPresetsChange = useCallback(
+    async (next: ModelPreset[]) => {
+      await runSettingsActionAsync({
+        featureId: "settings.modelPresets",
+        action: "save_model_presets",
+        trigger: "keyboard",
+        operation: () => updateSharedSettings({ modelPresets: next }),
+        completed: {
+          resultSource: "shared_settings",
+        },
+      });
+    },
+    [updateSharedSettings],
+  );
+  const handleActiveModelPresetIdChange = useCallback(
+    async (next: string | undefined) => {
+      await runSettingsActionAsync({
+        featureId: "settings.modelPresets",
+        action: "set_active_model_preset",
+        trigger: "keyboard",
+        // 清除（删除当前方案/回到无方案态）走空串哨兵：RPC 会吞掉 undefined，
+        // normalizeSettingsPatch 把空串归一成删除（与 dynamicWorkflowMode 同款）。
+        operation: () => updateSharedSettings({ activeModelPresetId: next ?? "" }),
         completed: {
           resultSource: "shared_settings",
         },
@@ -2325,6 +2363,13 @@ export function SettingsPage({
                               port={lanRemoteControlPort}
                               onEnabledChange={handleLanRemoteControlEnabledChange}
                               onPortChange={handleLanRemoteControlPortChange}
+                            />
+                          ) : activeSection === "modelPresets" ? (
+                            <ModelPresetsSection
+                              presets={modelPresets}
+                              activeModelPresetId={activeModelPresetId}
+                              onPresetsChange={handleModelPresetsChange}
+                              onActiveModelPresetIdChange={handleActiveModelPresetIdChange}
                             />
                           ) : activeSection === "workspaceFileSearch" ? (
                             <WorkspaceFileSearchSection

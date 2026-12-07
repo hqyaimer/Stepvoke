@@ -18,6 +18,7 @@ import {
   ITaskGroupService,
   ITriggerEngineService,
   IOpsPanelService,
+  IProjectEnvService,
   IRemoteProjectService,
   ICuaPermissionService,
   IConversationShareService,
@@ -91,6 +92,8 @@ export class RemoteServiceAccess implements IServiceAccessor {
   readonly triggerEngineService?: ITriggerEngineService;
   /** 需求/审批/反馈面板服务（2026-11-24 MVP；desktop host 注册，旧 wire 缺席时 UI 隐藏入口）。 */
   readonly opsPanelService?: IOpsPanelService;
+  /** 项目环境变量表服务（2026-12-03，specs/project-env-vars.md；desktop host 注册）。 */
+  readonly projectEnvService?: IProjectEnvService;
   readonly projectService: IProjectService;
   readonly remoteProjectService: IRemoteProjectService;
   // cuaPermissionService 在 IServiceAccessor 上是可选（远端/bots host 不提供），但桌面 renderer
@@ -216,6 +219,12 @@ export class RemoteServiceAccess implements IServiceAccessor {
     // 远端 scope 未注册时 getChannel 代理调用会失败，UI 按可选能力隐藏面板入口。
     this.opsPanelService = ProxyChannel.toService<IOpsPanelService>(
       channelClient.getChannel(IOpsPanelService.channelName),
+    );
+    // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：desktop host 注册了该频道
+    // （node.ts）；ProxyChannel 惰性——旧 wire/远端 scope 未注册时代理调用失败，UI 侧栏
+    // 入口与弹窗按调用失败/快照缺席降级（徽章字段缺席 = 全部按依赖有效渲染，零回归）。
+    this.projectEnvService = ProxyChannel.toService<IProjectEnvService>(
+      channelClient.getChannel(IProjectEnvService.channelName),
     );
     this.projectService = ProxyChannel.toService<IProjectService>(
       channelClient.getChannel(IProjectService.channelName),

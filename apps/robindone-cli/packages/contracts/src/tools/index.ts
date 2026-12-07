@@ -88,6 +88,11 @@ export * from "./route-events.js";
 // 强制；worker 只见自己提交的条目（数据/接口层过滤）。
 export * from "./manage-ops-panel.js";
 
+// 项目环境变量表（2026-12-03，specs/project-env-vars.md）：密钥/URL/开关等项目级配置
+// 的唯一工具面。任意智能体可读写（机密值可读可写=裁决 2）；触发器脚本经 ManageTriggers
+// envKeys 声明依赖，加密与限额在 host 服务层强制。
+export * from "./manage-project-env.js";
+
 // Shared types (only once to avoid duplicates)
 export type { DiffHunk, GitDiff } from "./write.js";
 export * from "./tool-search.js";

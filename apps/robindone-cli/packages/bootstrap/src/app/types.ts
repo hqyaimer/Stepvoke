@@ -61,6 +61,7 @@ import type {
   AgentSessionDispatchPort,
   AgentSessionControlPort,
   OpsPanelRuntimePort,
+  ProjectEnvRuntimePort,
   TriggerRuntimePort,
   TraceContext,
   TurnId,
@@ -256,6 +257,11 @@ export interface RobinDoneAppOptions {
    * 协议宿主按 context 注入；缺席（独立 CLI）时 ManageOpsPanel 报错引导。
    */
   opsPanelRuntimePort?: OpsPanelRuntimePort;
+  /**
+   * 项目环境变量表（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求到
+   * 宿主 env 服务；协议宿主按 context 注入；缺席（独立 CLI）时 ManageProjectEnv 报错引导。
+   */
+  projectEnvRuntimePort?: ProjectEnvRuntimePort;
   /** 首次真实用户执行或 cold-resume fallback 时解析一次，之后由 app 生命周期缓存。 */
   resolveInitialBashShellSelection?: () => Promise<ExecutionShellSelection | undefined>;
   /** Trusted embedder policy; workspace/project files cannot populate this field. */

@@ -124,6 +124,7 @@ import type {
   AgentSessionControlPort,
   AgentSessionDispatchPort,
   OpsPanelRuntimePort,
+  ProjectEnvRuntimePort,
   TriggerRuntimePort,
   WorkerSessionIdentity,
 } from "@robindone/contracts";
@@ -171,6 +172,8 @@ export interface AgentRuntimeConfig {
     outputRootDir?: string;
     profiles?: readonly AgentProfile[];
     builtInModelSelectionOverrides?: Partial<Record<"general-purpose" | "Explore", ModelSelection>>;
+    /** 模型方案 subtask 槽位缺省（specs/model-presets.md）；Host 初始化快照注入，每父轮被快照刷新。 */
+    presetSubtaskModelSelection?: ModelSelection;
   };
   toolAllowlist?: readonly string[];
   toolDisallowlist?: readonly string[];
@@ -444,6 +447,11 @@ export interface AgentRuntimeDeps {
    * bootstrap 注入；独立 CLI 缺席时 ManageOpsPanel 报错引导（诚实拒绝）。
    */
   opsPanelRuntimePort?: OpsPanelRuntimePort;
+  /**
+   * 项目环境变量表（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求到
+   * 宿主 env 服务。bootstrap 注入；独立 CLI 缺席时 ManageProjectEnv 报错引导（诚实拒绝）。
+   */
+  projectEnvRuntimePort?: ProjectEnvRuntimePort;
   /** 工作流 actor 提交终态结果的端口；存在即作为 submit_result 工具的注册门。 */
   workflowSubmitPort?: WorkflowSubmitPort;
   /**

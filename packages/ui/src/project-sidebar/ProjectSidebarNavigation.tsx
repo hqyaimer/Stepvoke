@@ -1,4 +1,4 @@
-import { Blocks, ClipboardList } from "lucide-react";
+import { Blocks, ClipboardList, KeyRound } from "lucide-react";
 import { TID_OPS_PANEL_OPEN } from "@robindone/shared/test-ids";
 import type { ProjectSidebarProps } from "@/project-sidebar/contract.js";
 import { Button } from "@/components/ui/button.js";
@@ -8,8 +8,9 @@ import { WebRemoteControlDeviceHeader } from "@/web-remote-control/WebRemoteCont
 /**
  * 顶部功能列表按页面区分（2026-11-24 用户裁决）：
  * - 项目列表页（未进入项目）：只显示插件市场——市场是全局的，与单个项目无关；
- * - 项目智能体页：只显示运营面板——面板展示的是当前项目的需求/审批/反馈，
- *   本来就与项目绑定，不该出现在项目列表外层；
+ * - 项目智能体页：显示运营面板 + 环境变量（2026-12-03，specs/project-env-vars.md
+ *   裁决 4：环境变量入口在运营面板下方；同日修订：整页主视图，与 ops-panel 同款
+ *   导航链——入口/激活态由装配面 props 注入，本组件不内聚弹窗与服务门控）；
  * - 自动化入口删除（触发器系统已承载其能力；自动化主视图路由保留给闲时任务组
  *   "+"等深链使用，此处不再提供顶级入口）。
  */
@@ -24,6 +25,8 @@ export function ProjectSidebarNavigation({
     | "pluginStoreActive"
     | "onOpenOpsPanel"
     | "opsPanelActive"
+    | "onOpenProjectEnvVars"
+    | "projectEnvVarsActive"
     | "webRemoteControlWorkspaceSwitcher"
   >;
   /** 项目智能体页（已点开项目）= true；项目列表页 = false。 */
@@ -50,6 +53,21 @@ export function ProjectSidebarNavigation({
         >
           <ClipboardList className="size-4" />
           {intl.formatMessage({ id: "workspace.openOpsPanel" })}
+        </Button>
+      ) : null}
+      {/* 项目环境变量（2026-12-03，specs/project-env-vars.md 裁决 4）：运营面板入口下方，
+          整页主视图（与 ops-panel 同款导航；服务缺席时页面内自渲染不可用空态）。 */}
+      {!props.isWebRemoteControl && agentPageMode && props.onOpenProjectEnvVars ? (
+        <Button
+          variant="ghost"
+          size="lg"
+          className={`w-full justify-start gap-2 ${props.projectEnvVarsActive ? "bg-selected text-foreground" : ""}`}
+          aria-pressed={props.projectEnvVarsActive ?? false}
+          data-testid="project-env-vars-open"
+          onClick={() => props.onOpenProjectEnvVars?.()}
+        >
+          <KeyRound className="size-4" />
+          {intl.formatMessage({ id: "workspace.openProjectEnvVars" })}
         </Button>
       ) : null}
       {!props.isWebRemoteControl && !agentPageMode ? (

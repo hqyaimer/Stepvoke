@@ -58,6 +58,11 @@ export function createProjectDataCommands(options: {
   ownerHostId?: string;
   data?: { port: ProjectDataPort; repository(): Promise<ProjectDataRepositoryContract> };
   changed(): Promise<void>;
+  /**
+   * 项目环境变量清桶（2026-12-03，specs/project-env-vars.md §3.1）：彻底删除数据时顺带
+   * 清空该项目的 env 表行（中央库，无目录可删）。缺省跳过（测试/未接线形态）。
+   */
+  purgeProjectEnv?(projectId: string): Promise<void>;
 }): Pick<IProjectService, "measureProjectData" | "deleteProjectData"> {
   // 数据只在本机删除：远程项目的数据在其设备上，Source Server 自身也不开放这条路径。
   const requireLocal = (hostId?: string) => {
@@ -137,6 +142,9 @@ export function createProjectDataCommands(options: {
         rows.purgeTasks(deletedTasks);
         rows.purgeProjectIfUnreferenced(id);
       }
+      // 项目环境变量清桶（2026-12-03，specs/project-env-vars.md）：无目录副作用，目录
+      // 失败分支也执行（幂等；配置行随项目删除语义走，不参与目录重试记账）。
+      await options.purgeProjectEnv?.(id);
       await options.changed();
       return {
         freedBytes: sessions.deleted.reduce((sum, entry) => sum + entry.bytes, 0) + folders.bytes,

@@ -1,11 +1,13 @@
 import { sessionLifecycleSnapshotSchema, type SessionLifecycleSnapshot } from "@robindone/shared";
-// 需求/审批/反馈面板（2026-11-24 MVP）：opsPanel/* 反向请求族的 actor/条目/视图词汇。
+// 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族的
+// actor/条目/视图词汇（review/feedback 两 kind）。
 import type {
   OpsPanelActor,
   OpsPanelEntry,
   OpsPanelView,
   ProgressEntry,
   ProgressView,
+  ReviewItem,
 } from "@robindone/shared";
 import {
   getNetworkErrorCodes,
@@ -88,6 +90,12 @@ import {
   robindoneTriggerRuntimeRouteEventsResultSchema,
   robindoneTriggerRuntimeOpenLoginParamsSchema,
   robindoneTriggerRuntimeOpenLoginResultSchema,
+  robindoneProjectEnvListParamsSchema,
+  robindoneProjectEnvListResultSchema,
+  robindoneProjectEnvSetParamsSchema,
+  robindoneProjectEnvSetResultSchema,
+  robindoneProjectEnvDeleteParamsSchema,
+  robindoneProjectEnvDeleteResultSchema,
   robindoneSubagentsReadRuntimeConfigParamsSchema,
   type SubagentRuntimeConfig,
   ROBINDONE_SESSION_RUNTIME_PREFERENCES_REQUEST_TIMEOUT_MS,
@@ -164,9 +172,8 @@ import {
   robindoneOpsPanelListEntriesParamsSchema,
   robindoneOpsPanelGetEntryParamsSchema,
   robindoneOpsPanelCreateEntryParamsSchema,
-  robindoneOpsPanelDecideRequirementParamsSchema,
   robindoneOpsPanelResolveFeedbackParamsSchema,
-  robindoneOpsPanelAcknowledgeApprovalParamsSchema,
+  robindoneOpsPanelAcknowledgeReviewParamsSchema,
   robindoneOpsPanelAppendProgressParamsSchema,
   robindoneOpsPanelUpdateProgressParamsSchema,
   robindoneOpsPanelDeleteProgressParamsSchema,
@@ -613,11 +620,9 @@ const robindoneOpsPanelParamsSchemas: Record<string, { parse(input: unknown): un
   [robindoneProtocolMethods.opsPanelListEntries]: robindoneOpsPanelListEntriesParamsSchema,
   [robindoneProtocolMethods.opsPanelGetEntry]: robindoneOpsPanelGetEntryParamsSchema,
   [robindoneProtocolMethods.opsPanelCreateEntry]: robindoneOpsPanelCreateEntryParamsSchema,
-  [robindoneProtocolMethods.opsPanelDecideRequirement]:
-    robindoneOpsPanelDecideRequirementParamsSchema,
   [robindoneProtocolMethods.opsPanelResolveFeedback]: robindoneOpsPanelResolveFeedbackParamsSchema,
-  [robindoneProtocolMethods.opsPanelAcknowledgeApproval]:
-    robindoneOpsPanelAcknowledgeApprovalParamsSchema,
+  [robindoneProtocolMethods.opsPanelAcknowledgeReview]:
+    robindoneOpsPanelAcknowledgeReviewParamsSchema,
   [robindoneProtocolMethods.opsPanelGetProgressView]: robindoneOpsPanelGetProgressViewParamsSchema,
   [robindoneProtocolMethods.opsPanelAppendProgress]: robindoneOpsPanelAppendProgressParamsSchema,
   [robindoneProtocolMethods.opsPanelUpdateProgress]: robindoneOpsPanelUpdateProgressParamsSchema,
@@ -647,11 +652,11 @@ function dispatchOpsPanelRequest(
       actor: OpsPanelActor;
       entryId?: string;
       author?: "user" | "master";
-      kind?: "requirement" | "approval" | "feedback";
+      kind?: "review" | "feedback";
       title?: string;
       body?: string;
+      items?: Array<Pick<ReviewItem, "kind" | "text" | "path" | "caption">>;
       links?: string[];
-      outcome?: "accepted" | "rejected" | "suspended" | "converted_to_approval";
       note?: string;
     };
     const executor: RobinDoneAgentOpsPanelExecutor | undefined = options?.opsPanelExecutor;
@@ -665,10 +670,11 @@ function dispatchOpsPanelRequest(
       ...(params.kind !== undefined ? { kind: params.kind } : {}),
       ...(params.title !== undefined ? { title: params.title } : {}),
       ...(params.body !== undefined ? { body: params.body } : {}),
+      // 审核内容包清单（v2 重定位：一次提审 = 内容包多项清单）。
+      ...(params.items !== undefined ? { items: params.items } : {}),
       ...(params.links !== undefined ? { links: params.links } : {}),
       // master 代录的来源标记（2026-11-24 录入与来源拆分）。
       ...(params.author !== undefined ? { author: params.author } : {}),
-      ...(params.outcome !== undefined ? { outcome: params.outcome } : {}),
       ...(params.note !== undefined ? { note: params.note } : {}),
       ...(request.trace !== undefined ? { trace: request.trace } : {}),
     });
@@ -1396,19 +1402,42 @@ interface CreateRobinDoneAgentServiceBaseOptions extends Omit<
     guidance?: string[];
   }>;
   /**
-   * 需求/审批/反馈面板（2026-11-24 MVP）：opsPanel/* 反向请求族 → host 面板服务
-   * （IOpsPanelService，权限矩阵 + worker 可见性在服务层强制）。actor 由 CLI 机制层
-   * 随请求携带（服务层按 actor 复验权限）。desktop host 装配时注入；缺省（纯 CLI）
-   * 报错引导，不静默失败。
+   * 项目环境变量（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求族 →
+   * host env 服务（IProjectEnvService，key 校验/限额/机密加密与 merge 语义在服务层）。
+   * actor 由 CLI 机制层随请求携带（服务层落库 updated_by）。desktop host 装配时注入；
+   * 缺省（纯 CLI）报错引导，不静默失败。
+   */
+  projectEnvExecutor?: (request: {
+    method:
+      | typeof robindoneProtocolMethods.projectEnvList
+      | typeof robindoneProtocolMethods.projectEnvSet
+      | typeof robindoneProtocolMethods.projectEnvDelete;
+    workspacePath: string;
+    actor: { role: "agent"; agentId: string };
+    key?: string;
+    value?: string;
+    isSecret?: boolean;
+    description?: string;
+    enabled?: boolean;
+    trace?: unknown;
+  }) => Promise<
+    | { vars: unknown[] }
+    | { envVar: unknown }
+    | { ok: true }
+  >;
+  /**
+   * 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族 → host
+   * 面板服务（IOpsPanelService，权限矩阵 + worker 可见性在服务层强制）。actor 由 CLI
+   * 机制层随请求携带（服务层按 actor 复验权限）。desktop host 装配时注入；缺省（纯
+   * CLI）报错引导，不静默失败。
    */
   opsPanelExecutor?: (request: {
     method:
       | typeof robindoneProtocolMethods.opsPanelListEntries
       | typeof robindoneProtocolMethods.opsPanelGetEntry
       | typeof robindoneProtocolMethods.opsPanelCreateEntry
-      | typeof robindoneProtocolMethods.opsPanelDecideRequirement
       | typeof robindoneProtocolMethods.opsPanelResolveFeedback
-      | typeof robindoneProtocolMethods.opsPanelAcknowledgeApproval
+      | typeof robindoneProtocolMethods.opsPanelAcknowledgeReview
       | typeof robindoneProtocolMethods.opsPanelGetProgressView
       | typeof robindoneProtocolMethods.opsPanelAppendProgress
       | typeof robindoneProtocolMethods.opsPanelUpdateProgress
@@ -1417,14 +1446,15 @@ interface CreateRobinDoneAgentServiceBaseOptions extends Omit<
     workspaceIdentity?: string;
     actor: OpsPanelActor;
     entryId?: string;
-    kind?: "requirement" | "approval" | "feedback";
+    kind?: "review" | "feedback";
     title?: string;
     body?: string;
+    /** 审核内容包清单（kind=review 必填；index/判定字段服务端收口）。 */
+    items?: Array<Pick<ReviewItem, "kind" | "text" | "path" | "caption">>;
     /** 关联文件路径（进度动作，2026-11-25）：≤8 条，空数组 = 清空链接。 */
     links?: string[];
-    /** 来源标记（2026-11-24 录入与来源拆分）：master 代录需求/反馈时的 author。 */
+    /** 来源标记（2026-11-24 录入与来源拆分）：master 代录反馈时的 author。 */
     author?: "user" | "master";
-    outcome?: "accepted" | "rejected" | "suspended" | "converted_to_approval";
     note?: string;
     trace?: RobinDoneProtocolTrace;
   }) => Promise<
@@ -3213,6 +3243,64 @@ export function createRobinDoneAgentService(
             client.respondError(request.id, {
               code: -32603,
               message: error instanceof Error ? error.message : "Trigger runtime open login failed",
+            }),
+          );
+          return;
+        }
+        if (
+          request.method === robindoneProtocolMethods.projectEnvList ||
+          request.method === robindoneProtocolMethods.projectEnvSet ||
+          request.method === robindoneProtocolMethods.projectEnvDelete
+        ) {
+          // 项目环境变量（2026-12-03，specs/project-env-vars.md）：ManageProjectEnv 三动作
+          // → env 服务（key 校验/限额/机密加密与 merge 在服务层；workspacePath→projectId
+          // 由 executor 内映射）。本地 SQLite 写 + 引擎变更桥，无逐请求超时。
+          void (async () => {
+            const isSet = request.method === robindoneProtocolMethods.projectEnvSet;
+            const listParams = robindoneProjectEnvListParamsSchema.parse(request.params);
+            // set/delete 的扩展字段由各自 schema 校验（base 形状一致，这里收窄解析）。
+            const setParams = isSet
+              ? robindoneProjectEnvSetParamsSchema.parse(request.params)
+              : undefined;
+            const deleteParams =
+              request.method === robindoneProtocolMethods.projectEnvDelete
+                ? robindoneProjectEnvDeleteParamsSchema.parse(request.params)
+                : undefined;
+            if (!options?.projectEnvExecutor)
+              throw new Error("Project env service is unavailable on this Host");
+            const result = await options.projectEnvExecutor({
+              method: request.method as Parameters<
+                NonNullable<typeof options.projectEnvExecutor>
+              >[0]["method"],
+              workspacePath: workspace.workspacePath,
+              actor: listParams.actor,
+              ...(setParams !== undefined
+                ? {
+                    key: setParams.key,
+                    value: setParams.value,
+                    ...(setParams.isSecret !== undefined ? { isSecret: setParams.isSecret } : {}),
+                    ...(setParams.description !== undefined
+                      ? { description: setParams.description }
+                      : {}),
+                    ...(setParams.enabled !== undefined ? { enabled: setParams.enabled } : {}),
+                  }
+                : {}),
+              ...(deleteParams !== undefined ? { key: deleteParams.key } : {}),
+              ...(request.trace !== undefined ? { trace: request.trace } : {}),
+            });
+            // 返回形状按数据判别：list → {vars}；set → {envVar}；delete → {ok:true}。
+            const listParsed = robindoneProjectEnvListResultSchema.safeParse(result);
+            const setParsed = robindoneProjectEnvSetResultSchema.safeParse(result);
+            const validated = listParsed.success
+              ? listParsed.data
+              : setParsed.success
+                ? setParsed.data
+                : robindoneProjectEnvDeleteResultSchema.parse(result);
+            await client.respond(request.id, validated);
+          })().catch((error: unknown) =>
+            client.respondError(request.id, {
+              code: -32603,
+              message: error instanceof Error ? error.message : "Project env request failed",
             }),
           );
           return;

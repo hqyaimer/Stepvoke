@@ -7,6 +7,7 @@ import {
   FolderClosed,
   FolderOpen,
   GitBranch,
+  KeyRound,
   Zap,
 } from "lucide-react";
 import type { TriggerStatus } from "@robindone/shared";
@@ -68,6 +69,34 @@ function TriggerDispatcherBadge() {
       <GitBranch aria-hidden="true" data-icon="inline-start" />
       {intl.formatMessage({ id: "triggerSidebar.routing.dispatcher" })}
     </Badge>
+  );
+}
+
+/**
+ * 「不可用」徽章（2026-12-03，specs/project-env-vars.md 裁决 5）：script 触发器声明的
+ * 依赖环境变量无效（缺行/空值/停用）→ 派生态（引擎不拉起/停跑/跳过触发）。warning
+ * 语义色（与熔断的 destructive 区分：这是配置缺失不是运行故障，error-paused 徽章可
+ * 并存）；悬浮提示列出缺失的 key，指引去「环境变量」补值。
+ */
+function TriggerEnvUnavailableBadge({ missingKeys }: { missingKeys: string[] }) {
+  const { intl } = useRobinDoneIntl();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge className="border-transparent bg-warning-surface text-warning-surface-foreground">
+          <KeyRound aria-hidden="true" data-icon="inline-start" />
+          {intl.formatMessage({ id: "triggerSidebar.status.envUnavailable" })}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent side="right" align="center" sideOffset={6}>
+        <span className="text-ui-sm">
+          {intl.formatMessage(
+            { id: "triggerSidebar.status.envUnavailableHint" },
+            { keys: missingKeys.join(", ") },
+          )}
+        </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -214,6 +243,9 @@ function TriggerEntryRow({
         <span className="ml-auto flex shrink-0 items-center gap-1.5 text-ui-sm text-foreground-subtle">
           {entry.routing === "dispatcher" ? <TriggerDispatcherBadge /> : null}
           {entry.status === "error-paused" ? <TriggerErrorPausedBadge /> : null}
+          {entry.missingEnvKeys !== undefined && entry.missingEnvKeys.length > 0 ? (
+            <TriggerEnvUnavailableBadge missingKeys={entry.missingEnvKeys} />
+          ) : null}
           {timeLabel ? <span className="mr-1">{timeLabel}</span> : null}
         </span>
       </span>

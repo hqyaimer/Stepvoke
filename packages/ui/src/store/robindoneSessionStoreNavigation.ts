@@ -12,6 +12,7 @@ import {
   pushAutomationsNavEntry,
   pushPluginStoreNavEntry,
   pushOpsPanelNavEntry,
+  pushProjectEnvVarsNavEntry,
   removeTaskFromHistory,
   type AutomationsNavigationTab,
   type WorkspaceNavEntry,
@@ -75,6 +76,17 @@ export function createNavigationSlice(set: SetFn, get: GetFn) {
     taskNavPushOpsPanel: (workspacePath: string, workspaceIdentity?: string) => {
       set((state) => ({
         taskNavHistory: pushOpsPanelNavEntry(
+          state.taskNavHistory,
+          workspacePath,
+          workspaceIdentity,
+        ),
+      }));
+    },
+
+    // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：与 ops-panel 同款入栈。
+    taskNavPushProjectEnvVars: (workspacePath: string, workspaceIdentity?: string) => {
+      set((state) => ({
+        taskNavHistory: pushProjectEnvVarsNavEntry(
           state.taskNavHistory,
           workspacePath,
           workspaceIdentity,

@@ -338,6 +338,8 @@ export async function createRobinDoneApp(options: RobinDoneAppOptions): Promise<
         pluginRuntimeFeatures,
         builtInSubagentModelSelectionOverrides:
           robindoneSubagentProfileOutcome.builtInModelSelectionOverrides,
+        // 模型方案 subtask 槽位（specs/model-presets.md §5 注入点 5）：初始化快照直传。
+        presetSubtaskModelSelection: robindoneSubagentProfileOutcome.presetSubtaskModelSelection,
         subagentOutputRootDir: join(cliStorageRoot, "agents"),
         subagentProfiles,
         workerIdentity,
@@ -935,6 +937,12 @@ export async function createRobinDoneApp(options: RobinDoneAppOptions): Promise<
                     },
                   },
                 ),
+                // 模型方案 subtask 槽位（specs/model-presets.md §5 注入点 5）：随每父轮
+                // 快照刷新；快照缺席（无方案/内置回退）时不回落启动配置的旧值——方案的
+                // 新鲜度以本轮 Host 快照为准。
+                ...(parsed.presetSubtaskModelSelection
+                  ? { presetSubtaskModelSelection: parsed.presetSubtaskModelSelection }
+                  : {}),
               };
             },
           }
@@ -1008,6 +1016,9 @@ export async function createRobinDoneApp(options: RobinDoneAppOptions): Promise<
       triggerRuntimePort: options.triggerRuntimePort,
       // 需求/审批/反馈面板（2026-11-24 MVP）：opsPanel/* 反向请求端口由协议宿主注入。
       opsPanelRuntimePort: options.opsPanelRuntimePort,
+      // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求
+      // 端口由协议宿主注入。
+      projectEnvRuntimePort: options.projectEnvRuntimePort,
       appVersion,
       traceContext,
     });

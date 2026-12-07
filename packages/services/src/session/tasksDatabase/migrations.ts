@@ -3,6 +3,8 @@ import { TASK_GROUP_PROJECT_BINDING_SQL } from "#src/task-groups/migration-v7.js
 import { OPS_PANEL_SCHEMA_SQL } from "#src/ops-panel/migration-v8.js";
 import { OPS_PANEL_RECORDED_BY_SQL } from "#src/ops-panel/migration-v9.js";
 import { PROGRESS_SCHEMA_SQL } from "#src/ops-panel/migration-v10.js";
+import { OPS_PANEL_WORK_ITEMS_SCHEMA_SQL } from "#src/ops-panel/migration-v12.js";
+import { PROJECT_ENV_SCHEMA_SQL } from "#src/project-env/migration-v13.js";
 import {
   BRAND_GROUP_PREFIX_RENAME_CHECKSUM_INPUT,
   renameBrandGroupPrefixes,
@@ -165,6 +167,25 @@ const definitions = [
     touchedTables: ["task_groups", "task_group_members", "task_group_view_node_orders"],
     checksumInput: [BRAND_GROUP_PREFIX_RENAME_CHECKSUM_INPUT],
     apply: renameBrandGroupPrefixes,
+  },
+  {
+    // 面板 v2 重定位（2026-11-30，specs/requirements-approval-feedback-panel.md §5）：
+    // 工作项新表 ops_panel_work_items（feedback/review 两 kind），存量 feedback 行搬入
+    // （in_flight 归位 pending）；ops_panel_entries 旧表整表归档（requirement/approval
+    // 行零改写保留，读路径不再触碰——新建表而非重建旧表的原因见 migration-v12.ts 注释）。
+    id: "0012_ops_panel_work_items",
+    touchedTables: ["ops_panel_work_items", "ops_panel_entries"],
+    checksumInput: [OPS_PANEL_WORK_ITEMS_SCHEMA_SQL],
+    apply: (db: DatabaseSync) => db.exec(OPS_PANEL_WORK_ITEMS_SCHEMA_SQL),
+  },
+  {
+    // 项目环境变量表（2026-12-03，specs/project-env-vars.md §3.1）：按 project_id 分桶的
+    // key-value 配置，机密值由服务层以 enc:v1: cipher 加密后落 value 列。触发器脚本经
+    // envKeys 依赖声明消费（声明即契约）；表不落项目目录、不进模板包（不以文件存储裁决）。
+    id: "0013_project_env_vars",
+    touchedTables: ["project_env_vars"],
+    checksumInput: [PROJECT_ENV_SCHEMA_SQL],
+    apply: (db: DatabaseSync) => db.exec(PROJECT_ENV_SCHEMA_SQL),
   },
 ] as const;
 

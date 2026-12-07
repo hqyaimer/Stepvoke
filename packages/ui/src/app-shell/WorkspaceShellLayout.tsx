@@ -56,6 +56,7 @@ import { ScopedErrorBoundary } from "@/ErrorBoundary.js";
 import { AUTOMATIONS_TOAST_ANCHOR_ID, AutomationsSection } from "@/settings/AutomationsSection.js";
 // 需求/审批/反馈面板整页视图（2026-11-24 MVP）：hook 自含数据面，装配只传 workspacePath。
 import { OpsPanelPage } from "@/ops-panel/OpsPanelPage.js";
+import { ProjectEnvVarsPage } from "@/project-sidebar/ProjectEnvVarsPage.js";
 import type {
   SavedWorkflowLaunchTarget,
   SavedWorkflowsOpenArtifactParams,
@@ -292,6 +293,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   handleOpenAutomations,
   handleOpenPluginStore,
   handleOpenOpsPanel,
+  handleOpenProjectEnvVars,
   onConnectRemote,
   onSelectRemoteProject,
   onCancelRemoteProject,
@@ -2258,6 +2260,8 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
       pluginStoreActive={workspaceMainView === "plugin-store"}
       onOpenOpsPanel={handleOpenOpsPanel}
       opsPanelActive={workspaceMainView === "ops-panel"}
+      onOpenProjectEnvVars={handleOpenProjectEnvVars}
+      projectEnvVarsActive={workspaceMainView === "project-env-vars"}
       // 桌面没有 mobile 导航动作；内联包装曾让右侧开关穿透侧栏 memo，重复渲染全部项目。
       onWebRemoteTaskOpen={
         mobile
@@ -2426,6 +2430,23 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                       workspacePath={workspaceAbsPath}
                       onOpenCodeViewer={handleOpenCodeViewer}
                     />
+                  </ScopedErrorBoundary>
+                </div>
+              </div>
+            </main>
+          ) : workspaceMainView === "project-env-vars" && !isWebRemoteControlShell ? (
+            // 项目环境变量表（2026-12-03，specs/project-env-vars.md 裁决 4 修订：整页视图，
+            // 与 ops-panel 同款窄边距版式，无面包屑/页头）。
+            <main className="flex h-full min-h-0 flex-1 flex-col bg-background">
+              <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+                <div className="mx-auto flex w-full max-w-5xl flex-col px-4 pb-4 pt-2 md:px-6 md:pb-6">
+                  <ScopedErrorBoundary
+                    scope="project-env-vars-main"
+                    resetKeys={workspaceOnlyResetKeys}
+                    variant="panel"
+                    className="min-h-full"
+                  >
+                    <ProjectEnvVarsPage workspacePath={workspaceAbsPath} />
                   </ScopedErrorBoundary>
                 </div>
               </div>
@@ -2894,6 +2915,23 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                                     workspacePath={workspaceAbsPath}
                                     onOpenCodeViewer={handleOpenCodeViewer}
                                   />
+                                </ScopedErrorBoundary>
+                              </div>
+                            </div>
+                          </main>
+                        ) : workspaceMainView === "project-env-vars" && !isWebRemoteControlShell ? (
+                          // 项目环境变量表（2026-12-03）：桌面主区走这条内联渲染链（chatContent
+                          // prop 链是远控壳变体），两处分支必须成对补齐，否则状态切了视图仍是会话区。
+                          <main className="flex h-full min-h-0 flex-1 flex-col bg-background">
+                            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+                              <div className="mx-auto flex w-full max-w-5xl flex-col px-4 pb-4 pt-2 md:px-6 md:pb-6">
+                                <ScopedErrorBoundary
+                                  scope="project-env-vars-main"
+                                  resetKeys={workspaceOnlyResetKeys}
+                                  variant="panel"
+                                  className="min-h-full"
+                                >
+                                  <ProjectEnvVarsPage workspacePath={workspaceAbsPath} />
                                 </ScopedErrorBoundary>
                               </div>
                             </div>

@@ -176,6 +176,11 @@ export function createProjectService(options: {
   ensureMainAgentGroup?: (projectId: string) => Promise<void>;
   /** 彻底删除数据：副作用端口与同一 Host 的行操作；缺省时两条命令报 project.data-unavailable。 */
   data?: { port: ProjectDataPort; repository(): Promise<ProjectDataRepositoryContract> };
+  /**
+   * 项目环境变量清桶（2026-12-03，specs/project-env-vars.md）：经 spread 直达
+   * createProjectDataCommands（env 服务在装配处晚于本服务创建，闭包运行期取值）。
+   */
+  purgeProjectEnv?(projectId: string): Promise<void>;
 }): IProjectService {
   const route = async (hostId?: string) => {
     if (!hostId || hostId === (options.ownerHostId ?? "local")) return null;

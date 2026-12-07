@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { modelSelectionSchema } from "../model-selection.js";
+import { modelPresetCategorySchema } from "../model-presets.js";
 import type { AgentProfile } from "../subagent-profile.js";
 
 /**
@@ -40,6 +41,13 @@ export const workerEntrySchema = z
     tools: z.array(z.string()).optional(),
     disallowedTools: z.array(z.string()).optional(),
     modelSelection: modelSelectionSchema.optional(),
+    /**
+     * 模型方案编制类别（2026-12-03，specs/model-presets.md）：master 经 ManageWorkers 创建/
+     * 更新时指定的角色槽位（如 coding/creation），worker 会话物化时由宿主按当前方案解析成
+     * 具体模型。解析优先级：显式 modelSelection > 本字段槽位 > general 槽位。字段缺席 =
+     * general；不升 WORKER_REGISTRY_VERSION（升版会让旧读取方 fail-safe 清空名册）。
+     */
+    modelCategory: modelPresetCategorySchema.optional(),
     status: workerStatusSchema,
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),

@@ -7,6 +7,7 @@ import type { WorkspacePurpose } from "./workspacePurpose.js";
 import type { DynamicWorkflowMode } from "./dynamic-workflow-feature.js";
 import type { EmbeddedBrowserViewportPreference } from "./browser-use/command-metadata.js";
 import type { AppToolSearchMode } from "./app-runtime-preferences.js";
+import type { ModelPreset } from "./model-presets.js";
 
 // ── Domain types ──
 
@@ -505,6 +506,14 @@ export interface AppSettings {
    * path 是项目工作空间目录（本地 workspace identity 键）；schema 见 validationAppSettings.ts。
    */
   robindoneProjects?: RobinDoneProjectEntry[];
+  /**
+   * 模型方案注册表（2026-12-03，正身 specs/model-presets.md）：角色槽位 → 模型的模板列表。
+   * 缺席/空 = 未使用方案，一切走既有模型解析链（零迁移）。类型权威定义在 model-presets.ts
+   * 的 ModelPreset；运行时校验 schema 见 validationAppSettings.ts（编译期双向守卫防漂移）。
+   */
+  modelPresets?: ModelPreset[];
+  /** 当前生效的模型方案 id；必须指向 modelPresets 内条目，悬空按未启用处理。 */
+  activeModelPresetId?: string;
 }
 
 /**

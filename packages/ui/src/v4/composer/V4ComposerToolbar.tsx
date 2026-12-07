@@ -38,7 +38,11 @@ import type {
   SessionPhase,
   SessionUsageState,
 } from "@robindone/shared/robindone-protocol-v4";
-import { ModelConfigSelect, type ModelSelectGroup } from "@/ModelConfigSelect.js";
+import {
+  ModelConfigSelect,
+  type ModelSelectFooterAction,
+  type ModelSelectGroup,
+} from "@/ModelConfigSelect.js";
 import type { ComposerModelOptions } from "@/chat-input-toolbar/ComposerModelMenu.js";
 import { Button } from "@/components/ui/button.js";
 import { HighspeedModelIndicator } from "@/highspeed/HighspeedModelIndicator.js";
@@ -1224,6 +1228,62 @@ function V4ComposerModelControlsImpl({
   );
   const isModelOptionLocked = useCallback(() => false, []);
 
+  // 模型方案（specs/model-presets.md §7，2026-12-03 第四轮裁决）：对话框不设方案选择器
+  // （曾实现的合并悬浮窗被裁决冗余，方案只在设置页切）。模型菜单底部保留一个
+  // 「跟随方案「{名}」」单选项：一键把会话模型切回方案派生槽位（planEnabled→plan 槽否则
+  // general 槽，含槽位档位），解除显式覆盖回跟随态；活跃方案不存在时无此项。
+  const modelPresets = useMemo(
+    () => sharedSettings?.modelPresets ?? [],
+    [sharedSettings?.modelPresets],
+  );
+  const activePreset = useMemo(
+    () => modelPresets.find((preset) => preset.id === sharedSettings?.activeModelPresetId),
+    [modelPresets, sharedSettings?.activeModelPresetId],
+  );
+  const activePresetSlot = useMemo(() => {
+    if (!activePreset) return undefined;
+    const general = activePreset.slots.general;
+    if (!general.providerId || !general.modelId) return undefined;
+    const planSlot = draftConfig?.planEnabled ? activePreset.slots.plan : undefined;
+    return planSlot?.providerId && planSlot.modelId ? planSlot : general;
+  }, [activePreset, draftConfig?.planEnabled]);
+  const followingActivePreset = useMemo(() => {
+    if (!activePresetSlot) return false;
+    const slotValue = modelSelectionView?.providers.some(
+      (candidate) => candidate.providerId === activePresetSlot.providerId,
+    )
+      ? encodeCustomModelValue(activePresetSlot.providerId, activePresetSlot.modelId)
+      : activePresetSlot.modelId;
+    return normalizedModelValue === slotValue;
+  }, [activePresetSlot, modelSelectionView, normalizedModelValue]);
+  const modelPresetFollowActions = useMemo<readonly ModelSelectFooterAction[]>(() => {
+    if (!activePreset || !activePresetSlot) return [];
+    return [
+      {
+        key: "model-follow-active-preset",
+        label: intl.formatMessage(
+          { id: "chat.toolbar.model.followPreset" },
+          { name: activePreset.name },
+        ),
+        selected: followingActivePreset,
+        onSelect: () => {
+          if (modelLocked) return;
+          handleModelValueChange(
+            encodeCustomModelValue(activePresetSlot.providerId, activePresetSlot.modelId),
+            activePresetSlot.options?.reasoningLevel,
+          );
+        },
+      },
+    ];
+  }, [
+    activePreset,
+    activePresetSlot,
+    followingActivePreset,
+    handleModelValueChange,
+    intl,
+    modelLocked,
+  ]);
+
   // 键盘热键（旧 useToolbarShortcutBindings）：Ctrl+M 打开模型菜单、Ctrl+T 循环思考深度。
   // 模式循环（Ctrl+Shift+M）由 V4ComposerModeSwitch 单独绑定（modeOption 在彼处）。
   // 模型留空是正常的待选择状态，包括已有会话；不能因为没有已选模型隐藏重选入口。
@@ -1357,6 +1417,7 @@ function V4ComposerModelControlsImpl({
           })}
           isItemLocked={isModelOptionLocked}
           onValueChange={handleModelValueChange}
+          footerActions={modelPresetFollowActions}
           disabled={
             disabled ||
             recoveryPending ||

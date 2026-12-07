@@ -45,6 +45,7 @@ import type {
   SubagentPort,
   SubagentRunOptions,
   OpsPanelRuntimePort,
+  ProjectEnvRuntimePort,
   TriggerRuntimePort,
   ToolArtifactStorePort,
   ToolCancellationPolicy,
@@ -189,6 +190,8 @@ export interface ToolExecutionContext {
   triggerRuntimePort?: TriggerRuntimePort;
   /** 需求/审批/反馈面板端口（2026-11-24 MVP）：opsPanel/* 反向请求；缺席报错引导。 */
   opsPanelRuntimePort?: OpsPanelRuntimePort;
+  /** 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求；缺席报错引导。 */
+  projectEnvRuntimePort?: ProjectEnvRuntimePort;
   /** 工作流 actor 提交终态结果并等待引擎裁决的端口；仅在 workflow actor 会话注入。 */
   workflowSubmitPort?: WorkflowSubmitPort;
   /** 工作流 actor 升级阻塞问题并等待主代理作答的端口；仅在 workflow actor 会话注入。 */

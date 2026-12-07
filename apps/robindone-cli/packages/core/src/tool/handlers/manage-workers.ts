@@ -265,6 +265,9 @@ export const manageWorkersHandler: ToolHandler = async (input, context) => {
       description: requireNonEmpty(parsed.description!.trim(), "description"),
       ...(parsed.tools ? { tools: parsed.tools } : {}),
       ...(parsed.modelSelection ? { modelSelection: parsed.modelSelection } : {}),
+      // 模型方案编制类别（2026-12-03，specs/model-presets.md §3.2）：worker 会话物化时由
+      // 宿主按当前方案解析成具体模型；缺席 = general。
+      ...(parsed.modelCategory ? { modelCategory: parsed.modelCategory } : {}),
       status: "active",
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -332,6 +335,8 @@ export const manageWorkersHandler: ToolHandler = async (input, context) => {
       }
       if (parsed.tools !== undefined) existing.tools = parsed.tools;
       if (parsed.modelSelection !== undefined) existing.modelSelection = parsed.modelSelection;
+      // 模型方案编制类别（specs/model-presets.md §3.2）：update 可改类别；未传保持原值。
+      if (parsed.modelCategory !== undefined) existing.modelCategory = parsed.modelCategory;
     } else {
       existing.status = parsed.status!;
     }
@@ -386,8 +391,10 @@ export const manageWorkersToolEntry: ToolEntry = {
       "",
       "Actions:",
       "- create: register a new worker. The prompt becomes the worker's duty definition (define.md) — the file that says who the worker is, maintained by you; the worker is not allowed to modify it. Write it as a duty statement: what the worker IS responsible for, what it is NOT responsible for, and that anything outside its duties goes back to you. The tool also scaffolds the worker's own agents.md (a skeleton the worker maintains itself) plus plan/, knowledge/, and tmp/ directories. Keep the roster minimal — create a worker only for a duty that will recur.",
-      "- update: rename a worker or change description, tools, or model selection. Ids are stable, so renames never break file paths.",
+      "- update: rename a worker or change description, tools, model selection, or model category. Ids are stable, so renames never break file paths.",
       "- set_status: activate or deactivate a worker. Deactivation keeps the worker's files and history; it just leaves the roster.",
+      "",
+      "Model category: when creating a worker, pick modelCategory from the worker's recurring duty — coding for logic/engineering duties, creation for content-production duties, plan for planning-heavy duties, general otherwise. The concrete model resolves from the user's active model preset when the worker's session materializes, so workers automatically follow preset switches without per-worker setup. Only set an exact modelSelection for a worker that truly needs one fixed model (it wins over the category slot).",
       "",
       "Identity model (key/name split): the id (wkr-…) is the stable key AND the addressing handle — ContactAgent takes the id exactly as listed in the system reminder. The name is only a display label; duplicates are allowed but discouraged (this tool warns instead of failing), so you never need to rename an old worker just to reuse its name.",
       "",

@@ -1,7 +1,7 @@
-// 需求/审批/反馈面板服务回归（2026-11-24 MVP；同日用户裁决"对话代录"修订）：
-// 对话代录（author/recordedBy 拆分）、串行唤醒队列（验收 #2）、录入豁免（验收 #4 修订，
-// 规则读订阅配置 wakeRules）、worker 可见性（验收 #6）、权限矩阵、重启持久化与挂载
-// 恢复（验收 #8）、处置即释放语义。
+// 运营面板服务回归（v2 2026-11-30 重定位，specs/requirements-approval-feedback-panel.md）：
+// 审核/反馈两 kind + 逐项判定（判定完整性、聚合派生）、对话代录（author/recordedBy 拆分）、
+// 串行唤醒队列（验收 #3）、录入豁免（规则读订阅配置 wakeRules）、worker 可见性（验收 #6）、
+// 权限矩阵（判定/ack 身份）、重启持久化与挂载恢复（验收 #9）、处置即释放语义。
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +20,11 @@ const WORKSPACE = join("E:", "mock", "ops-workspace");
 const USER = { role: "user" } as const;
 const MASTER = { role: "agent", agentId: "master" } as const;
 const worker = (id: string) => ({ role: "agent", agentId: `worker:${id}` }) as const;
+
+const REVIEW_ITEMS = [
+  { kind: "text" as const, text: "双十一大促文案正文……" },
+  { kind: "image" as const, path: "assets/venue/banner.png", caption: "主图" },
+];
 
 interface Harness {
   service: OpsPanelService;
@@ -53,7 +58,7 @@ async function flushDispatch(): Promise<void> {
 
 let cleanup: Array<Promise<void>> = [];
 
-describe("ops panel service", () => {
+describe("ops panel service (v2 review/feedback)", () => {
   beforeEach(() => {
     cleanup = [];
   });
@@ -62,96 +67,260 @@ describe("ops panel service", () => {
     await Promise.allSettled(cleanup);
   });
 
-  it("master 代录用户需求（2026-11-24 对话代录裁决）：author=user、recordedBy=master、免自唤醒；订阅播种带 wakeRules", async () => {
+  it("master 打包审核（内容包多项清单）：REV 编号、author=master、免自唤醒、创建不入队；订阅播种带 v2 事件面", async () => {
     const h = await buildHarness();
     cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
     const entry = await h.service.createEntry({
       workspacePath: WORKSPACE,
-      kind: "requirement",
-      title: "面板加导出",
-      body: "用户在对话里提出：希望支持快照导出",
+      kind: "review",
+      title: "双十一图文帖送审",
+      body: "发布位置：XX 平台主帖。批准 = 按文案与配图发布；驳回请给理由。",
+      items: REVIEW_ITEMS,
       actor: MASTER,
     });
-    // 录入与来源拆分：author=来源（用户转述），recordedBy=经手（master 代录）。
-    expect(entry.id).toBe("REQ-0001");
-    expect(entry.author).toBe("user");
+    expect(entry.id).toBe("REV-0001");
+    expect(entry.kind).toBe("review");
+    expect(entry.author).toBe("master");
     expect(entry.recordedBy).toBe("master");
-    // requirement.created 退出订阅面（录入方在场）：创建不唤醒，状态停在 submitted。
-    expect(entry.status).toBe("submitted");
+    expect(entry.status).toBe("pending_review");
+    // 内容项归一化：index 服务端按数组顺序分配；判定字段清零（用户 UI 专属）。
+    expect(entry.kind === "review" ? entry.items : []).toEqual([
+      { index: 1, kind: "text", text: REVIEW_ITEMS[0]?.text },
+      { index: 2, kind: "image", path: REVIEW_ITEMS[1]?.path, caption: "主图" },
+    ]);
     await flushDispatch();
     expect(h.dispatch).toHaveBeenCalledTimes(0);
-    // 订阅播种恰好一次（幂等 memo），且带修订后的订阅面与豁免规则（通用机制随配置播种）。
+    // 订阅播种恰好一次（幂等 memo），事件面是 v2 词表（review.decided 替代 approval.decided）。
     expect(h.seeds).toHaveBeenCalledTimes(1);
     const seeded = h.seeds.mock.calls[0]?.[0] as {
       subscription: { events: string[]; wakeRules: Record<string, { exemptRecordedBy: string[] }> };
     };
-    expect(seeded.subscription.events).toEqual(["approval.decided", "feedback.created"]);
+    expect(seeded.subscription.events).toEqual(["review.decided", "feedback.created"]);
     expect(seeded.subscription.wakeRules).toEqual({
       "feedback.created": { exemptRecordedBy: ["master"] },
     });
   });
 
-  it("串行性（验收 #2）：第 1 条处置完成前第 2 条不唤醒；处置即释放后队头投递（worker 反馈为队列项）", async () => {
+  it("审核缺 items 拒绝（内容包是审核的本体，specs §2）", async () => {
+    const h = await buildHarness();
+    cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
+    await expect(
+      h.service.createEntry({
+        workspacePath: WORKSPACE,
+        kind: "review",
+        title: "空包",
+        body: "b",
+        actor: MASTER,
+      }),
+    ).rejects.toThrow(/non-empty items/);
+  });
+
+  it("逐项判定 → 唤醒 master（review.decided）；聚合状态派生；ack 释放后队列清空；重复 ack 拒绝（验收 #1）", async () => {
     const h = await buildHarness();
     cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
     await h.service.createEntry({
       workspacePath: WORKSPACE,
-      kind: "feedback",
-      title: "第一条",
-      body: "a",
-      actor: worker("wkr-dev"),
+      kind: "review",
+      title: "图文帖",
+      body: "b",
+      items: REVIEW_ITEMS,
+      actor: MASTER,
     });
+    await flushDispatch();
+    expect(h.dispatch).toHaveBeenCalledTimes(0);
+    // agent 判定被拒（用户 UI 专属动作）。
+    await expect(
+      h.service.decideReview({
+        workspacePath: WORKSPACE,
+        entryId: "REV-0001",
+        decisions: [
+          { index: 1, decision: "approved" },
+          { index: 2, decision: "approved" },
+        ],
+        actor: MASTER,
+      }),
+    ).rejects.toThrow(/Only the user/);
+    // 不完整判定集拒绝（判定完整性，specs 验收 #4）。
+    await expect(
+      h.service.decideReview({
+        workspacePath: WORKSPACE,
+        entryId: "REV-0001",
+        decisions: [{ index: 1, decision: "approved" }],
+        actor: USER,
+      }),
+    ).rejects.toThrow(/cover every item/);
+    await expect(
+      h.service.decideReview({
+        workspacePath: WORKSPACE,
+        entryId: "REV-0001",
+        decisions: [
+          { index: 1, decision: "approved" },
+          { index: 2, decision: "approved" },
+          { index: 3, decision: "approved" },
+        ],
+        actor: USER,
+      }),
+    ).rejects.toThrow(/cover every item/);
+    // 逐项判定：文字通过、图片驳回（部分驳回聚合）。
+    const decided = await h.service.decideReview({
+      workspacePath: WORKSPACE,
+      entryId: "REV-0001",
+      decisions: [
+        { index: 1, decision: "approved" },
+        { index: 2, decision: "rejected", note: "主图模糊" },
+      ],
+      note: "文字没问题，配图重做",
+      actor: USER,
+    });
+    expect(decided.status).toBe("partially_rejected");
+    expect(decided.decidedAt).toBeDefined();
+    const decidedItems = decided.kind === "review" ? decided.items : [];
+    expect(decidedItems[0]?.decision).toBe("approved");
+    expect(decidedItems[1]?.decision).toBe("rejected");
+    expect(decidedItems[1]?.note).toBe("主图模糊");
+    await flushDispatch();
+    expect(h.dispatch).toHaveBeenCalledTimes(1);
+    const dispatched = h.dispatch.mock.calls[0]?.[0] as
+      | { eventName: string; entry: OpsPanelEntry }
+      | undefined;
+    expect(dispatched?.eventName).toBe("review.decided");
+    // 唤醒正文的数据基础：判定结果随条目投递（host 渲染正文用）。
+    const dispatchedItems = dispatched?.entry.kind === "review" ? dispatched.entry.items : [];
+    expect(dispatchedItems.map((item) => item.decision)).toEqual(["approved", "rejected"]);
+    // master 确认执行 → 释放（不改用户可见状态）。
+    await h.service.acknowledgeReview({
+      workspacePath: WORKSPACE,
+      entryId: "REV-0001",
+      note: "文案已发，配图重做中",
+      actor: MASTER,
+    });
+    await flushDispatch();
+    const entry = await h.service.getEntry({
+      workspacePath: WORKSPACE,
+      entryId: "REV-0001",
+      actor: MASTER,
+    });
+    expect(entry?.status).toBe("partially_rejected");
+    expect(entry?.acknowledgedAt).toBeDefined();
+    const view = await h.service.getPanelView({ workspacePath: WORKSPACE, actor: MASTER });
+    expect(view.queue.inFlightId).toBeNull();
+    // 重复 ack 拒绝。
+    await expect(
+      h.service.acknowledgeReview({
+        workspacePath: WORKSPACE,
+        entryId: "REV-0001",
+        actor: MASTER,
+      }),
+    ).rejects.toThrow(/acknowledgment/);
+  });
+
+  it("全部通过 → approved；全部驳回 → rejected（聚合派生矩阵）", async () => {
+    const h = await buildHarness();
+    cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
+    await h.service.createEntry({
+      workspacePath: WORKSPACE,
+      kind: "review",
+      title: "r1",
+      body: "b",
+      items: REVIEW_ITEMS,
+      actor: MASTER,
+    });
+    const approved = await h.service.decideReview({
+      workspacePath: WORKSPACE,
+      entryId: "REV-0001",
+      decisions: [
+        { index: 1, decision: "approved" },
+        { index: 2, decision: "approved" },
+      ],
+      actor: USER,
+    });
+    expect(approved.status).toBe("approved");
+    await flushDispatch();
+    await h.service.createEntry({
+      workspacePath: WORKSPACE,
+      kind: "review",
+      title: "r2",
+      body: "b",
+      items: REVIEW_ITEMS,
+      actor: MASTER,
+    });
+    const rejected = await h.service.decideReview({
+      workspacePath: WORKSPACE,
+      entryId: "REV-0002",
+      decisions: [
+        { index: 1, decision: "rejected" },
+        { index: 2, decision: "rejected" },
+      ],
+      actor: USER,
+    });
+    expect(rejected.status).toBe("rejected");
+    await flushDispatch();
+  });
+
+  it("串行性（验收 #3）：判定完成 + worker 反馈同时入队，第一条处置完成前第二条不唤醒", async () => {
+    const h = await buildHarness();
+    cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
+    await h.service.createEntry({
+      workspacePath: WORKSPACE,
+      kind: "review",
+      title: "r1",
+      body: "b",
+      items: REVIEW_ITEMS,
+      actor: MASTER,
+    });
+    // worker 反馈先入队（创建即唤醒，认领 in_flight）；判定随后入队排队。
     await h.service.createEntry({
       workspacePath: WORKSPACE,
       kind: "feedback",
-      title: "第二条",
+      title: "worker 反馈",
       body: "b",
       actor: worker("wkr-ops"),
     });
     await flushDispatch();
     expect(h.dispatch).toHaveBeenCalledTimes(1);
+    await h.service.decideReview({
+      workspacePath: WORKSPACE,
+      entryId: "REV-0001",
+      decisions: [
+        { index: 1, decision: "approved" },
+        { index: 2, decision: "approved" },
+      ],
+      actor: USER,
+    });
+    await flushDispatch();
+    // 反馈在途占用队列：判定完成也不唤醒（串行门），REV 排队等待。
+    expect(h.dispatch).toHaveBeenCalledTimes(1);
     let view = await h.service.getPanelView({ workspacePath: WORKSPACE, actor: MASTER });
     expect(view.queue.inFlightId).toBe("FBK-0001");
-    expect(view.queue.pendingIds).toEqual(["FBK-0002"]);
-
-    // 未处置期间反复读面板不产生额外唤醒。
-    await h.service.getPanelView({ workspacePath: WORKSPACE, actor: MASTER });
-    await flushDispatch();
-    expect(h.dispatch).toHaveBeenCalledTimes(1);
-
-    // 分诊（≠ 处理闭环）：处理完第 1 条 → 释放 → 第二条唤醒。
+    expect(view.queue.pendingIds).toEqual(["REV-0001"]);
+    // 分诊反馈（释放）→ 审核判定唤醒 master 执行。
     await h.service.resolveFeedback({
       workspacePath: WORKSPACE,
       entryId: "FBK-0001",
-      note: "已安排修复",
       actor: MASTER,
     });
     await flushDispatch();
     expect(h.dispatch).toHaveBeenCalledTimes(2);
-    const secondDispatch = h.dispatch.mock.calls[1]?.[0] as { entry: OpsPanelEntry } | undefined;
-    expect(secondDispatch?.entry.id).toBe("FBK-0002");
+    const reviewDispatch = h.dispatch.mock.calls[1]?.[0] as
+      | { eventName: string; entry: OpsPanelEntry }
+      | undefined;
+    expect(reviewDispatch?.eventName).toBe("review.decided");
+    expect(reviewDispatch?.entry.id).toBe("REV-0001");
     view = await h.service.getPanelView({ workspacePath: WORKSPACE, actor: MASTER });
-    expect(view.queue.inFlightId).toBe("FBK-0002");
-    const resolved = await h.service.getEntry({
-      workspacePath: WORKSPACE,
-      entryId: "FBK-0001",
-      actor: MASTER,
-    });
-    expect(resolved?.status).toBe("processed");
-    expect(resolved?.note).toBe("已安排修复");
+    expect(view.queue.inFlightId).toBe("REV-0001");
   });
 
-  it("录入豁免（验收 #4 修订）：master 录入的一切（起草审批/代录用户反馈/自录反馈）不唤醒；worker 反馈唤醒", async () => {
+  it("录入豁免：master 录入的一切（打包审核/代录用户反馈/自录反馈）不唤醒；worker 反馈唤醒", async () => {
     const h = await buildHarness();
     cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
-    const approval = await h.service.createEntry({
+    await h.service.createEntry({
       workspacePath: WORKSPACE,
-      kind: "approval",
-      title: "尝试新方向",
-      body: "优化建议",
+      kind: "review",
+      title: "送审",
+      body: "b",
+      items: REVIEW_ITEMS,
       actor: MASTER,
     });
-    expect(approval.id).toBe("APP-0001");
     const onBehalf = await h.service.createEntry({
       workspacePath: WORKSPACE,
       kind: "feedback",
@@ -191,63 +360,15 @@ describe("ops panel service", () => {
     expect(feedbackDispatch?.eventName).toBe("feedback.created");
   });
 
-  it("审批决定 → 唤醒 master；ack 释放后继续（验收 #3 的服务层语义）", async () => {
+  it("worker 可见性（验收 #6）：只见自己提交的条目（审核包 author=master 不可见），队列投影同步收窄", async () => {
     const h = await buildHarness();
     cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
     await h.service.createEntry({
       workspacePath: WORKSPACE,
-      kind: "approval",
-      title: "方向A",
+      kind: "review",
+      title: "审核包",
       body: "b",
-      actor: MASTER,
-    });
-    await flushDispatch();
-    expect(h.dispatch).toHaveBeenCalledTimes(0);
-    await h.service.decideApproval({
-      workspacePath: WORKSPACE,
-      entryId: "APP-0001",
-      decision: "approved",
-      actor: USER,
-    });
-    await flushDispatch();
-    expect(h.dispatch).toHaveBeenCalledTimes(1);
-    const decidedDispatch = h.dispatch.mock.calls[0]?.[0] as { eventName: string } | undefined;
-    expect(decidedDispatch?.eventName).toBe("approval.decided");
-    // master 确认执行 → 释放（不改用户可见状态）。
-    await h.service.acknowledgeApproval({
-      workspacePath: WORKSPACE,
-      entryId: "APP-0001",
-      note: "已开工",
-      actor: MASTER,
-    });
-    await flushDispatch();
-    const entry = await h.service.getEntry({
-      workspacePath: WORKSPACE,
-      entryId: "APP-0001",
-      actor: MASTER,
-    });
-    expect(entry?.status).toBe("approved");
-    expect(entry?.acknowledgedAt).toBeDefined();
-    const view = await h.service.getPanelView({ workspacePath: WORKSPACE, actor: MASTER });
-    expect(view.queue.inFlightId).toBeNull();
-    // 重复 ack 拒绝。
-    await expect(
-      h.service.acknowledgeApproval({
-        workspacePath: WORKSPACE,
-        entryId: "APP-0001",
-        actor: MASTER,
-      }),
-    ).rejects.toThrow(/acknowledgment/);
-  });
-
-  it("worker 可见性（验收 #6）：读取接口只见自己提交的条目，队列投影同步收窄", async () => {
-    const h = await buildHarness();
-    cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
-    await h.service.createEntry({
-      workspacePath: WORKSPACE,
-      kind: "requirement",
-      title: "代录需求",
-      body: "b",
+      items: REVIEW_ITEMS,
       actor: MASTER,
     });
     await h.service.createEntry({
@@ -285,12 +406,12 @@ describe("ops panel service", () => {
       actor: worker("wkr-dev"),
     });
     expect(visible?.id).toBe("FBK-0001");
-    const hidden = await h.service.getEntry({
+    const hiddenReview = await h.service.getEntry({
       workspacePath: WORKSPACE,
-      entryId: "REQ-0001",
+      entryId: "REV-0001",
       actor: worker("wkr-dev"),
     });
-    expect(hidden).toBeNull();
+    expect(hiddenReview).toBeNull();
     const others = await h.service.getEntry({
       workspacePath: WORKSPACE,
       entryId: "FBK-0002",
@@ -299,16 +420,17 @@ describe("ops panel service", () => {
     expect(others).toBeNull();
   });
 
-  it("权限矩阵（对话代录修订）：user 不再直接创建；worker 不能代录需求/起草审批；master 反馈缺 author 拒；处置/决定身份不变", async () => {
+  it("权限矩阵（v2）：user 不直接创建；worker 不能打包审核；master 反馈缺 author 拒；分诊/确认执行身份不变", async () => {
     const h = await buildHarness();
     cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
-    // UI 表单退役：user actor 创建一律拒（需求/反馈都经 master 对话代录）。
+    // UI 表单退役：user actor 创建一律拒。
     await expect(
       h.service.createEntry({
         workspacePath: WORKSPACE,
-        kind: "requirement",
+        kind: "review",
         title: "t",
         body: "b",
+        items: REVIEW_ITEMS,
         actor: USER,
       }),
     ).rejects.toThrow(/recorded by master/);
@@ -321,25 +443,17 @@ describe("ops panel service", () => {
         actor: USER,
       }),
     ).rejects.toThrow(/recorded by master/);
-    // worker 不能代录需求 / 起草审批。
+    // worker 不能打包审核。
     await expect(
       h.service.createEntry({
         workspacePath: WORKSPACE,
-        kind: "requirement",
+        kind: "review",
         title: "t",
         body: "b",
+        items: REVIEW_ITEMS,
         actor: worker("wkr-dev"),
       }),
-    ).rejects.toThrow(/Only master can record requirements/);
-    await expect(
-      h.service.createEntry({
-        workspacePath: WORKSPACE,
-        kind: "approval",
-        title: "t",
-        body: "b",
-        actor: worker("wkr-dev"),
-      }),
-    ).rejects.toThrow(/Only master/);
+    ).rejects.toThrow(/Only master can package/);
     // master 代录反馈缺来源标记拒（服务层与工具 schema 双层守一致）。
     await expect(
       h.service.createEntry({
@@ -350,22 +464,7 @@ describe("ops panel service", () => {
         actor: MASTER,
       }),
     ).rejects.toThrow(/author is required/);
-    // 处置/决定身份不变。
-    await h.service.createEntry({
-      workspacePath: WORKSPACE,
-      kind: "approval",
-      title: "方向",
-      body: "b",
-      actor: MASTER,
-    });
-    await expect(
-      h.service.decideApproval({
-        workspacePath: WORKSPACE,
-        entryId: "APP-0001",
-        decision: "approved",
-        actor: MASTER,
-      }),
-    ).rejects.toThrow(/Only the user/);
+    // 分诊身份不变（worker/UI 拒）。
     await h.service.createEntry({
       workspacePath: WORKSPACE,
       kind: "feedback",
@@ -374,14 +473,6 @@ describe("ops panel service", () => {
       author: "user",
       actor: MASTER,
     });
-    await expect(
-      h.service.decideRequirement({
-        workspacePath: WORKSPACE,
-        entryId: "REQ-0001",
-        outcome: "accepted",
-        actor: USER,
-      }),
-    ).rejects.toThrow(/Only master/);
     await expect(
       h.service.resolveFeedback({
         workspacePath: WORKSPACE,
@@ -454,7 +545,7 @@ describe("ops panel service", () => {
     expect(view.queue.pendingIds).toEqual(["FBK-0002"]);
   });
 
-  it("重启持久化（验收 #8）：重开库后条目与队列状态不丢；挂载恢复重派发在途条目", async () => {
+  it("重启持久化（验收 #9）：重开库后条目与队列状态不丢；挂载恢复重派发在途条目", async () => {
     const dbPath = join(
       await mkdtemp(join(tmpdir(), "robindone-ops-panel-")),
       "tasks-index.sqlite",
@@ -470,9 +561,10 @@ describe("ops panel service", () => {
     });
     await first.service.createEntry({
       workspacePath: WORKSPACE,
-      kind: "requirement",
+      kind: "review",
       title: "r1",
       body: "b",
+      items: REVIEW_ITEMS,
       actor: MASTER,
     });
     await flushDispatch();
@@ -480,10 +572,13 @@ describe("ops panel service", () => {
     await first.repo.close();
     (first.service as unknown as { seededWorkspaces: Set<string> }).seededWorkspaces.clear();
 
-    // 新服务实例（模拟进程重启）：队列与条目保持；原在途条目回 pending 并重派发。
+    // 新服务实例（模拟进程重启）：队列与条目保持（含审核 items 完整回读）；原在途条目
+    // 回 pending 并重派发。
     const second = await buildHarness(dbPath);
     const view = await second.service.getPanelView({ workspacePath: WORKSPACE, actor: MASTER });
-    expect(view.entries.map((entry) => entry.id)).toEqual(["FBK-0001", "REQ-0001"]);
+    expect(view.entries.map((entry) => entry.id)).toEqual(["FBK-0001", "REV-0001"]);
+    const reviewEntry = view.entries.find((entry) => entry.id === "REV-0001");
+    expect(reviewEntry?.kind === "review" ? reviewEntry.items : []).toHaveLength(2);
     await flushDispatch();
     expect(second.dispatch).toHaveBeenCalledTimes(1);
     const resumedDispatch = second.dispatch.mock.calls[0]?.[0] as
@@ -493,14 +588,15 @@ describe("ops panel service", () => {
     await second.repo.close();
   });
 
-  it("编号按 kind 独立递增；REQ 处置四选一（含转审批）状态正确", async () => {
+  it("编号按 kind 独立递增（REV 与 FBK 各自计数，不复用）", async () => {
     const h = await buildHarness();
     cleanup.push(rm(h.dbPath, { recursive: true, force: true }).catch(() => {}));
-    await h.service.createEntry({
+    const r1 = await h.service.createEntry({
       workspacePath: WORKSPACE,
-      kind: "requirement",
+      kind: "review",
       title: "r1",
       body: "b",
+      items: REVIEW_ITEMS,
       actor: MASTER,
     });
     await h.service.createEntry({
@@ -513,37 +609,14 @@ describe("ops panel service", () => {
     });
     const r2 = await h.service.createEntry({
       workspacePath: WORKSPACE,
-      kind: "requirement",
+      kind: "review",
       title: "r2",
       body: "b",
+      items: REVIEW_ITEMS,
       actor: MASTER,
     });
-    expect(r2.id).toBe("REQ-0002");
+    expect(r1.id).toBe("REV-0001");
+    expect(r2.id).toBe("REV-0002");
     await flushDispatch();
-    await h.service.decideRequirement({
-      workspacePath: WORKSPACE,
-      entryId: "REQ-0001",
-      outcome: "converted_to_approval",
-      actor: MASTER,
-    });
-    await h.service.decideRequirement({
-      workspacePath: WORKSPACE,
-      entryId: "REQ-0002",
-      outcome: "suspended",
-      note: "待上游",
-      actor: MASTER,
-    });
-    const r1 = await h.service.getEntry({
-      workspacePath: WORKSPACE,
-      entryId: "REQ-0001",
-      actor: USER,
-    });
-    expect(r1?.outcome).toBe("converted_to_approval");
-    const r2After = await h.service.getEntry({
-      workspacePath: WORKSPACE,
-      entryId: "REQ-0002",
-      actor: USER,
-    });
-    expect(r2After?.outcome).toBe("suspended");
   });
 });

@@ -98,5 +98,14 @@ export function normalizeSettingsPatch(patch: Partial<AppSettings>): Partial<App
     normalizedPatch.dynamicWorkflowMode = undefined;
   }
 
+  if (
+    "activeModelPresetId" in normalizedPatch &&
+    (normalizedPatch.activeModelPresetId as string | undefined) === ""
+  ) {
+    // 模型方案（specs/model-presets.md §6）：删除当前使用中的方案 / 用户显式退出方案时，
+    // UI 以空串哨兵表达"回到无方案态"；RPC 会吞掉 undefined，这里把空串归一成删除。
+    normalizedPatch.activeModelPresetId = undefined;
+  }
+
   return normalizedPatch;
 }

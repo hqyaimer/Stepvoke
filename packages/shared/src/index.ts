@@ -366,12 +366,20 @@ export * from "./worker-roster/index.js";
 // 会话 key 路由协议、存储布局常量。引擎（host）与 ManageTriggers 工具面共用。
 export * from "./trigger-system/index.js";
 
+// 项目环境变量表协议（2026-12-03，specs/project-env-vars.md）：key 校验词表、条目
+// schema、依赖解析形状。服务（读写/解析）与工具面（ManageProjectEnv/ManageTriggers）共用。
+export * from "./project-env/index.js";
+
 // 需求/审批/反馈面板协议（2026-11-24 MVP）：条目/状态/事件/编号/作者词表。
 // 服务与工具面共用；唤醒语义收口在 services 层（见 ops-panel/CONTRACT.md）。
 export * from "./ops-panel/index.js";
 
 // 消息来源区块协议（P2.6）：schema/渲染/解析单一收口，CLI 注入端与 UI 共享。
 export * from "./message-origin/index.js";
+
+// 模型方案（2026-12-03，正身 specs/model-presets.md）：角色槽位模板 schema 与纯解析，
+// 设置页/composer（UI）与任务门面缺省解析（services）共用。
+export * from "./model-presets.js";
 
 export * from "./local-ttft/contract.js";
 export * from "./pluginStoreOrder.js";

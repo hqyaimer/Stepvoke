@@ -39,11 +39,17 @@ export interface OpsPanelNavEntry extends WorkspaceNavEntryBase {
   kind: "ops-panel";
 }
 
+// 项目环境变量表（2026-12-03，specs/project-env-vars.md 裁决 4 修订：整页主视图，同款入栈）。
+export interface ProjectEnvVarsNavEntry extends WorkspaceNavEntryBase {
+  kind: "project-env-vars";
+}
+
 export type WorkspaceNavEntry =
   | TaskNavEntry
   | AutomationsNavEntry
   | PluginStoreNavEntry
-  | OpsPanelNavEntry;
+  | OpsPanelNavEntry
+  | ProjectEnvVarsNavEntry;
 
 export interface TaskNavigationHistory {
   entries: WorkspaceNavEntry[];
@@ -71,6 +77,10 @@ export function isPluginStoreNavEntry(entry: WorkspaceNavEntry): entry is Plugin
 
 export function isOpsPanelNavEntry(entry: WorkspaceNavEntry): entry is OpsPanelNavEntry {
   return entry.kind === "ops-panel";
+}
+
+export function isProjectEnvVarsNavEntry(entry: WorkspaceNavEntry): entry is ProjectEnvVarsNavEntry {
+  return entry.kind === "project-env-vars";
 }
 
 function isSameNavEntry(left: WorkspaceNavEntry, right: WorkspaceNavEntry): boolean {
@@ -171,6 +181,19 @@ export function pushOpsPanelNavEntry(
 ): TaskNavigationHistory {
   return pushEntry(history, {
     kind: "ops-panel",
+    workspacePath,
+    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+  });
+}
+
+/** 用户主动打开项目环境变量表主视图时调用（2026-12-03，specs/project-env-vars.md）。 */
+export function pushProjectEnvVarsNavEntry(
+  history: TaskNavigationHistory,
+  workspacePath: string,
+  workspaceIdentity?: string,
+): TaskNavigationHistory {
+  return pushEntry(history, {
+    kind: "project-env-vars",
     workspacePath,
     ...(workspaceIdentity ? { workspaceIdentity } : {}),
   });

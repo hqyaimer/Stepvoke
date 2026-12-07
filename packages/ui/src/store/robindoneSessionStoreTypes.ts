@@ -480,6 +480,8 @@ export interface RobinDoneSessionStoreState {
   taskNavPushPluginStore: (workspacePath: string, workspaceIdentity?: string) => void;
   /** 记录需求/审批/反馈面板主视图导航（2026-11-24 MVP）。 */
   taskNavPushOpsPanel: (workspacePath: string, workspaceIdentity?: string) => void;
+  /** 记录项目环境变量表主视图导航（2026-12-03，specs/project-env-vars.md）。 */
+  taskNavPushProjectEnvVars: (workspacePath: string, workspaceIdentity?: string) => void;
   /** 后退，返回目标 entry；到头了返回 null */
   taskNavGoBack: () => WorkspaceNavEntry | null;
   /** 前进，返回目标 entry；到头了返回 null */

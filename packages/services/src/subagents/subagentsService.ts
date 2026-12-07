@@ -76,6 +76,14 @@ interface InstalledPluginRecord {
 
 interface SubagentsServiceOptions extends SubagentStorageOptions {
   isDesktopRuntime?: boolean;
+  /**
+   * 模型方案 subtask 槽位实时读取（specs/model-presets.md §5 注入点 5）：每次
+   * readRuntimeConfig（每个父轮）调用一次；读取失败按缺席处理。由 node.ts 用
+   * settingService 装配，本服务不直接依赖设置模块。
+   */
+  readPresetSubtaskModelSelection?: () => Promise<
+    import("@robindone/shared").ModelSelection | undefined
+  >;
 }
 
 interface PluginAgentDiscovery {
@@ -573,11 +581,18 @@ export function createSubagentsService(options?: SubagentsServiceOptions): ISuba
     homeDir: options?.homeDir,
   };
 
-  const runtimeConfig = createSubagentRuntimeConfigCache({
-    readUserRoot: () => resolveUserSubagentRoot(storageOptions),
-    readStatePath: () => resolveSubagentStateFile(storageOptions),
-    readState: readAgentStateAtPath,
-  });
+  const runtimeConfig = createSubagentRuntimeConfigCache(
+    {
+      readUserRoot: () => resolveUserSubagentRoot(storageOptions),
+      readStatePath: () => resolveSubagentStateFile(storageOptions),
+      readState: readAgentStateAtPath,
+    },
+    // 模型方案 subtask 槽位（specs/model-presets.md §5 注入点 5）：钩子缺席（独立构造的
+    // 服务/测试）时快照不带该字段，subagent 维持父继承既有链。
+    options?.readPresetSubtaskModelSelection
+      ? { readPresetSubtaskModelSelection: options.readPresetSubtaskModelSelection }
+      : undefined,
+  );
   function enqueue<T>(run: () => Promise<T>): Promise<T> {
     const queued = writeQueue.then(run, run);
     writeQueue = queued.then(

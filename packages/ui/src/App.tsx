@@ -897,6 +897,10 @@ export function App({
   const handleNavigateToOpsPanelMain = useCallback(() => {
     setWorkspaceMainView("ops-panel");
   }, []);
+  // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：同款主视图导航。
+  const handleNavigateToProjectEnvVarsMain = useCallback(() => {
+    setWorkspaceMainView("project-env-vars");
+  }, []);
   const handleOpenAutomationConsumed = useCallback(() => {
     setOpenAutomationId(null);
     setOpenAutomationTab(null);
@@ -909,6 +913,7 @@ export function App({
     handleOpenAutomations,
     handleOpenPluginStore,
     handleOpenOpsPanel,
+    handleOpenProjectEnvVars,
     handleTaskNavBack,
     handleTaskNavForward,
     canGoBack,
@@ -924,6 +929,7 @@ export function App({
     onNavigateToAutomations: handleNavigateToAutomationsMain,
     onNavigateToPluginStore: handleNavigateToPluginStoreMain,
     onNavigateToOpsPanel: handleNavigateToOpsPanelMain,
+    onNavigateToProjectEnvVars: handleNavigateToProjectEnvVarsMain,
   });
   // 完成卡「已保存」芯片的落点（docs/dynamic-workflow/transcript-and-notifications.md「Saving the
   // run, and running it again」）：走「自动化」入口的同一条导航（进历史、切主视图），落在「工作流」
@@ -1210,6 +1216,7 @@ export function App({
           handleOpenAutomations={handleOpenAutomations}
           handleOpenPluginStore={handleOpenPluginStoreForScope}
           handleOpenOpsPanel={handleOpenOpsPanel}
+          handleOpenProjectEnvVars={handleOpenProjectEnvVars}
           onConnectRemote={onConnectRemote}
           onSelectRemoteProject={onSelectRemoteProject}
           onCancelRemoteProject={onCancelRemoteProject}

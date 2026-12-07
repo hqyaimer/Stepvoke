@@ -149,6 +149,13 @@ const triggerConfigInputSchema = z.discriminatedUnion("kind", [
         .boolean()
         .optional()
         .describe("Run the browser headed instead of headless (only for strong anti-bot sites)."),
+      envKeys: z
+        .array(z.string().min(1).max(128))
+        .max(32)
+        .optional()
+        .describe(
+          "Project env vars this script depends on (declaration IS the contract - specs/project-env-vars.md): ONLY declared keys are injected into the script process env, so declare EVERY var the script reads, and nothing else (undeclared = not delivered; secrets only reach scripts that declare them). Names are UPPER_SNAKE_CASE (auto-normalized); the vars themselves are managed via ManageProjectEnv and may be created AFTER this declaration - a trigger with missing/inactive dependencies shows as unavailable (no spawn / scheduled fires are skipped) until the user fills the values. Any change to a declared var restarts this trigger's resident script automatically; undeclared vars never cause restarts.",
+        ),
     })
     .strict(),
 ]);

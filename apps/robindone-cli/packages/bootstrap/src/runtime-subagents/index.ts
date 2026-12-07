@@ -36,5 +36,7 @@ export function subagentProfilesFromSnapshot(snapshot: SubagentRuntimeConfig) {
         profiles: [],
         builtInModelSelectionOverrides: {},
         pluginAgentModelSelectionOverrides: {},
+        // 内置回退不携带方案槽位（Host 设置不可读时的降级态；subagent 维持父继承既有链）。
+        presetSubtaskModelSelection: undefined,
       };
 }

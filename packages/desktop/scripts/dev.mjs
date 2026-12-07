@@ -111,7 +111,15 @@ if (process.platform === "darwin" && existsSync(electronBinary)) {
   console.log(`[dev] Prepared macOS RobinDone Dev bundle: ${devBundle.appPath}`);
 }
 
-const electron = spawn(electronCommand, ["."], {
+// 调试口子：ROBINDONE_DEV_ELECTRON_ARGS 可给 dev 实例的 electron 注入额外命令行
+// 参数（如 `--remote-debugging-port=9222` 供 CDP 自动化/排查用）。空格分隔，透传给
+// chromium；缺省为空（零行为差异）。
+const electronExtraArgs = (process.env.ROBINDONE_DEV_ELECTRON_ARGS ?? "")
+  .split(" ")
+  .map((arg) => arg.trim())
+  .filter(Boolean);
+
+const electron = spawn(electronCommand, [".", ...electronExtraArgs], {
   cwd: root,
   stdio: "inherit",
   env: { ...process.env, ELECTRON_RENDERER_URL: rendererUrl },

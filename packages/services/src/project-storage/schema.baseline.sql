@@ -109,6 +109,27 @@ CREATE TABLE ops_panel_entries (
   PRIMARY KEY (workspace_key, id)
 );
 
+CREATE TABLE ops_panel_work_items (
+  workspace_key TEXT NOT NULL,
+  id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('feedback','review')),
+  seq INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  author TEXT NOT NULL,
+  recorded_by TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  note TEXT,
+  items TEXT,
+  wakeup_state TEXT NOT NULL DEFAULT 'none' CHECK (wakeup_state IN ('none','pending','in_flight','released')),
+  links TEXT,
+  acknowledged_at INTEGER,
+  decided_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (workspace_key, id)
+);
+
 CREATE TABLE progress_entries (
   workspace_key TEXT NOT NULL,
   id TEXT NOT NULL,
@@ -246,6 +267,9 @@ CREATE INDEX idx_off_peak_ws
 
 CREATE INDEX idx_ops_panel_entries_listing
   ON ops_panel_entries (workspace_key, kind, created_at ASC);
+
+CREATE INDEX idx_ops_panel_work_items_listing
+  ON ops_panel_work_items (workspace_key, kind, created_at ASC);
 
 CREATE INDEX idx_progress_entries_listing
   ON progress_entries (workspace_key, deleted, created_at ASC);

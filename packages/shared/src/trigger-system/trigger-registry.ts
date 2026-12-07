@@ -170,6 +170,14 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
       profile: triggerProfileNameSchema.optional(),
       /** 有头例外（强反爬站），默认无头。 */
       headed: z.boolean().optional(),
+      /**
+       * 依赖的项目环境变量名（2026-12-03，specs/project-env-vars.md）：声明即契约——
+       * 只有声明的 key 才注入脚本进程 env；依赖无效（缺行/空值/停用）时触发器进入
+       * 「不可用」派生态（引擎不拉起/停跑/跳过触发，UI 徽章提示缺失 key）。
+       * 声明不要求变量已存在（先声明后填值是标准流）；不升 TRIGGER_REGISTRY_VERSION
+       * （加 optional 字段不升版是 shared 既有裁决，升版会让旧读取方 fail-safe 清空注册表）。
+       */
+      envKeys: z.array(z.string().min(1).max(128)).max(32).optional(),
     })
     .strict(),
   z
@@ -181,7 +189,7 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
        * 定义语义，触发器系统不解释内容。
        */
       kind: z.literal("system"),
-      /** 订阅的事件名（如 approval.decided / feedback.created）。 */
+      /** 订阅的事件名（如 review.decided / feedback.created；面板 v2 前为 approval.decided）。 */
       events: z.array(z.string().min(1).max(64)).min(1).max(16),
       /**
        * 每事件唤醒豁免规则（2026-11-24 用户裁决的通用机制，规则随订阅配置播种而非系统

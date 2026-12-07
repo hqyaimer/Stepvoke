@@ -750,6 +750,12 @@ const UPDATE_STATUS_WINDOW_WIDTH = 512;
 const UPDATE_STATUS_WINDOW_COMPACT_HEIGHT = 205;
 const UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT = 224;
 const UPDATE_STATUS_WINDOW_READY_HEIGHT = UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT - 54;
+// 2026-11-29 修复：fork 加入更新说明后，发现新版本/已就绪两态在标题与 footer 之间多出
+// 说明面板，但窗口高度仍是上游“无说明”口径（205/170），说明区被压到不足一行高，内容
+// 溢出后被底部按钮盖住。说明随 update-available / update-downloaded 状态携带（下载中不展示），
+// 这里按状态是否带 releaseNotes 追加说明区高度。数值对应 UpdateStatusDialog edgeToEdge 说明区：
+// 标签行 16 + 间距 6 + 说明面板 288 + 多出的一个网格行间距 20。
+const UPDATE_STATUS_WINDOW_RELEASE_NOTES_EXTRA_HEIGHT = 16 + 6 + 288 + 20;
 const UPDATE_STATUS_WINDOW_TRAFFIC_LIGHT_POSITION = { x: 10, y: 10 } as const;
 const mainSettingService = createSettingService();
 const webRemoteControlCredentialService = createCredentialService();
@@ -1887,10 +1893,17 @@ function resolveUpdateStatusWindowHeight(state: UpdateStatePayload) {
   if (state.kind === "download-progress") {
     return UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT;
   }
+  // 下载中不展示说明（上一分支已返回）；只有 update-available / update-downloaded 需要加高。
+  const hasReleaseNotes =
+    (state.kind === "update-available" || state.kind === "update-downloaded") &&
+    Boolean(state.releaseNotes);
+  const releaseNotesExtraHeight = hasReleaseNotes
+    ? UPDATE_STATUS_WINDOW_RELEASE_NOTES_EXTRA_HEIGHT
+    : 0;
   if (state.kind === "update-downloaded") {
-    return UPDATE_STATUS_WINDOW_READY_HEIGHT;
+    return UPDATE_STATUS_WINDOW_READY_HEIGHT + releaseNotesExtraHeight;
   }
-  return UPDATE_STATUS_WINDOW_COMPACT_HEIGHT;
+  return UPDATE_STATUS_WINDOW_COMPACT_HEIGHT + releaseNotesExtraHeight;
 }
 
 function shouldUseUpdateStatusWindowContentSize(): boolean {
@@ -1945,17 +1958,20 @@ function openUpdateStatusWindow() {
     getMainApplicationWindows().find((candidate) => candidate.isFocused()) ??
     getMainApplicationWindows()[0] ??
     undefined;
+  // 构造期的 min/max 必须跟随带说明的高度：若继续用上游固定的 170~224 区间，带说明的
+  // 初始高度会先被 maxHeight 钳到 224，再由 syncUpdateStatusWindowLayout 二次 setSize。
+  const initialHeight = resolveUpdateStatusWindowHeight(getAutoUpdaterState());
   const win = new BrowserWindow({
     width: UPDATE_STATUS_WINDOW_WIDTH,
-    height: resolveUpdateStatusWindowHeight(getAutoUpdaterState()),
+    height: initialHeight,
     useContentSize: shouldUseUpdateStatusWindowContentSize(),
     ...(shouldUseUpdateStatusWindowContentSize()
       ? {}
       : {
           minWidth: UPDATE_STATUS_WINDOW_WIDTH,
-          minHeight: UPDATE_STATUS_WINDOW_READY_HEIGHT,
+          minHeight: initialHeight,
           maxWidth: UPDATE_STATUS_WINDOW_WIDTH,
-          maxHeight: UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT,
+          maxHeight: initialHeight,
         }),
     resizable: false,
     minimizable: true,

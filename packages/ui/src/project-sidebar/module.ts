@@ -12,6 +12,7 @@ export const projectSidebarModule = {
     "web-remote-control-ui",
     "remote-connection-flow",
     "data-sync",
+    "project-env",
   ],
   provides: ["project-sidebar"],
   publicEntrypoints: [

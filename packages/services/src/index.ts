@@ -426,3 +426,6 @@ export { isStaleWorkerTriggerBinding } from "#src/trigger-engine/binding-validat
 // 需求/审批/反馈面板（2026-11-24 MVP）：服务描述符（contract.ts 只依赖 shared +
 // descriptors，renderer 可达安全；repo/service/migration 是 node 侧，经深路径消费）。
 export { IOpsPanelService } from "#src/ops-panel/contract.js";
+// 项目环境变量表（2026-12-03，specs/project-env-vars.md）：服务描述符（同款 renderer
+// 可达纪律；repo/service/migration 是 node 侧，经深路径消费）。
+export { IProjectEnvService } from "#src/project-env/contract.js";

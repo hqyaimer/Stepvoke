@@ -7,6 +7,7 @@ import {
   isAutomationsNavEntry,
   isOpsPanelNavEntry,
   isPluginStoreNavEntry,
+  isProjectEnvVarsNavEntry,
   type AutomationsNavigationTab,
 } from "@/lib/taskNavigationHistory.js";
 import { shouldBlockTaskSelectionDuringModelRestart } from "@/lib/taskSwitchGuard.js";
@@ -44,6 +45,7 @@ export function useWorkspaceTaskNavigation({
   onNavigateToAutomations,
   onNavigateToPluginStore,
   onNavigateToOpsPanel,
+  onNavigateToProjectEnvVars,
 }: {
   intl: { formatMessage: (descriptor: { id: string }) => string };
   workspaceAbsPath: string;
@@ -53,6 +55,7 @@ export function useWorkspaceTaskNavigation({
   onNavigateToAutomations?: (target: AutomationsNavigationTarget) => void;
   onNavigateToPluginStore?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
   onNavigateToOpsPanel?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
+  onNavigateToProjectEnvVars?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
 }) {
   // 跨 workspace 选择会先同步切换 tab，但本次 React render 捕获的 ambient
   // services 仍可能属于旧 remote attachment。local 目标必须固定从 window base attachment
@@ -64,6 +67,7 @@ export function useWorkspaceTaskNavigation({
   const taskNavPushAutomations = useRobinDoneSessionStore((s) => s.taskNavPushAutomations);
   const taskNavPushPluginStore = useRobinDoneSessionStore((s) => s.taskNavPushPluginStore);
   const taskNavPushOpsPanel = useRobinDoneSessionStore((s) => s.taskNavPushOpsPanel);
+  const taskNavPushProjectEnvVars = useRobinDoneSessionStore((s) => s.taskNavPushProjectEnvVars);
   const taskNavGoBack = useRobinDoneSessionStore((s) => s.taskNavGoBack);
   const taskNavGoForward = useRobinDoneSessionStore((s) => s.taskNavGoForward);
   const removeTaskFromNavHistory = useRobinDoneSessionStore((s) => s.removeTaskFromNavHistory);
@@ -242,6 +246,12 @@ export function useWorkspaceTaskNavigation({
     onNavigateToOpsPanel?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
   }, [onNavigateToOpsPanel, taskNavPushOpsPanel, workspaceAbsPath, workspaceIdentity]);
 
+  // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：与 ops-panel 同款导航入栈。
+  const handleOpenProjectEnvVars = useCallback(() => {
+    taskNavPushProjectEnvVars(workspaceAbsPath, workspaceIdentity);
+    onNavigateToProjectEnvVars?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
+  }, [onNavigateToProjectEnvVars, taskNavPushProjectEnvVars, workspaceAbsPath, workspaceIdentity]);
+
   const handleTaskNavBack = useCallback(() => {
     const currentWorkspaceState = useRobinDoneSessionStore
       .getState()
@@ -305,6 +315,16 @@ export function useWorkspaceTaskNavigation({
         onNavigateToOpsPanel?.(currentEntry);
         return;
       }
+      if (isProjectEnvVarsNavEntry(currentEntry)) {
+        activateTabByPath(
+          currentEntry.workspacePath,
+          currentEntry.workspaceIdentity
+            ? { workspaceIdentity: currentEntry.workspaceIdentity }
+            : undefined,
+        );
+        onNavigateToProjectEnvVars?.(currentEntry);
+        return;
+      }
       const navWorkspaceState = useRobinDoneSessionStore
         .getState()
         .getWorkspaceState(currentEntry.workspacePath, currentEntry.workspaceIdentity);
@@ -335,6 +355,7 @@ export function useWorkspaceTaskNavigation({
     onNavigateToAutomations,
     onNavigateToPluginStore,
     onNavigateToOpsPanel,
+    onNavigateToProjectEnvVars,
     removeTaskFromNavHistory,
     taskNavGoBack,
     workspaceAbsPath,
@@ -402,6 +423,16 @@ export function useWorkspaceTaskNavigation({
         onNavigateToOpsPanel?.(currentEntry);
         return;
       }
+      if (isProjectEnvVarsNavEntry(currentEntry)) {
+        activateTabByPath(
+          currentEntry.workspacePath,
+          currentEntry.workspaceIdentity
+            ? { workspaceIdentity: currentEntry.workspaceIdentity }
+            : undefined,
+        );
+        onNavigateToProjectEnvVars?.(currentEntry);
+        return;
+      }
       const navWorkspaceState = useRobinDoneSessionStore
         .getState()
         .getWorkspaceState(currentEntry.workspacePath, currentEntry.workspaceIdentity);
@@ -431,6 +462,7 @@ export function useWorkspaceTaskNavigation({
     onNavigateToAutomations,
     onNavigateToPluginStore,
     onNavigateToOpsPanel,
+    onNavigateToProjectEnvVars,
     removeTaskFromNavHistory,
     taskNavGoForward,
     workspaceAbsPath,
@@ -453,6 +485,7 @@ export function useWorkspaceTaskNavigation({
     handleOpenAutomations,
     handleOpenPluginStore,
     handleOpenOpsPanel,
+    handleOpenProjectEnvVars,
     handleTaskNavBack,
     handleTaskNavForward,
     canGoBack,

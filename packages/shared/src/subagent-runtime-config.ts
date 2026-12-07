@@ -27,6 +27,13 @@ export const subagentRuntimeConfigSchema = z.discriminatedUnion("kind", [
         subagentRuntimeStateSchema.shape.builtInModelSelectionOverrides,
       pluginAgentModelSelectionOverrides:
         subagentRuntimeStateSchema.shape.pluginAgentModelSelectionOverrides,
+      /**
+       * 模型方案的 subtask 槽位缺省（2026-12-03，specs/model-presets.md §5 注入点 5）：Host
+       * 按当前方案预解析（可选槽位缺失已回退 general），随每个父轮快照刷新——方案切换对
+       * 下一父轮派生的 subagent 生效。缺席 = 无方案（subagent 维持父继承既有链）。
+       * 优先级：core 执行 override > profile 显式模型 > 本字段 > 父继承。
+       */
+      presetSubtaskModelSelection: modelSelectionSchema.optional(),
     })
     .strict(),
   z.object({ kind: z.literal("built-in-fallback") }).strict(),

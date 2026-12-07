@@ -1,13 +1,16 @@
 import type { TraceContext } from "../tracing/tracer.js";
 
 // ============================================================
-// Ops Panel Runtime Port - 需求/审批/反馈面板的 CLI→Host 反向通道
+// Ops Panel Runtime Port - 运营面板的 CLI→Host 反向通道
 // ============================================================
-// 2026-11-24 MVP（RobinDoneOps dev/specs 需求说明）：面板服务的唯一智能体入口。
-// 面板服务（IOpsPanelService）在桌面宿主 utility 进程，CLI 进程无法直接调用——
-// bootstrap 以 CLI→Host 反向请求实现本端口（TriggerRuntimePort/agentContactDispatch
-// 同款机制），请求在宿主侧落到面板服务（权限矩阵 + worker 可见性在服务层强制）。
-// 独立 CLI（无 Host）缺席：ManageOpsPanel 报错引导，不静默失败。
+// 2026-11-24 MVP；v2 2026-11-30 重定位（specs/requirements-approval-feedback-panel.md）：
+// 面板服务的唯一智能体入口。面板服务（IOpsPanelService）在桌面宿主 utility 进程，CLI
+// 进程无法直接调用——bootstrap 以 CLI→Host 反向请求实现本端口（TriggerRuntimePort/
+// agentContactDispatch 同款机制），请求在宿主侧落到面板服务（权限矩阵 + worker 可见性
+// 在服务层强制）。v2：面板只收对外内容送审（review）与反馈（feedback），decideRequirement
+// 随需求退役删除，acknowledgeApproval 更名 acknowledgeReview；逐项判定（decideReview）
+// 是用户 UI 专属动作，不在本端口。独立 CLI（无 Host）缺席：ManageOpsPanel 报错引导，
+// 不静默失败。
 
 /** 调用者身份（权限矩阵载体）：由 handler 按会话身份机制层派生，不采信模型传值。 */
 export type OpsPanelPortActor =
@@ -21,6 +24,17 @@ export interface OpsPanelPortRequestBase {
   trace?: TraceContext;
 }
 
+/** 审核内容项输入（index/判定字段服务端收口，模型只给内容本体）。 */
+export interface OpsPanelPortReviewItemInput {
+  kind: "text" | "image" | "video" | "audio" | "file";
+  /** kind=text 必填：待审文本本体。 */
+  text?: string;
+  /** 媒体/文件项必填：工作区路径。 */
+  path?: string;
+  /** 可选说明。 */
+  caption?: string;
+}
+
 export interface OpsPanelListEntriesRequest extends OpsPanelPortRequestBase {}
 
 export interface OpsPanelGetEntryRequest extends OpsPanelPortRequestBase {
@@ -28,17 +42,13 @@ export interface OpsPanelGetEntryRequest extends OpsPanelPortRequestBase {
 }
 
 export interface OpsPanelCreateEntryRequest extends OpsPanelPortRequestBase {
-  kind: "requirement" | "approval" | "feedback";
+  kind: "review" | "feedback";
   title: string;
   body: string;
-  /** 来源标记（2026-11-24 录入与来源拆分）：master 代录反馈时必传 user|master；其余动作服务层派生。 */
+  /** 审核内容包清单（kind=review 必填 1..N 项；specs §2）。 */
+  items?: OpsPanelPortReviewItemInput[];
+  /** 来源标记（2026-11-24 录入与来源拆分）：master 代录反馈时必传 user|master；review 服务层派生。 */
   author?: "user" | "master";
-}
-
-export interface OpsPanelDecideRequirementRequest extends OpsPanelPortRequestBase {
-  entryId: string;
-  outcome: "accepted" | "rejected" | "suspended" | "converted_to_approval";
-  note?: string;
 }
 
 export interface OpsPanelResolveFeedbackRequest extends OpsPanelPortRequestBase {
@@ -46,7 +56,7 @@ export interface OpsPanelResolveFeedbackRequest extends OpsPanelPortRequestBase 
   note?: string;
 }
 
-export interface OpsPanelAcknowledgeApprovalRequest extends OpsPanelPortRequestBase {
+export interface OpsPanelAcknowledgeReviewRequest extends OpsPanelPortRequestBase {
   entryId: string;
   note?: string;
 }
@@ -98,9 +108,8 @@ export interface OpsPanelRuntimePort {
   listEntries(request: OpsPanelListEntriesRequest): Promise<OpsPanelPortView>;
   getEntry(request: OpsPanelGetEntryRequest): Promise<OpsPanelPortEntryResult>;
   createEntry(request: OpsPanelCreateEntryRequest): Promise<OpsPanelPortEntryResult>;
-  decideRequirement(request: OpsPanelDecideRequirementRequest): Promise<OpsPanelPortEntryResult>;
   resolveFeedback(request: OpsPanelResolveFeedbackRequest): Promise<OpsPanelPortEntryResult>;
-  acknowledgeApproval(request: OpsPanelAcknowledgeApprovalRequest): Promise<OpsPanelPortEntryResult>;
+  acknowledgeReview(request: OpsPanelAcknowledgeReviewRequest): Promise<OpsPanelPortEntryResult>;
   getProgressView(request: OpsPanelListEntriesRequest): Promise<OpsPanelPortProgressView>;
   appendProgress(request: OpsPanelAppendProgressRequest): Promise<OpsPanelPortProgressEntryResult>;
   updateProgress(request: OpsPanelUpdateProgressRequest): Promise<OpsPanelPortProgressEntryResult>;

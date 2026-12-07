@@ -1,8 +1,14 @@
 import { normalizeAgentProfiles, type AgentProfile } from "./profile.js";
-import type { TraceContext } from "@robindone/contracts";
+import type { ModelSelection, TraceContext } from "@robindone/contracts";
 
 export interface AgentDefinitionsSnapshot {
   readonly activeAgents: readonly Readonly<AgentProfile>[];
+  /**
+   * 模型方案 subtask 槽位缺省（specs/model-presets.md §5 注入点 5）：随 Host 快照每父轮
+   * 刷新；缺席 = 无方案（subagent 维持父继承既有链）。仅在 profile 无显式模型且无执行
+   * override 时作为父继承之前的缺省。
+   */
+  readonly presetSubtaskModelSelection?: ModelSelection;
 }
 
 /** 同步读取已发布的内存快照；加载、覆盖和移除由提供方负责。 */
@@ -33,9 +39,11 @@ export function createTurnAgentDefinitions(
 export function createAgentDefinitionsReader(
   profiles: readonly AgentProfile[],
   options: Parameters<typeof normalizeAgentProfiles>[1] = {},
+  presetSubtaskModelSelection?: ModelSelection,
 ): GetAgentDefinitions {
   const snapshot: AgentDefinitionsSnapshot = {
     activeAgents: normalizeAgentProfiles(profiles, options),
+    ...(presetSubtaskModelSelection ? { presetSubtaskModelSelection } : {}),
   };
   return () => snapshot;
 }

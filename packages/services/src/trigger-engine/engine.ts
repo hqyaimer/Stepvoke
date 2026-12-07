@@ -59,6 +59,12 @@ import { TriggerScriptSupervisor, type ScriptWorkspaceSnapshot } from "./script-
 
 const POLL_INTERVAL_MS = 5_000;
 const DEBOUNCE_MS = 3_000;
+/**
+ * 项目环境变量变更的防抖间隔（2026-12-03，specs/project-env-vars.md §5）：同一工作区
+ * 连续编辑（弹窗里连改几个变量 / agent 连发几次 set）合并为一轮 reconcile，避免按
+ * 中间态重启常驻脚本。
+ */
+const ENV_CHANGE_DEBOUNCE_MS = 5_000;
 
 export interface TriggerEngineOptions {
   /** 全部已注册项目工作区（host 项目树投影；引擎逐个挂载/卸载）。 */
@@ -100,6 +106,15 @@ export interface TriggerEngineOptions {
    * 起点调用一次，设置改动 ≤5s 生效；缺席时 supervisor 用内置缺省（20/60）。
    */
   resolveScriptQuotas?(): Promise<{ perWorkspace: number; globalMax: number }>;
+  /**
+   * 项目环境变量解析（2026-12-03，specs/project-env-vars.md；host 装配：中央库读值 +
+   * 机密解密 + workspacePath→projectId 映射）。缺席 = 项目环境变量未接线（测试/headless）：
+   * envKeys 声明不注入、不参与可用性判定（旧行为）。
+   */
+  resolveProjectEnv?(
+    workspacePath: string,
+    envKeys: string[],
+  ): Promise<{ vars: Record<string, string>; missingKeys: string[] }>;
   /** 引擎日志（缺省 createServiceLogger）。 */
   log?(message: string): void;
   /** 测试钩子：覆盖轮询/去抖间隔。 */
@@ -112,6 +127,12 @@ interface WorkspaceState extends RegistryWritableState {
   projectId?: string;
   /** 挂载时刻（冷恢复不回补的基准）。 */
   mountedAt: number;
+  /**
+   * 待处理的项目环境变量变更 key（2026-12-03，specs/project-env-vars.md §5；notify
+   * 合并、防抖 reconcile 的快照构建时消费清空）。5s 轮询路径不消费（避免连续编辑
+   * 窗口内按中间态重启）。
+   */
+  pendingEnvChangeKeys?: Set<string>;
 }
 
 export interface TriggerEngineHandle {
@@ -132,6 +153,8 @@ export function createTriggerEngineService(
 
   const workspaces = new Map<string, WorkspaceState>();
   const schedules = new Map<string, ScheduleHandle>();
+  /** env 变更防抖计时器（per workspace；specs/project-env-vars.md §5）。 */
+  const envChangeTimers = new Map<string, ReturnType<typeof setTimeout>>();
   let disposed = false;
   /** 挂载/卸载发生但本轮未走完 change 检测时置位（首次挂载必须 arm 调度）。 */
   let rebuildNeeded = false;
@@ -340,6 +363,35 @@ export function createTriggerEngineService(
     }
     log(`scheduled fire ${triggerId} (${trigger.config.kind})`);
 
+    // 项目环境变量「不可用」门（2026-12-03，specs/project-env-vars.md §5.2）：script 型
+    // 声明了 envKeys 且依赖无效 → 跳过本次并记审计（与 overlap/backoff 跳过同款）。放在
+    // 碎片唤醒续排守卫之后——确定本轮真的到点才判依赖，避免早醒分支重复解析。解析器
+    // 抛错 fail-open（照常 fire）：脚本拿到缺失 env 自己报错走熔断叫人，调度不被卡死。
+    if (trigger.config.kind === "script" && options.resolveProjectEnv !== undefined) {
+      const envKeys = trigger.config.envKeys ?? [];
+      if (envKeys.length > 0) {
+        try {
+          const resolution = await options.resolveProjectEnv(workspacePath, envKeys);
+          if (resolution.missingKeys.length > 0) {
+            log(
+              `scheduled run skipped for ${triggerId}: missing env keys ${resolution.missingKeys.join(", ")}`,
+            );
+            void appendAudit(workspacePath, triggerId, {
+              action: "scheduled-run-skipped",
+              reason: "env-missing",
+              missingKeys: resolution.missingKeys,
+            });
+            rebuildSchedules();
+            return;
+          }
+        } catch (error) {
+          log(
+            `project env resolution failed (fail-open, firing anyway) for ${triggerId}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }
+    }
+
     const firedAt = new Date().toISOString();
     await mutateRegistry(state, (registry) => {
       const entry = registry.triggers.find((candidate) => candidate.id === triggerId);
@@ -437,6 +489,9 @@ export function createTriggerEngineService(
     ...(options.resolveScriptQuotas !== undefined
       ? { resolveScriptQuotas: () => options.resolveScriptQuotas!() }
       : {}),
+    ...(options.resolveProjectEnv !== undefined
+      ? { resolveProjectEnv: options.resolveProjectEnv }
+      : {}),
     ...(options.browserHost !== undefined
       ? {
           acquireBrowser: async (workspacePath: string, profile: string, headed: boolean) => {
@@ -452,14 +507,27 @@ export function createTriggerEngineService(
   });
 
   /** 轮询快照：全部挂载工作区的注册表条目（script 型 reconcile 的输入）。伪删除条目
-   * 不进快照——supervisor 对"条目消失"按停止处理，脚本随下一次 reconcile 退出。 */
-  function scriptSnapshots(): ScriptWorkspaceSnapshot[] {
+   * 不进快照——supervisor 对"条目消失"按停止处理，脚本随下一次 reconcile 退出。
+   * includeEnvChanges（2026-12-03，specs/project-env-vars.md §5）：env 变更防抖路径
+   * 专用——快照携带并消费待处理变更 key（依赖命中的常驻脚本重启吃新值）；5s 轮询
+   * 路径不带本选项（不消费不扰动，避免连续编辑窗口内按中间态重启）。 */
+  function scriptSnapshots(options?: { includeEnvChanges?: boolean }): ScriptWorkspaceSnapshot[] {
     const snapshots: ScriptWorkspaceSnapshot[] = [];
     for (const state of workspaces.values()) {
       if (state.registry === null) continue;
+      let envChangeKeys: string[] | undefined;
+      if (
+        options?.includeEnvChanges === true &&
+        state.pendingEnvChangeKeys !== undefined &&
+        state.pendingEnvChangeKeys.size > 0
+      ) {
+        envChangeKeys = [...state.pendingEnvChangeKeys];
+        state.pendingEnvChangeKeys = undefined;
+      }
       snapshots.push({
         workspacePath: state.workspacePath,
         triggers: state.registry.triggers.filter((trigger) => trigger.deleted !== true),
+        ...(envChangeKeys !== undefined ? { envChangeKeys } : {}),
         ...(webhookServer.baseUrl !== undefined ? { webhookBaseUrl: webhookServer.baseUrl } : {}),
       });
     }
@@ -667,6 +735,27 @@ export function createTriggerEngineService(
         state.registry = parseRegistry(raw);
         state.corrupt = raw.trim().length > 0 && state.registry === null;
       }
+      // 「不可用」派生态投影（2026-12-03，specs/project-env-vars.md §6）：script 型且
+      // 声明了 envKeys 且依赖无效 → missingEnvKeysByTrigger[id] = 缺失 key 列表（UI
+      // 徽章 + 悬浮提示）。解析器缺席（env 未接线）不投影；单条解析失败 fail-open
+      // （env 服务抖动不误报「不可用」）。
+      let missingEnvKeysByTrigger: Record<string, string[]> | undefined;
+      if (options.resolveProjectEnv !== undefined) {
+        for (const trigger of state.registry?.triggers ?? []) {
+          if (trigger.deleted === true || trigger.config.kind !== "script") continue;
+          const envKeys = trigger.config.envKeys ?? [];
+          if (envKeys.length === 0) continue;
+          try {
+            const resolution = await options.resolveProjectEnv(params.workspacePath, envKeys);
+            if (resolution.missingKeys.length > 0) {
+              missingEnvKeysByTrigger = missingEnvKeysByTrigger ?? {};
+              missingEnvKeysByTrigger[trigger.id] = resolution.missingKeys;
+            }
+          } catch {
+            // fail-open：见上注。
+          }
+        }
+      }
       return {
         // 伪删除（2026-11-21）条目不进 UI 投影：触发器文件夹不渲染、清空/启停无落点。
         triggers: (state.registry?.triggers ?? []).filter((trigger) => trigger.deleted !== true),
@@ -685,6 +774,7 @@ export function createTriggerEngineService(
         profiles: state.registry?.profiles ?? [],
         sessionBindings: { ...state.sessionBindings },
         ...(webhookServer.baseUrl !== undefined ? { webhookBaseUrl: webhookServer.baseUrl } : {}),
+        ...(missingEnvKeysByTrigger !== undefined ? { missingEnvKeysByTrigger } : {}),
       };
     },
 
@@ -825,6 +915,37 @@ export function createTriggerEngineService(
         routes: params.routes,
       });
     },
+
+    async notifyProjectEnvChanged(params: {
+      workspacePath: string;
+      changedKeys: string[];
+    }): Promise<void> {
+      if (disposed) return;
+      const state =
+        workspaces.get(params.workspacePath) ??
+        (await ensureWorkspace(params.workspacePath, undefined));
+      const pending = state.pendingEnvChangeKeys ?? new Set<string>();
+      for (const key of params.changedKeys) pending.add(key);
+      state.pendingEnvChangeKeys = pending;
+      // 防抖合并（specs/project-env-vars.md §5）：同一工作区连续编辑合并为一轮带变更
+      // key 的 reconcile；计时器到点由快照构建消费 pendingEnvChangeKeys（依赖命中的
+      // 常驻脚本重启吃新值，依赖转无效的在跑实例被停）。
+      const existing = envChangeTimers.get(params.workspacePath);
+      if (existing !== undefined) clearTimeout(existing);
+      const timer = setTimeout(() => {
+        envChangeTimers.delete(params.workspacePath);
+        if (disposed) return;
+        void scriptSupervisor
+          .reconcile(scriptSnapshots({ includeEnvChanges: true }))
+          .catch((error: unknown) =>
+            log(
+              `env change reconcile failed: ${error instanceof Error ? error.message : String(error)}`,
+            ),
+          );
+      }, ENV_CHANGE_DEBOUNCE_MS);
+      timer.unref?.();
+      envChangeTimers.set(params.workspacePath, timer);
+    },
   } as ITriggerEngineService;
 
   // 启动：webhook server + 轮询循环。start 不 await（不阻塞服务注册），但端口绑定
@@ -851,6 +972,9 @@ export function createTriggerEngineService(
     async dispose(): Promise<void> {
       disposed = true;
       clearInterval(pollTimer);
+      // env 变更防抖计时器收尾（避免 dispose 后还触发 reconcile）。
+      for (const timer of envChangeTimers.values()) clearTimeout(timer);
+      envChangeTimers.clear();
       clearSchedules();
       aggregator.dispose();
       routeMarkQueue.dispose();

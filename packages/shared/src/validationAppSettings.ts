@@ -12,6 +12,7 @@ import { wslUserSchema } from "./wslUserValidation.js";
 import { ROBINDONE_ENABLED_AGENT_PROVIDERS } from "./robindone-agent-policy.js";
 import { DYNAMIC_WORKFLOW_MODES } from "./dynamic-workflow-feature.js";
 import { normalizeRobinDoneEndpointOrigin } from "./robindoneEndpoint.js";
+import { modelPresetSchema } from "./model-presets.js";
 import {
   DEFAULT_EMBEDDED_BROWSER_VIEWPORT_PREFERENCE,
   embeddedBrowserViewportPreferenceSchema,
@@ -539,6 +540,14 @@ void _robindoneProjectEntryShapeGuard;
  */
 const globalComposerModeSchema = z.enum(["build", "edit", "guarded", "yolo"]);
 
+/**
+ * 模型方案（2026-12-03，正身 specs/model-presets.md）：类型权威定义在 model-presets.ts
+ * 的 modelPresetSchema；此处直接复用同一 schema（不另抄一份，杜绝漂移）。activeModelPresetId
+ * 的悬空（指向已删方案）由消费方按"未启用方案"处理，schema 不做跨字段一致性校验——
+ * patch 语义下引用与注册表分两次提交，跨字段 refine 会误拒中间态。
+ */
+const modelPresetEntrySchema = modelPresetSchema;
+
 const appSettingsObjectSchema = z.object({
   recentProjects: z.array(z.string()).default([]),
   locale: localeSchema.default("zh-CN"),
@@ -637,6 +646,10 @@ const appSettingsObjectSchema = z.object({
     .min(1)
     .max(1000)
     .default(DEFAULT_TRIGGER_SCRIPT_RESIDENT_GLOBAL_MAX),
+  // 模型方案（specs/model-presets.md）：注册表与当前生效 id；双 schema 同步声明，
+  // 缺一处会在合并重解析时被剥离（见上方 LAN 注释引用的 bug）。
+  modelPresets: z.array(modelPresetEntrySchema).default([]),
+  activeModelPresetId: modelPresetEntrySchema.shape.id.optional(),
 });
 
 export const appSettingsSchema = z.preprocess(
@@ -758,4 +771,7 @@ export const appSettingsPatchSchema = z.object({
   // bug 注释——只在 patch 声明的字段会在合并后完整 schema parse 时被剥离，重启即回默认）。
   triggerScriptResidentPerWorkspace: z.number().int().min(1).max(200).optional(),
   triggerScriptResidentGlobalMax: z.number().int().min(1).max(1000).optional(),
+  // 模型方案：与 objectSchema 同步声明（specs/model-presets.md）。
+  modelPresets: z.array(modelPresetEntrySchema).optional(),
+  activeModelPresetId: modelPresetEntrySchema.shape.id.optional(),
 });

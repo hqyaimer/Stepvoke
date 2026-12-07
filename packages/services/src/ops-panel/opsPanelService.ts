@@ -1,10 +1,14 @@
-/* 需求/审批/反馈面板服务主体（2026-11-24 MVP；同日两次裁决修订）：
+/* 运营面板服务主体（2026-11-24 MVP；v2 2026-11-30 重定位，specs/requirements-approval-feedback-panel.md）：
    - 权限矩阵与 worker 可见性过滤的唯一收口（数据/接口层，不是 UI 隐藏）；
-   - 录入与来源拆分（用户裁决）：用户经对话向 master 转述需求/反馈，master 代录
-     （author=来源 user、recordedBy=master），UI 表单退役（user actor 不再直接创建）；
+   - v2 裁决：面板只收对外内容送审（review，安全与审核专用）与反馈（feedback）——
+     一切决策与问询走会话（阻塞式），需求/审批（requirement/approval）随旧表归档退役；
+   - 录入与来源拆分（2026-11-24 裁决）：用户经对话向 master 转述反馈，master 代录
+     （author=来源 user、recordedBy=master），UI 表单退役（user actor 不直接创建）；
    - 串行唤醒队列：订阅配置 wakeRules 声明每事件的录入者豁免（通用机制，规则随订阅
      播种进触发器注册表，逻辑读配置不写死）——master 在场录入一律免唤醒；
-   - 系统特权订阅播种（需求 §3.1）：经引擎 ensureSystemSubscription 幂等播种；
+   - 逐项判定（decideReview）：用户 UI 专属动作，判定集必须覆盖内容包全部项，聚合
+     状态由判定派生；判定完成唤醒 master 执行，ack 释放队列；
+   - 系统特权订阅播种（specs §3.1）：经引擎 ensureSystemSubscription 幂等播种；
    - 挂载恢复：in_flight → pending（重启后重派发），队列与条目状态全在 SQLite。
    项目进度账本（2026-11-25，specs/progress-ledger.md）同挂本服务：无状态机、无事件
    面（不唤醒不通知）——master 原位维护（update/delete，只呈现有效最终态），user 纯
@@ -25,16 +29,16 @@ import {
   type OpsPanelView,
   type ProgressEntry,
   type ProgressView,
+  type ReviewItem,
 } from "@robindone/shared";
 import type {
   IOpsPanelService,
-  OpsApprovalDecision,
   OpsEntryAuthorOverride,
   OpsPanelDispatchPort,
   OpsPanelNotificationPort,
   OpsPanelProjectMetaPort,
   OpsPanelSystemSubscriptionPort,
-  OpsRequirementOutcome,
+  OpsReviewItemDecisionInput,
 } from "./contract.js";
 import type { OpsPanelQueueHead } from "./opsPanelRepo.js";
 import { OpsPanelRepo } from "./opsPanelRepo.js";
@@ -58,15 +62,15 @@ interface OpsPanelServiceOptions {
 
 /**
  * 系统订阅定义（面板平台的声明式数据：同时供播种与唤醒判定，改规则只改这里，注册表
- * 内的配置随幂等播种自动跟进）。2026-11-24 用户裁决：需求/反馈由 master 对话代录，
- * requirement.created 退出订阅面（录入方在场免唤醒）；唤醒面只剩用户决策
- * （approval.decided）与 worker 反馈（feedback.created，master 代录经豁免规则免唤醒）。
+ * 内的配置随幂等播种自动跟进）。v2 2026-11-30 重定位：订阅面 = review.decided（用户
+ * 逐项判定完成）+ feedback.created（worker 反馈；master 代录经豁免规则免唤醒）。事件
+ * 词表与 v1（approval.decided）的变更靠幂等播种的逐字段比对自动重播种到存量工作区。
  */
 const OPS_PANEL_SUBSCRIPTION: {
   events: string[];
   wakeRules: Record<string, { exemptRecordedBy: string[] }>;
 } = {
-  events: ["approval.decided", "feedback.created"],
+  events: ["review.decided", "feedback.created"],
   wakeRules: {
     "feedback.created": { exemptRecordedBy: ["master"] },
   },
@@ -75,15 +79,16 @@ const OPS_PANEL_SUBSCRIPTION: {
 const DEFAULT_SUBSCRIPTION_README = [
   "# 运营面板（系统特权订阅）",
   "",
-  "本条目是平台播种的系统级订阅（需求/审批/反馈面板的唤醒通道），订阅事件：",
-  "approval.decided（用户批准/驳回审批）、feedback.created（worker 反馈）。",
+  "本条目是平台播种的系统级订阅（运营面板的唤醒通道），订阅事件：",
+  "review.decided（用户对审核包逐项判定完成）、feedback.created（worker 反馈）。",
   "",
   "- 任何智能体与用户都不可停用、删除或修改本条目（ManageTriggers 与引擎双层拒绝）。",
-  "- 需求/反馈的录入走对话：用户直接告诉 master，由 master 代录（recordedBy=master，",
-  "  免唤醒）；worker 反馈与用户决策仍然唤醒 master。",
+  "- 反馈的录入走对话：用户直接告诉 master，由 master 代录（recordedBy=master，",
+  "  免唤醒）；worker 反馈与用户审核判定仍然唤醒 master。",
+  "- 审核面板只收对外发布内容包（安全与审核专用）；一切决策与问询走会话。",
   "- 面板事件不经调度器：由 ops-panel 服务按串行队列直接投递到订阅绑定会话",
   "  （上一条处置完成后才唤醒下一条，不合并）。",
-  "- 处置入口：ManageOpsPanel 工具（处置 ≠ 开发交付；受理后的开发排期不占队列）。",
+  "- 处置入口：ManageOpsPanel 工具（处置 ≠ 开发交付；排期不占队列）。",
 ].join("\n");
 
 function isWorkerActor(
@@ -92,7 +97,7 @@ function isWorkerActor(
   return actor.role === "agent" && actor.agentId.startsWith("worker:");
 }
 
-/** worker 可见性过滤：仅自己提交的条目（完整生命周期可见，需求 §4）。 */
+/** worker 可见性过滤：仅自己提交的条目（完整生命周期可见，specs §4）。 */
 function workerAuthorFilter(actor: OpsPanelActor): string | undefined {
   if (!isWorkerActor(actor)) return undefined;
   return actor.agentId;
@@ -186,13 +191,18 @@ export class OpsPanelService implements IOpsPanelService {
       kind: OpsEntryKind;
       title: string;
       body: string;
-      /** 来源标记：master 代录时必传（requirement 恒 user；feedback "user"|"master"）。 */
+      items?: Array<Pick<ReviewItem, "kind" | "text" | "path" | "caption">>;
+      /** 来源标记：master 代录反馈时必传（"user"=用户转述 | "master"=master 自见）。 */
       author?: OpsEntryAuthorOverride;
       links?: Record<string, string>;
       actor: OpsPanelActor;
     },
   ): Promise<OpsPanelEntry> {
     const recordedBy = this.assertCreateAllowed(params.kind, params.actor);
+    if (params.kind === "review" && (params.items === undefined || params.items.length === 0)) {
+      // 内容包多项清单是审核的本体（specs §2）：空包/缺 items 直接拒绝，不造单卡兜底。
+      throw new Error("A review submission requires a non-empty items list.");
+    }
     const author = this.resolveEntryAuthor(params.kind, params.actor, params.author);
     await this.ensureWorkspacePanel(params);
     const wakeupState = this.initialWakeupState(params.kind, recordedBy);
@@ -202,6 +212,7 @@ export class OpsPanelService implements IOpsPanelService {
       kind: params.kind,
       title: params.title,
       body: params.body,
+      ...(params.kind === "review" && params.items !== undefined ? { items: params.items } : {}),
       author,
       recordedBy,
       wakeupState,
@@ -209,7 +220,6 @@ export class OpsPanelService implements IOpsPanelService {
     });
     this.options.notify?.panelChanged({ workspacePath: params.workspacePath });
     if (wakeupState === "pending") {
-      // 认领可能已把 REQ 置 in_progress（处理中）；返回认领后的最新快照而非插入时快照。
       this.pumpQueue(params);
       const latest = await this.options.repo.getEntry({
         workspacePath: params.workspacePath,
@@ -221,19 +231,19 @@ export class OpsPanelService implements IOpsPanelService {
     return entry;
   }
 
-  // ---- 用户决定审批 ----
+  // ---- 用户逐项判定审核包 ----
 
-  async decideApproval(
+  async decideReview(
     params: WorkspaceScope & {
       entryId: string;
-      decision: OpsApprovalDecision;
+      decisions: OpsReviewItemDecisionInput[];
       note?: string;
       actor: OpsPanelActor;
     },
   ): Promise<OpsPanelEntry> {
-    // 批准/驳回是用户的决策门动作（需求 §4：master/worker 均不可）。
+    // 逐项判定是用户的决策门动作（specs §4：master/worker 均不可；UI 弹窗专属）。
     if (params.actor.role !== "user") {
-      throw new Error("Only the user can approve or reject an approval (decide via the panel UI).");
+      throw new Error("Only the user can decide a review (decide via the panel UI).");
     }
     await this.ensureWorkspacePanel(params);
     const key = this.workspaceKey(params);
@@ -242,15 +252,23 @@ export class OpsPanelService implements IOpsPanelService {
       workspaceIdentity: params.workspaceIdentity,
       entryId: params.entryId,
     });
-    if (entry === null || entry.kind !== "approval") {
-      throw new Error(`Approval ${params.entryId} not found.`);
+    if (entry === null || entry.kind !== "review") {
+      throw new Error(`Review ${params.entryId} not found.`);
     }
-    this.options.repo.decideApproval(key, params.entryId, {
-      decision: params.decision,
+    // 覆盖完整性服务层预检（repo 事务内同样复核——双层守一致）。
+    const items = entry.items;
+    const given = new Set(params.decisions.map((decision) => decision.index));
+    if (given.size !== params.decisions.length || items.some((item) => !given.has(item.index ?? 0))) {
+      throw new Error(
+        `Review ${params.entryId} decisions must cover every item exactly once (${given.size} given, ${items.length} items).`,
+      );
+    }
+    this.options.repo.decideReviewItems(key, params.entryId, {
+      decisions: params.decisions,
       ...(params.note !== undefined ? { note: params.note } : {}),
     });
     this.options.notify?.panelChanged({ workspacePath: params.workspacePath });
-    // approval.decided 经串行队列唤醒 master 执行（需求 §3.2）。
+    // review.decided 经串行队列唤醒 master 执行（specs §3）。
     this.pumpQueue(params);
     return (await this.options.repo.getEntry({
       workspacePath: params.workspacePath,
@@ -260,23 +278,6 @@ export class OpsPanelService implements IOpsPanelService {
   }
 
   // ---- master 处置（处置即释放） ----
-
-  async decideRequirement(
-    params: WorkspaceScope & {
-      entryId: string;
-      outcome: OpsRequirementOutcome;
-      note?: string;
-      actor: OpsPanelActor;
-    },
-  ): Promise<OpsPanelEntry> {
-    this.assertMasterActor(params.actor, "dispose a requirement");
-    return this.disposeEntry(params, (key, entryId) =>
-      this.options.repo.disposeRequirement(key, entryId, {
-        outcome: params.outcome,
-        ...(params.note !== undefined ? { note: params.note } : {}),
-      }),
-    );
-  }
 
   async resolveFeedback(
     params: WorkspaceScope & { entryId: string; note?: string; actor: OpsPanelActor },
@@ -291,12 +292,12 @@ export class OpsPanelService implements IOpsPanelService {
     );
   }
 
-  async acknowledgeApproval(
+  async acknowledgeReview(
     params: WorkspaceScope & { entryId: string; note?: string; actor: OpsPanelActor },
   ): Promise<OpsPanelEntry> {
-    this.assertMasterActor(params.actor, "acknowledge an approval");
+    this.assertMasterActor(params.actor, "acknowledge a review");
     return this.disposeEntry(params, (key, entryId) =>
-      this.options.repo.acknowledgeApproval(
+      this.options.repo.acknowledgeReview(
         key,
         entryId,
         params.note !== undefined ? { note: params.note } : {},
@@ -312,23 +313,20 @@ export class OpsPanelService implements IOpsPanelService {
   }
 
   /**
-   * 创建权限矩阵（2026-11-24 用户裁决"对话代录"）+ 录入者机制层派生。
-   * user actor 不再直接创建（UI 表单退役，用户经对话向 master 转述）；requirement/
-   * approval 仅 master；feedback master 代录或 worker 自录。返回 recordedBy。
+   * 创建权限矩阵（specs §4）+ 录入者机制层派生。user actor 不直接创建（UI 表单退役，
+   * 用户经对话向 master 转述）；review 仅 master（author=master 派生）；feedback 仅
+   * master 代录或 worker 自录。返回 recordedBy。
    */
   private assertCreateAllowed(kind: OpsEntryKind, actor: OpsPanelActor): OpsAuthor {
     if (actor.role === "user") {
       throw new Error(
-        "Entries are recorded by master now - tell master your requirement or feedback in conversation.",
+        "Entries are recorded by master now - tell master your feedback in conversation; review packets are packaged by master only.",
       );
     }
-    if (kind === "requirement" && actor.agentId !== "master") {
+    if (kind === "review" && actor.agentId !== "master") {
       throw new Error(
-        "Only master can record requirements (author=user on behalf of the reporter); workers raise feedback instead.",
+        "Only master can package review submissions (workers raise feedback instead).",
       );
-    }
-    if (kind === "approval" && actor.agentId !== "master") {
-      throw new Error("Only master can draft approvals.");
     }
     return actor.agentId;
   }
@@ -347,10 +345,9 @@ export class OpsPanelService implements IOpsPanelService {
   ): OpsAuthor {
     if (actor.role === "user") return "user";
     if (actor.agentId === "master") {
-      // master 代录：requirement 恒 user（需求来自用户的对话转述）；approval 恒 master
-      // （master 自己起草）；feedback 按显式标记（user=用户转述 / master=master 自见）。
-      if (kind === "requirement") return "user";
-      if (kind === "approval") return "master";
+      // master：review 恒 master（master 打包送审）；feedback 按显式标记
+      // （user=用户转述 / master=master 自见），缺席拒绝（双层守与工具 schema 一致）。
+      if (kind === "review") return "master";
       if (override === undefined) {
         throw new Error(
           'Feedback author is required when master records it ("user" for user-reported, "master" for master\'s own).',
@@ -363,10 +360,9 @@ export class OpsPanelService implements IOpsPanelService {
   }
 
   /**
-   * 唤醒判定（2026-11-24 通用机制，规则读订阅配置 OPS_PANEL_SUBSCRIPTION，不按 kind
-   * 写死）：创建事件未订阅（requirement.created 已退出订阅面）或无创建事件（approval
-   * 创建）→ 不唤醒；已订阅且录入者在 exemptRecordedBy（master 在场录入）→ 免唤醒；
-   * 否则入队唤醒。
+   * 唤醒判定（通用机制，规则读订阅配置 OPS_PANEL_SUBSCRIPTION，不按 kind 写死）：
+   * 创建事件缺席（review 创建）→ 不唤醒；已订阅且录入者在 exemptRecordedBy（master
+   * 在场录入）→ 免唤醒；否则入队唤醒。
    */
   private initialWakeupState(kind: OpsEntryKind, recordedBy: OpsAuthor): "pending" | "none" {
     const eventName: OpsPanelEventName | undefined = OPS_PANEL_CREATION_EVENT_BY_KIND[kind];

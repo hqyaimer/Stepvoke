@@ -32,16 +32,22 @@ export { conversationQuoteSchema, conversationQuotesSchema } from "../conversati
 // 上述旧协议 client/server 组删除时，本文件整体删除。
 // 注：外部零消费 schema 多为存活 schema 联合的内部依赖，随宿主文件一起处理，勿单删。
 import { z } from "zod";
-// ops-panel 协议词汇（2026-11-24 需求/审批/反馈面板）：opsPanel/* 反向请求族直接组合
-// ops-panel 的条目/视图/actor schema（同包单一收口）。
+// ops-panel 协议词汇（2026-11-24 运营面板；v2 2026-11-30 重定位为审核/反馈两 kind）：
+// opsPanel/* 反向请求族直接组合 ops-panel 的条目/视图/actor schema（同包单一收口）。
 import {
   opsPanelActorSchema,
   opsPanelEntrySchema,
   opsPanelViewSchema,
   progressEntrySchema,
   progressViewSchema,
-  requirementOutcomeSchema,
+  reviewItemSchema,
 } from "../ops-panel/index.js";
+// 项目环境变量协议词汇（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求族
+// 直接组合 project-env 的条目 schema（同包单一收口；key 校验/限额/机密加密在服务层）。
+import {
+  PROJECT_ENV_MAX_VALUE_BYTES,
+  projectEnvVarSchema,
+} from "../project-env/index.js";
 import { accountProviderUnavailableReasonSchema } from "../account-provider-state.js";
 import { bashOutputDisplaySchema } from "../bash-output-display.js";
 import { robindoneAutomationBotDeliveryTargetSchema } from "../bots.js";
@@ -2415,6 +2421,58 @@ export type RobinDoneTriggerRuntimeOpenLoginResult = z.infer<
   typeof robindoneTriggerRuntimeOpenLoginResultSchema
 >;
 
+// projectEnv/*（2026-12-03，specs/project-env-vars.md）：CLI→Host 反向请求族——
+// ManageProjectEnv 工具经此落到 host 项目环境变量服务（IProjectEnvService；key 校验/
+// 限额/机密加密与 merge 语义都在服务层）。actor 由 CLI 机制层（会话身份）派生随请求
+// 携带，落库 updated_by（agent:master / agent:worker:<id>）；UI 写路径 updated_by=user。
+const robindoneProjectEnvActorSchema = z
+  .object({ role: z.literal("agent"), agentId: nonEmptyString })
+  .strict();
+const robindoneProjectEnvBaseShape = {
+  sessionId: nonEmptyString,
+  workspace: robindoneWorkspaceRefSchema.optional(),
+  actor: robindoneProjectEnvActorSchema,
+} as const;
+
+export const robindoneProjectEnvListParamsSchema = z
+  .object(robindoneProjectEnvBaseShape)
+  .strict();
+export type RobinDoneProjectEnvListParams = z.infer<typeof robindoneProjectEnvListParamsSchema>;
+
+export const robindoneProjectEnvSetParamsSchema = z
+  .object({
+    ...robindoneProjectEnvBaseShape,
+    key: nonEmptyString,
+    value: z.string().max(PROJECT_ENV_MAX_VALUE_BYTES),
+    isSecret: z.boolean().optional(),
+    description: z.string().max(512).optional(),
+    enabled: z.boolean().optional(),
+  })
+  .strict();
+export type RobinDoneProjectEnvSetParams = z.infer<typeof robindoneProjectEnvSetParamsSchema>;
+
+export const robindoneProjectEnvDeleteParamsSchema = z
+  .object({ ...robindoneProjectEnvBaseShape, key: nonEmptyString })
+  .strict();
+export type RobinDoneProjectEnvDeleteParams = z.infer<
+  typeof robindoneProjectEnvDeleteParamsSchema
+>;
+
+export const robindoneProjectEnvListResultSchema = z
+  .object({ vars: z.array(projectEnvVarSchema) })
+  .strict();
+export type RobinDoneProjectEnvListResult = z.infer<typeof robindoneProjectEnvListResultSchema>;
+
+export const robindoneProjectEnvSetResultSchema = z
+  .object({ envVar: projectEnvVarSchema })
+  .strict();
+export type RobinDoneProjectEnvSetResult = z.infer<typeof robindoneProjectEnvSetResultSchema>;
+
+export const robindoneProjectEnvDeleteResultSchema = z.object({ ok: z.literal(true) }).strict();
+export type RobinDoneProjectEnvDeleteResult = z.infer<
+  typeof robindoneProjectEnvDeleteResultSchema
+>;
+
 // opsPanel/*（2026-11-24 需求/审批/反馈面板 MVP）：CLI→Host 反向请求族。ManageOpsPanel
 // 工具 → 面板服务（IOpsPanelService，权限矩阵 + worker 可见性在服务层强制）。actor 由
 // CLI 机制层（会话身份）派生随请求携带；条目/视图形状直接组合 ops-panel 协议 schema
@@ -2441,30 +2499,40 @@ export type RobinDoneOpsPanelGetEntryParams = z.infer<typeof robindoneOpsPanelGe
 export const robindoneOpsPanelCreateEntryParamsSchema = z
   .object({
     ...robindoneOpsPanelBaseShape,
-    kind: z.enum(["requirement", "approval", "feedback"]),
+    kind: z.enum(["review", "feedback"]),
     title: nonEmptyString,
     body: nonEmptyString,
     /**
-     * 来源标记（2026-11-24 录入与来源拆分）：master 代录时必传——requirement 恒 "user"
-     * （用户对话转述）、feedback "user"|"master"；worker 自录不传（机制层派生赢）。
+     * 审核内容包清单（v2 重定位：一次提审 = 内容包多项清单，specs §2）。kind=review
+     * 必填 1..N 项；index 由服务端分配（输入不传），判定字段（decision/note）仅服务端
+     * 写入（用户 UI 专属），输入携带即协议违约。
+     */
+    items: z.array(reviewItemSchema).min(1).max(99).optional(),
+    /**
+     * 来源标记（2026-11-24 录入与来源拆分）：master 代录反馈时必传 "user"|"master"；
+     * review 恒 master（服务层派生，不传）；worker 自录不传（机制层派生赢）。
      */
     author: z.enum(["user", "master"]).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((params, ctx) => {
+    if (params.kind === "review" && (params.items === undefined || params.items.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items"],
+        message: "createEntry with kind=review requires a non-empty items list.",
+      });
+    }
+    if (params.kind === "feedback" && params.items !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items"],
+        message: "items is only valid for kind=review.",
+      });
+    }
+  });
 export type RobinDoneOpsPanelCreateEntryParams = z.infer<
   typeof robindoneOpsPanelCreateEntryParamsSchema
->;
-
-export const robindoneOpsPanelDecideRequirementParamsSchema = z
-  .object({
-    ...robindoneOpsPanelBaseShape,
-    entryId: nonEmptyString,
-    outcome: requirementOutcomeSchema,
-    note: nonEmptyString.optional(),
-  })
-  .strict();
-export type RobinDoneOpsPanelDecideRequirementParams = z.infer<
-  typeof robindoneOpsPanelDecideRequirementParamsSchema
 >;
 
 export const robindoneOpsPanelResolveFeedbackParamsSchema = z
@@ -2478,15 +2546,18 @@ export type RobinDoneOpsPanelResolveFeedbackParams = z.infer<
   typeof robindoneOpsPanelResolveFeedbackParamsSchema
 >;
 
-export const robindoneOpsPanelAcknowledgeApprovalParamsSchema = z
+// v2 重定位（2026-11-30）：decideRequirement 随需求退役删除；acknowledgeApproval 更名
+// acknowledgeReview（审核包判定已执行确认，语义沿 v1 ack）。逐项判定（decideReview）
+// 是用户 UI 专属动作，不进本协议族（agent 工具面）。
+export const robindoneOpsPanelAcknowledgeReviewParamsSchema = z
   .object({
     ...robindoneOpsPanelBaseShape,
     entryId: nonEmptyString,
     note: nonEmptyString.optional(),
   })
   .strict();
-export type RobinDoneOpsPanelAcknowledgeApprovalParams = z.infer<
-  typeof robindoneOpsPanelAcknowledgeApprovalParamsSchema
+export type RobinDoneOpsPanelAcknowledgeReviewParams = z.infer<
+  typeof robindoneOpsPanelAcknowledgeReviewParamsSchema
 >;
 
 export const robindoneOpsPanelViewResultSchema = opsPanelViewSchema;
@@ -4775,20 +4846,26 @@ export const robindoneProtocolMethods = {
   // triggerRuntime/openLogin（2026-11-25 登录闭环）：CLI→Host 反向请求——ManageTriggers
   // open_login 落到引擎 openTriggerLogin（有头登录窗口，关窗即落档）。
   triggerRuntimeOpenLogin: "triggerRuntime/openLogin",
-  // opsPanel/*（2026-11-24 需求/审批/反馈面板 MVP）：CLI→Host 反向请求族——ManageOpsPanel
-  // 工具经此落到 host 面板服务（权限矩阵 + worker 可见性在服务层强制）。
+  // opsPanel/*（2026-11-24 运营面板 MVP；v2 2026-11-30 重定位为审核/反馈）：CLI→Host
+  // 反向请求族——ManageOpsPanel 工具经此落到 host 面板服务（权限矩阵 + worker 可见性
+  // 在服务层强制）。v2：decideRequirement 随需求退役删除；acknowledgeApproval 更名
+  // acknowledgeReview。
   opsPanelListEntries: "opsPanel/listEntries",
   opsPanelGetEntry: "opsPanel/getEntry",
   opsPanelCreateEntry: "opsPanel/createEntry",
-  opsPanelDecideRequirement: "opsPanel/decideRequirement",
   opsPanelResolveFeedback: "opsPanel/resolveFeedback",
-  opsPanelAcknowledgeApproval: "opsPanel/acknowledgeApproval",
+  opsPanelAcknowledgeReview: "opsPanel/acknowledgeReview",
   // opsPanel/* 进度族（2026-11-25 项目进度账本，specs/progress-ledger.md）：CLI→Host
   // 反向请求——ManageOpsPanel 进度动作落到面板服务（master 独占，服务层 assert）。
   opsPanelAppendProgress: "opsPanel/appendProgress",
   opsPanelUpdateProgress: "opsPanel/updateProgress",
   opsPanelDeleteProgress: "opsPanel/deleteProgress",
   opsPanelGetProgressView: "opsPanel/getProgressView",
+  // projectEnv/*（2026-12-03，specs/project-env-vars.md）：CLI→Host 反向请求族——
+  // ManageProjectEnv 工具经此落到 host 项目环境变量服务（读写经服务层校验与加密）。
+  projectEnvList: "projectEnv/list",
+  projectEnvSet: "projectEnv/set",
+  projectEnvDelete: "projectEnv/delete",
   sessionRead: "session/read",
   sessionMessages: "session/messages",
   sessionEvents: "session/events",

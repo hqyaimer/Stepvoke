@@ -45,6 +45,14 @@ import {
   OpsPanelService,
   type OpsPanelWakeupRequest,
 } from "#src/ops-panel/index.js";
+// 项目环境变量表服务（2026-12-03，specs/project-env-vars.md）：中央库 project_env_vars
+// 读写 + 依赖解析；机密值 enc:v1: 字段级加密；变更经 onChanged 桥到引擎（防抖重启）与
+// state:triggers 广播（UI 徽章刷新）。
+import {
+  IProjectEnvService,
+  ProjectEnvRepo,
+  ProjectEnvService,
+} from "#src/project-env/index.js";
 import { IGenUiService } from "./gen-ui/contract.js";
 import { createGenUiService } from "./gen-ui/node.js";
 // import { channelReplyHostRequestSchema, channelReplyResultSchema } from "@robindone/shared";
@@ -460,6 +468,8 @@ import {
 import { createOnboardingRecordService } from "./onboarding/onboardingRecordService.js";
 import { createLegacyTeamOrganizationResolver } from "./model-provider/legacyTeamOrganizationResolver.js";
 import { createObservableSettingService } from "./setting/observableSettingService.js";
+import { resolveActiveModelPreset } from "./robindone-agent/model-preset-resolution/contract.js";
+import { resolvePresetSlot } from "@robindone/shared";
 import { createCredentialService } from "./credential/credentialService.js";
 import { createBroadcastService } from "./broadcast/broadcastService.js";
 import { createRobinDoneAgentService } from "./robindone-agent/robindoneAgentService.js";
@@ -1765,6 +1775,10 @@ export function createLocalServices(options: {
   });
   const subagentsService = createSubagentsService({
     isDesktopRuntime: true,
+    // 模型方案 subtask 槽位（specs/model-presets.md §5 注入点 5）：每父轮实时解析当前方案
+    // （可选槽位缺失已回退 general）；无方案返回 undefined，快照不带字段（既有链）。
+    readPresetSubtaskModelSelection: async () =>
+      resolvePresetSlot(resolveActiveModelPreset(await settingService.get()), "subtask"),
   });
   const commandsService = createCommandsService({ isDesktopRuntime: true });
   const hooksService = createHooksService({
@@ -2259,6 +2273,11 @@ export function createLocalServices(options: {
     ensureMainAgentGroup: async (projectId) => {
       await taskGroupService.ensureMainAgentGroup({ projectId });
     },
+    // 项目环境变量清桶（2026-12-03，specs/project-env-vars.md）：projectEnvService 在
+    // 下方创建；闭包只在彻底删除数据命令执行时取用（specs §3.1 purge 挂钩）。
+    purgeProjectEnv: async (projectId) => {
+      await projectEnvService.deleteAllForProject(projectId);
+    },
     // robindoneAgentService 在下方创建；端口只在命令执行时取用它。
     data: {
       repository: () => taskIndexRepo.getProjectDataRepository(),
@@ -2306,6 +2325,46 @@ export function createLocalServices(options: {
       return results.flat();
     },
     afterChange: () => broadcastService.send({ channel: "state:task-groups", payload: {} }),
+  });
+  // ---------------------------------------------------------------------------
+  // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：中央库 project_env_vars
+  // （0013 迁移）读写 + 依赖解析；机密值 enc:v1: 字段级加密（复用 credential cipher）。
+  // 服务面统一收 workspacePath，workspace→projectId 映射经注入的解析器换算（主 root
+  // 规则与 listWorkspaces 同源）。onChanged 桥引用 triggerEngineService 是运行期闭包
+  // （本服务先于引擎创建），触发时引擎早已就绪。
+  // ---------------------------------------------------------------------------
+  const projectEnvLogger = createServiceLogger("project-env");
+  const projectEnvRepo = new ProjectEnvRepo();
+  const projectEnvService = new ProjectEnvService({
+    repo: projectEnvRepo,
+    resolveProjectId: async (workspacePath) => {
+      const hostId = options?.projectStorageHostId ?? "local";
+      const tree = await projectService.readTree({ hostId, includeDeleted: false });
+      const project = tree.projects.find(
+        (candidate) =>
+          candidate.deleted !== true &&
+          candidate.roots.some((root) => root.rootPath === workspacePath),
+      );
+      return project?.id;
+    },
+    log: (message) => {
+      void projectEnvLogger.info(message);
+    },
+    onChanged: (event) => {
+      // 变更桥（specs §5）：引擎侧防抖 5s 后精准重启依赖命中变更 key 的常驻脚本 +
+      // 依赖转无效的在跑实例停跑；state:triggers 广播让 UI 快照即时刷新「不可用」徽章。
+      // 广播/审计 payload 只携带 key 名，永不携带值（specs §9 日志红线）。
+      void triggerEngineService
+        .notifyProjectEnvChanged({ workspacePath: event.workspacePath, changedKeys: event.changedKeys })
+        .catch((error: unknown) => {
+          void projectEnvLogger.info(
+            `project env change bridge failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
+      void broadcastService
+        .send({ channel: "state:triggers", payload: { type: "project-env-changed" } })
+        .catch(() => undefined);
+    },
   });
   // python 供给日志独立 scope（下载/venv/pip 进度可追踪，不与引擎轮询日志混流）。
   const triggerEngineLogger = createServiceLogger("trigger-engine-python-runtime");
@@ -2417,6 +2476,11 @@ export function createLocalServices(options: {
           },
         }
       : {}),
+    // 项目环境变量解析（2026-12-03，specs/project-env-vars.md）：中央库读值 + 机密解密；
+    // workspace→projectId 映射在服务内换算。未归属项目按全缺失收口——依赖声明的触发器
+    // 呈「不可用」，诚实暴露而非静默注入空值。
+    resolveProjectEnv: async (workspacePath, envKeys) =>
+      projectEnvService.resolveEnv({ workspacePath, envKeys }),
   });
   // 需求/审批/反馈面板服务（2026-11-24 MVP）：条目与串行唤醒队列落 tasks-index.sqlite
   // （0008 迁移）；系统特权订阅经触发器引擎幂等播种；唤醒投递端口由 desktop host 装配
@@ -2572,17 +2636,18 @@ export function createLocalServices(options: {
         triggerId,
         ...(url !== undefined ? { url } : {}),
       }),
-    // 需求/审批/反馈面板（2026-11-24 MVP）：opsPanel/* 反向请求族 → 面板服务（闭包直引，
-    // 服务在 agent service 之前创建）。权限矩阵 + worker 可见性过滤都在面板服务层；
-    // getEntry 是 list 视图上的服务端单条投影（worker 过滤后不可见的条目按不存在处理）。
+    // 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族 → 面板
+    // 服务（闭包直引，服务在 agent service 之前创建）。权限矩阵 + worker 可见性过滤
+    // 都在面板服务层；getEntry 是 list 视图上的服务端单条投影（worker 过滤后不可见的
+    // 条目按不存在处理）。
     opsPanelExecutor: async (request) => {
       const panel = {
         workspacePath: request.workspacePath,
         workspaceIdentity: request.workspaceIdentity,
         actor: request.actor,
       };
-      // entryId/outcome 在协议 params schema 层已按方法必填（Parse 后必有）；executor
-      // 联合签名无法逐方法收窄，这里显式断言收窄，缺席 = 协议层违约，直接拒绝。
+      // entryId 在协议 params schema 层已按方法必填（Parse 后必有）；executor 联合签名
+      // 无法逐方法收窄，这里显式断言收窄，缺席 = 协议层违约，直接拒绝。
       const requireEntryId = (): string => {
         if (request.entryId === undefined) {
           throw new Error(`Protocol violation: ${request.method} requires entryId`);
@@ -2619,21 +2684,10 @@ export function createLocalServices(options: {
               kind: request.kind,
               title: request.title,
               body: request.body,
+              // 审核内容包清单（v2：一次提审 = 内容包多项清单；index/判定字段服务端收口）。
+              ...(request.items !== undefined ? { items: request.items } : {}),
               // master 代录的来源标记（2026-11-24 录入与来源拆分；worker 自录时服务层忽略）。
               author: request.author,
-            }),
-          };
-        }
-        case robindoneProtocolMethods.opsPanelDecideRequirement: {
-          if (request.outcome === undefined) {
-            throw new Error("Protocol violation: opsPanel/decideRequirement requires outcome");
-          }
-          return {
-            entry: await opsPanelService.decideRequirement({
-              ...panel,
-              entryId: requireEntryId(),
-              outcome: request.outcome,
-              note: request.note,
             }),
           };
         }
@@ -2645,9 +2699,9 @@ export function createLocalServices(options: {
               note: request.note,
             }),
           };
-        case robindoneProtocolMethods.opsPanelAcknowledgeApproval:
+        case robindoneProtocolMethods.opsPanelAcknowledgeReview:
           return {
-            entry: await opsPanelService.acknowledgeApproval({
+            entry: await opsPanelService.acknowledgeReview({
               ...panel,
               entryId: requireEntryId(),
               note: request.note,
@@ -2681,6 +2735,39 @@ export function createLocalServices(options: {
           };
         case robindoneProtocolMethods.opsPanelDeleteProgress:
           return opsPanelService.deleteProgress({ ...panel, entryId: requireEntryId() });
+      }
+    },
+    // 项目环境变量（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求族 →
+    // env 服务（闭包直引；工具面 actor 落库 updated_by = agent:<agentId>）。key 校验/
+    // 限额/机密加密/merge 语义与 workspace→projectId 映射都在服务层。
+    projectEnvExecutor: async (request) => {
+      const updatedBy = `agent:${request.actor.agentId}`;
+      switch (request.method) {
+        case robindoneProtocolMethods.projectEnvList:
+          return { vars: await projectEnvService.listVars({ workspacePath: request.workspacePath }) };
+        case robindoneProtocolMethods.projectEnvSet: {
+          if (request.key === undefined || request.value === undefined) {
+            throw new Error(`Protocol violation: ${request.method} requires key and value`);
+          }
+          return {
+            envVar: await projectEnvService.setVar({
+              workspacePath: request.workspacePath,
+              key: request.key,
+              value: request.value,
+              ...(request.isSecret !== undefined ? { isSecret: request.isSecret } : {}),
+              ...(request.description !== undefined ? { description: request.description } : {}),
+              ...(request.enabled !== undefined ? { enabled: request.enabled } : {}),
+              updatedBy,
+            }),
+          };
+        }
+        case robindoneProtocolMethods.projectEnvDelete: {
+          if (request.key === undefined) {
+            throw new Error(`Protocol violation: ${request.method} requires key`);
+          }
+          await projectEnvService.deleteVar({ workspacePath: request.workspacePath, key: request.key });
+          return { ok: true as const };
+        }
       }
     },
     // 机器人凭据只归属于授权 Host；远端独立服务不能借用本机配置扩大读取范围。
@@ -3115,6 +3202,7 @@ export function createLocalServices(options: {
     .register(ITaskGroupService, taskGroupService)
     .register(ITriggerEngineService, triggerEngineService)
     .register(IOpsPanelService, opsPanelService)
+    .register(IProjectEnvService, projectEnvService)
     .register(IRemoteProjectService, remoteProjectService)
     .register(ICuaPermissionService, cuaPermissionService)
     .register(ICuaPipSessionService, cuaPipSessionService)

@@ -1372,16 +1372,17 @@ async function dispatchRoutedEventRun(
 }
 
 /**
- * 需求/审批/反馈面板的串行唤醒投递正文（2026-11-24 MVP；同日用户裁决修订寻址）：
- * 面板 = 数据面，主智能体 = 处理方，系统订阅是两者唯一通道——投递目标是系统订阅的
- * 绑定触发器会话（`trigger:trg-ops-panel`，与其他触发器同一会话模型），投递链与绑定
- * 状态归引擎（dispatchSystemSubscriptionWakeup），本函数只负责按条目渲染正文。
- * 一次投递恰好携带一条在途条目（串行队列已在服务层保证，不合并）。
+ * 运营面板的串行唤醒投递正文（2026-11-24 MVP；v2 2026-11-30 重定位，specs
+ * requirements-approval-feedback-panel.md）：面板 = 数据面，主智能体 = 处理方，系统
+ * 订阅是两者唯一通道——投递目标是系统订阅的绑定触发器会话（`trigger:trg-ops-panel`，
+ * 与其他触发器同一会话模型），投递链与绑定状态归引擎（dispatchSystemSubscriptionWakeup），
+ * 本函数只负责按条目渲染正文。一次投递恰好携带一条在途条目（串行队列已在服务层保证，
+ * 不合并）。审核包（review）的正文携带逐项判定结果数组——master 据此发布通过项、重做
+ * 驳回项。
  */
 function renderOpsPanelWakeupPrompt(request: OpsPanelWakeupRequest): string {
   const entry = request.entry;
-  const kindLabel =
-    entry.kind === "requirement" ? "需求" : entry.kind === "approval" ? "审批" : "反馈";
+  const kindLabel = entry.kind === "review" ? "审核" : "反馈";
   const lines: string[] = [
     `Ops panel wakeup (${request.eventName}): ${kindLabel} ${entry.id} is awaiting your decision.`,
     "",
@@ -1394,17 +1395,33 @@ function renderOpsPanelWakeupPrompt(request: OpsPanelWakeupRequest): string {
     "body:",
     entry.body,
     "",
-    entry.kind === "requirement"
-      ? "Dispose of this requirement now via ManageOpsPanel decide_requirement (accepted / rejected / suspended / converted_to_approval, with a note). Disposal means your status decision - accepted items then enter normal development planning, which does NOT occupy this wakeup queue."
-      : entry.kind === "approval"
-        ? `The user has ${entry.status === "approved" ? "approved" : "rejected"} this approval. Execute the decision now, then acknowledge execution via ManageOpsPanel acknowledge_approval to release the wakeup queue.`
-        : "Triage this feedback now via ManageOpsPanel resolve_feedback (mark processed, optionally with a note).",
+    entry.kind === "review"
+      ? renderReviewDecisionGuidance(entry)
+      : "Triage this feedback now via ManageOpsPanel resolve_feedback (mark processed, optionally with a note).",
     "",
     "This is an automated panel delivery; the user may be watching this session. One item per wakeup - after disposal the next queued item wakes you.",
   ];
   if (entry.note !== undefined) lines.push("", `note: ${entry.note}`);
   if (entry.decidedAt !== undefined) lines.push(`decidedAt: ${entry.decidedAt}`);
   return lines.join("\n");
+}
+
+/** 审核包判定正文：逐项判定结果 + 执行指引（发布通过项/重做驳回项，ack 释放队列）。 */
+function renderReviewDecisionGuidance(entry: Extract<OpsPanelWakeupRequest["entry"], { kind: "review" }>): string {
+  const itemLines = entry.items.map((item) => {
+    const subject = item.kind === "text" ? (item.text ?? "") : (item.path ?? "");
+    const decision =
+      item.decision === "approved" ? "APPROVED" : item.decision === "rejected" ? "REJECTED" : "UNDECIDED";
+    const caption = item.caption !== undefined ? ` (caption: ${item.caption})` : "";
+    const note = item.note !== undefined ? ` - note: ${item.note}` : "";
+    return `- #${item.index ?? 0} [${item.kind}] ${decision}: ${subject}${caption}${note}`;
+  });
+  return [
+    `The user has reviewed every item of this submission (aggregate: ${entry.status}). Per-item decisions:`,
+    ...itemLines,
+    "",
+    "Execute the decision now: publish/apply the APPROVED items, rework or drop the REJECTED ones per their notes, then acknowledge execution via ManageOpsPanel acknowledge_review to release the wakeup queue.",
+  ].join("\n");
 }
 
 async function dispatchOpsPanelWakeupRun(

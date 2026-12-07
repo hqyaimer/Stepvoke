@@ -333,9 +333,15 @@ export class AgentRuntime {
     Object.assign(this.config, resolveExecutionState(config));
     const definitions = createTurnAgentDefinitions(
       deps.getAgentDefinitions ??
-        createAgentDefinitionsReader(this.config.subagents?.profiles ?? [], {
-          builtInModelSelectionOverrides: this.config.subagents?.builtInModelSelectionOverrides,
-        }),
+        createAgentDefinitionsReader(
+          this.config.subagents?.profiles ?? [],
+          {
+            builtInModelSelectionOverrides: this.config.subagents?.builtInModelSelectionOverrides,
+          },
+          // 模型方案 subtask 槽位（specs/model-presets.md）：启动配置注入初值，每父轮被
+          // Host 快照（loadAgentDefinitions）刷新。
+          this.config.subagents?.presetSubtaskModelSelection,
+        ),
       deps.loadAgentDefinitions,
     );
     // Host 每轮加载的快照会替代启动配置；在统一读取出口补齐 Memory 工具，

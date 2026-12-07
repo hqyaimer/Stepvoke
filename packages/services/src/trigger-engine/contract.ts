@@ -157,6 +157,12 @@ export interface TriggerRuntimeView {
   sessionBindings: Record<string, string>;
   /** 本地 webhook 基址（loopback，端口应用启动期分配）；未启停用 webhook 时为 undefined。 */
   webhookBaseUrl?: string;
+  /**
+   * 触发器 id → 缺失的项目环境变量 key（2026-12-03，specs/project-env-vars.md「不可用」
+   * 派生态投影；UI 据此渲染徽章 + 悬浮提示）。仅 script 型且声明了 envKeys 且存在缺失时
+   * 出现条目；error-paused 与本派生态语义独立、可并存。
+   */
+  missingEnvKeysByTrigger?: Record<string, string[]>;
 }
 
 // ---------------------------------------------------------------------------
@@ -280,6 +286,12 @@ export interface ITriggerEngineService {
     unknownEventIds: string[];
     error?: string;
   }>;
+  /**
+   * 项目环境变量变更通知（2026-12-03，specs/project-env-vars.md §5；env 服务写路径经
+   * host 桥接抵达）：合并变更 key 进工作区待处理集合，防抖后驱动一轮带 envChangeKeys
+   * 的常驻 reconcile——只重启依赖命中变更 key 的脚本（裁决 3），依赖转无效的在跑实例停跑。
+   */
+  notifyProjectEnvChanged(params: { workspacePath: string; changedKeys: string[] }): Promise<void>;
 }
 
 export const ITriggerEngineService = createServiceDescriptor<ITriggerEngineService>(

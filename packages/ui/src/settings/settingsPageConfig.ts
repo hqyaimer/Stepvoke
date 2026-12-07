@@ -1,6 +1,7 @@
 import {
   Archive,
   Folders,
+  Layers,
   Monitor,
   Moon,
   Settings,
@@ -80,6 +81,14 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "modelProvider",
     icon: Package,
     titleId: "settings.modelProviderTitle",
+    groupId: "basics",
+  },
+  // 模型方案（specs/model-presets.md）：角色槽位 → 模型的模板，紧跟模型供应商——
+  // 两者同属"模型怎么配"域，方案消费供应商注册表里的候选。
+  {
+    id: "modelPresets",
+    icon: Layers,
+    titleId: "settings.modelPresets.title",
     groupId: "basics",
   },
   // 个性化（用户自定义指令）是 Agent 能力组的第一项：编辑 ~/.robindone/AGENTS.md，

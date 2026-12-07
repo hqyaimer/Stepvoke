@@ -30,10 +30,16 @@ const workerModelSelectionSchema = z
   })
   .strict();
 
+// 与 @robindone/shared 的 modelPresetCategorySchema 值域同步（specs/model-presets.md §3.2）：
+// worker 的模型方案编制类别，worker 会话物化时由宿主按当前方案解析成具体模型。
+export const WORKER_MODEL_CATEGORIES = ["general", "plan", "coding", "creation", "subtask"] as const;
+const workerModelCategorySchema = z.enum(WORKER_MODEL_CATEGORIES);
+export type WorkerModelCategory = z.infer<typeof workerModelCategorySchema>;
+
 export const ManageWorkersInputSchema = z
   .object({
     action: ManageWorkersActionSchema.describe(
-      "create: register a new worker (requires name, description, prompt). update: change registry metadata (requires id; at least one of name, description, tools, modelSelection). set_status: activate or deactivate a worker (requires id and status; deactivated workers stay on disk and leave the roster).",
+      "create: register a new worker (requires name, description, prompt). update: change registry metadata (requires id; at least one of name, description, tools, modelSelection, modelCategory). set_status: activate or deactivate a worker (requires id and status; deactivated workers stay on disk and leave the roster).",
     ),
     id: z
       .string()
@@ -68,7 +74,14 @@ export const ManageWorkersInputSchema = z
       .describe('Tool names this worker may use, or ["*"] for all. Omit to inherit all tools.'),
     modelSelection: workerModelSelectionSchema
       .optional()
-      .describe("Optional model override for this worker's dispatches."),
+      .describe(
+        "Optional exact model override for this worker's dispatches. Takes precedence over modelCategory; prefer modelCategory unless the worker truly needs one fixed model.",
+      ),
+    modelCategory: workerModelCategorySchema
+      .optional()
+      .describe(
+        "Model-preset role slot for this worker (specs/model-presets.md): coding for logic/engineering duties, creation for content-production duties, plan for planning-heavy duties, general (default) otherwise. The concrete model resolves from the active model preset when the worker's session materializes; an explicit modelSelection on the same worker wins over this slot.",
+      ),
     status: z
       .enum(["active", "deactivated"])
       .optional()
@@ -126,11 +139,13 @@ export const ManageWorkersInputSchema = z
         input.name === undefined &&
         input.description === undefined &&
         input.tools === undefined &&
-        input.modelSelection === undefined
+        input.modelSelection === undefined &&
+        input.modelCategory === undefined
       )
         ctx.addIssue({
           code: "custom",
-          message: "update requires at least one of name, description, tools, modelSelection",
+          message:
+            "update requires at least one of name, description, tools, modelSelection, modelCategory",
           path: ["name"],
         });
       return;
@@ -138,7 +153,13 @@ export const ManageWorkersInputSchema = z
     // set_status
     if (input.status === undefined)
       ctx.addIssue({ code: "custom", message: "set_status requires status", path: ["status"] });
-    if (input.name !== undefined || input.description !== undefined || input.prompt !== undefined)
+    if (
+      input.name !== undefined ||
+      input.description !== undefined ||
+      input.prompt !== undefined ||
+      input.modelCategory !== undefined ||
+      input.modelSelection !== undefined
+    )
       ctx.addIssue({
         code: "custom",
         message: "set_status changes status only; use update for metadata",
@@ -158,6 +179,7 @@ export const ManageWorkersOutputSchema = z
         description: z.string(),
         tools: z.array(z.string()).optional(),
         modelSelection: workerModelSelectionSchema.optional(),
+        modelCategory: workerModelCategorySchema.optional(),
         status: z.enum(["active", "deactivated"]),
         createdAt: z.string(),
         updatedAt: z.string(),

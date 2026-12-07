@@ -156,6 +156,7 @@ modules:
       - web-remote-control-ui
       - remote-connection-flow
       - data-sync
+      - project-env
     publicEntrypoints:
       - packages/ui/src/project-sidebar/index.tsx
       - packages/ui/src/project-sidebar/contract.ts
@@ -537,6 +538,22 @@ modules:
     layers:
       app: .
     owner: agent
+  # model-preset-resolution：宿主自动创建会话的模型方案缺省解析（2026-12-03 P3 第三十四批，
+  # 正身 specs/model-presets.md）——AppSettings.modelPresets/activeModelPresetId + worker 名册
+  # modelCategory/modelSelection 在任务门面 createTask 的单点收口；显式意图优先，无方案零迁移。
+  - id: model-preset-resolution
+    roots:
+      - packages/services/src/robindone-agent/model-preset-resolution
+      - packages/services/test/modelPresetResolution.test.ts
+    managed: true
+    requires:
+      - shared
+      - services
+    publicEntrypoints:
+      - packages/services/src/robindone-agent/model-preset-resolution/contract.ts
+    layers:
+      app: .
+    owner: agent
   # message-origin：由 architecture:adopt 登记（P2.6 消息来源区块，2026-11-17）。
   # 跨包单模块：shared 协议 schema/渲染/解析收口 + core provider 请求组装边界的注入投影。
   - id: message-origin
@@ -591,6 +608,42 @@ modules:
       - apps/robindone-cli/packages/contracts/src/interfaces/ops-panel.port.ts
       - apps/robindone-cli/packages/contracts/src/tools/manage-ops-panel.ts
       - apps/robindone-cli/packages/core/src/tool/handlers/manage-ops-panel.ts
+    layers:
+      app: .
+    owner: agent
+  # project-env：项目环境变量表（2026-12-03，specs/project-env-vars.md）。跨包单模块：
+  # shared 协议词汇（key 归一化/禁用名唯一收口 + 条目 schema + 依赖解析形状）、services
+  # env 服务（读写 + 机密加密 + workspace→projectId 映射，落 tasks-index.sqlite 0013
+  # 迁移）、contracts/core 工具面（ManageProjectEnv 三动作 + ProjectEnvRuntimePort 反向
+  # 端口）、bootstrap 协议端口实现、ui 变量表弹窗。触发器引擎侧消费（envKeys 依赖声明、
+  # spawn 注入/双门/快照投影/变更防抖重启）归 trigger-system 模块。
+  - id: project-env
+    roots:
+      - packages/shared/src/project-env
+      - packages/shared/test/projectEnv.test.ts
+      - packages/services/src/project-env
+      - packages/services/test/projectEnvService.test.ts
+      - packages/ui/src/project-sidebar/ProjectEnvVarsPage.tsx
+      - apps/robindone-cli/packages/contracts/src/tools/manage-project-env.ts
+      - apps/robindone-cli/packages/contracts/src/interfaces/project-env.port.ts
+      - apps/robindone-cli/packages/bootstrap/src/robindone-protocol/project-env-port.ts
+      - apps/robindone-cli/packages/core/src/tool/handlers/manage-project-env.ts
+      - apps/robindone-cli/packages/core/tests/manage-project-env-tool.test.ts
+    managed: true
+    requires:
+      - shared
+      - services
+      - session
+      - robindone-cli
+      - ui
+    publicEntrypoints:
+      - packages/shared/src/project-env/index.ts
+      - packages/services/src/project-env/index.ts
+      - packages/services/src/project-env/contract.ts
+      - packages/ui/src/project-sidebar/ProjectEnvVarsPage.tsx
+      - apps/robindone-cli/packages/contracts/src/interfaces/project-env.port.ts
+      - apps/robindone-cli/packages/contracts/src/tools/manage-project-env.ts
+      - apps/robindone-cli/packages/core/src/tool/handlers/manage-project-env.ts
     layers:
       app: .
     owner: agent
@@ -1404,6 +1457,22 @@ global:
   acceptedUpstreamSnapshot: scripts/architecture/upstream-snapshot.json
 
 exceptions:
+  - id: model-presets-shared-schema-new-file
+    rule: unmanaged-new-file
+    paths: [ packages/shared/src/model-presets.ts ]
+    reason: 模型方案协议层（正身 specs/model-presets.md §3.1/§4）：槽位 schema 与纯解析（resolvePresetSlot 等，无 IO），AppSettings 字段类型权威与宿主解析模块（managed model-preset-resolution）、设置页与 composer（UI）共用；与 model-selection.ts 同级的同构纯模块，接管整个 shared 目录不在本批范围内。
+  - id: model-presets-ui-section-new-file
+    rule: unmanaged-new-file
+    paths: [ packages/ui/src/settings/ModelPresetsSection.tsx ]
+    reason: 模型方案设置分区（specs/model-presets.md §6）只编排 useSettings 的共享设置读写、useModelSelectionServiceView 候选投影与既有设置页 UI 原语（ModelConfigSelect/SettingsRow）；值与默认单一来源在 shared/model-presets.ts，本组件不新增平行状态，接管整个 ui 目录不在本批范围内。
+  - id: model-presets-ui-draft-derive-new-file
+    rule: unmanaged-new-file
+    paths: [ packages/ui/src/v4/composer/modelPresetDraft.ts ]
+    reason: composer 草稿的方案派生纯函数（specs/model-presets.md §5 注入点 1/2、§7）：输入方案与 Host 目录、输出 ModelSelection，无 React/IO；消费方 useDraftConfigControl 保持既有草稿 owner 边界，接管整个 ui 目录不在本批范围内。
+  - id: subagent-runtime-config-preset-field-edit
+    rule: unmanaged-new-file
+    paths: [ packages/shared/src/subagent-runtime-config.ts ]
+    reason: 已准入的 readRuntimeConfig 快照 schema 只 additive 增加可选 presetSubtaskModelSelection 字段（specs/model-presets.md §5 注入点 5）；既有 strict 形状与解析函数不变，接管整个 shared 目录不在本批范围内。
   - id: session-features-attribution-header-edit
     rule: unmanaged-new-file
     paths: [ apps/robindone-cli/packages/adapters/src/model/runner-attribution.ts ]

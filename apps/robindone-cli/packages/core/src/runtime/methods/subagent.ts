@@ -186,11 +186,20 @@ export function createDefaultSubagentPort(
         const { selection: profileChildSelection, hasConcreteModel } = resolveSubagentSelection({
           profileSelection: request.profile.modelSelection,
           parentSelection: this.getSessionModelSelection(),
+          // 模型方案 subtask 槽位缺省（specs/model-presets.md §5 注入点 5）：随 Host 快照
+          // 每父轮刷新；解析失败与显式模型同纪律大声失败，不静默落回父模型。
+          defaultSelection: this.getAgentDefinitions().presetSubtaskModelSelection,
           overrideSelection: options?.modelOverride?.selection,
           resolveSelection: deps.resolveEffectiveModelSelection,
         });
         const modelOverride = options?.modelOverride;
-        const inheritedModel = !modelOverride && !hasConcreteModel ? options?.model : undefined;
+        // 方案缺省已命中（无 override、无 profile 显式）时不吃父 Active Model 继承——
+        // 否则 subtask 槽位会被 inheritedModel 分支反向覆盖（优先级契约：override >
+        // profile 显式 > 方案 subtask > 父继承）。
+        const presetDefaultApplied =
+          !modelOverride && !hasConcreteModel && this.getAgentDefinitions().presetSubtaskModelSelection !== undefined;
+        const inheritedModel =
+          !modelOverride && !hasConcreteModel && !presetDefaultApplied ? options?.model : undefined;
         // Core Server override 优先于持久化 profile 与父模型继承，但仍只是标准 Selection。
         const childSelection = inheritedModel
           ? modelSelectionFromActiveModel(inheritedModel)

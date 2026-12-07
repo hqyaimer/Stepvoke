@@ -260,3 +260,44 @@ describe("session key protocol", () => {
     });
   });
 });
+
+// script config 的 envKeys 依赖声明（2026-12-03，specs/project-env-vars.md §3.2）：可选
+// 字段零迁移（不升 TRIGGER_REGISTRY_VERSION）；归一化在写入侧收口，schema 只保形状。
+describe("script config envKeys", () => {
+  const scriptEntry = (envKeys?: string[]): TriggerEntry =>
+    triggerEntry({
+      config: {
+        kind: "script",
+        runMode: "resident",
+        runtime: "python",
+        entry: "main.py",
+        ...(envKeys !== undefined ? { envKeys } : {}),
+      },
+    });
+
+  it("accepts an envKeys declaration and keeps the registry version at 1", () => {
+    const parsed = triggerRegistrySchema.parse(registryWith(scriptEntry(["xhs_cookie", "BASE_URL"])));
+    expect(parsed.version).toBe(1);
+    expect(parsed.triggers[0]?.config.kind).toBe("script");
+    expect(
+      parsed.triggers[0]?.config.kind === "script" ? parsed.triggers[0]?.config.envKeys : undefined,
+    ).toEqual(["xhs_cookie", "BASE_URL"]);
+  });
+
+  it("keeps envKeys optional (legacy entries parse unchanged)", () => {
+    const parsed = triggerRegistrySchema.parse(registryWith(scriptEntry()));
+    expect(
+      parsed.triggers[0]?.config.kind === "script" ? parsed.triggers[0]?.config.envKeys : false,
+    ).toBeUndefined();
+  });
+
+  it("rejects oversized declarations (max 32 keys)", () => {
+    const tooMany = Array.from({ length: 33 }, (_, index) => `KEY_${index}`);
+    expect(triggerRegistrySchema.safeParse(registryWith(scriptEntry(tooMany))).success).toBe(false);
+    expect(
+      triggerRegistrySchema.safeParse(
+        registryWith(scriptEntry(Array.from({ length: 32 }, (_, index) => `KEY_${index}`))),
+      ).success,
+    ).toBe(true);
+  });
+});

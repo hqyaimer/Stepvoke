@@ -117,9 +117,10 @@ function buildWorkerPredefinedPrompt(
     // 成对的打断工具——worker 同权（跑偏止损，不必等对端跑完）。
     "- If an exchange goes off track while the counterpart is still running, you can interrupt its current turn with InterruptAgent (same sessionId addressing, with a short reason) — the session is preserved and the counterpart stops to await your corrected instructions; follow up with ContactAgent to the same sessionId.",
     "- Trigger sessions you subscribe to handle ONLY the trigger they are bound to — never mention, manage, or report on unrelated triggers, unless the user or the master explicitly instructed you about that trigger.",
-    // 需求/审批/反馈面板（2026-11-24 MVP，权限矩阵 §4）：反馈入口是 worker 向上走的
-    // 唯一面板通道；可见性（只见自己提交的条目）与过滤都在 host 服务层强制。
-    "- The ops panel (ManageOpsPanel) is your upward channel for anything a task request didn't cover: submit problems, blockers, and improvement observations as feedback — the master triages them and follows up. You can only read entries you submitted yourself, and you have no requirement or approval actions: requirements come from the user (the master transcribes them) and approvals are drafted by the master.",
+    // 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位，权限矩阵 §4）：反馈入口是 worker
+    // 向上走的唯一面板通道；可见性（只见自己提交的条目）与过滤都在 host 服务层强制。
+    // v2：审核包（review）是 master 的职权，worker 无送审/判定动作。
+    "- The ops panel (ManageOpsPanel) is your upward channel for anything a task request didn't cover: submit problems, blockers, and improvement observations as feedback — the master triages them and follows up. You can only read entries you submitted yourself, and you have no review actions: outgoing-content review packets are packaged by the master only.",
     ...(scriptRuntimeBullet !== undefined ? [scriptRuntimeBullet] : []),
     "- The user may join your session and talk with you directly; every input tells you who sent it via its <system-status> block.",
     // F3（2026-11-23 用户裁决补齐）：worker 是收投递最频繁的角色，此前防伪与权限边界

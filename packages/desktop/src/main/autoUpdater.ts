@@ -735,6 +735,23 @@ function deriveReleaseNotesTitle(markdown: string, version: string) {
   return firstHeading ? firstHeading.slice(2).trim() : `Release v${version}`;
 }
 
+// 2026-11-29 修复：说明文件（docs/release-notes/<tag>.md）首个 `# 标题` 会被派生成 payload.title，
+// 而更新弹窗、入口 hover、安装后说明都把 title 当标题单独渲染。正文若保留同一行，弹窗里就是
+// “标题 + 大号重复标题”（v0.0.4→v0.0.5 真机实测）。仅当首个非空行就是该标题时剥离，
+// 正文中间的 `#` 标题不动。
+function stripDuplicatedReleaseNotesHeading(markdown: string, title: string): string {
+  const lines = markdown.split("\n");
+  const firstContentIndex = lines.findIndex((line) => line.trim() !== "");
+  if (firstContentIndex < 0) {
+    return markdown;
+  }
+  const firstContent = lines[firstContentIndex]?.trim() ?? "";
+  if (!firstContent.startsWith("# ") || firstContent.slice(2).trim() !== title) {
+    return markdown;
+  }
+  return lines.slice(firstContentIndex + 1).join("\n").trim();
+}
+
 function normalizeReleaseNotesMarkdown(
   releaseNotes: UpdateDownloadedInfoLike["releaseNotes"],
 ): string | null {
@@ -779,12 +796,13 @@ function normalizeLocalizedReleaseNotes(
       continue;
     }
 
+    const title =
+      typeof entry === "object" && entry.title?.trim()
+        ? entry.title.trim()
+        : deriveReleaseNotesTitle(markdown, version);
     localized[locale] = {
-      title:
-        typeof entry === "object" && entry.title?.trim()
-          ? entry.title.trim()
-          : deriveReleaseNotesTitle(markdown, version),
-      markdown,
+      title,
+      markdown: stripDuplicatedReleaseNotesHeading(markdown, title),
     };
   }
 
@@ -980,7 +998,7 @@ function toPostUpdateReleaseNotesPayload(
   return {
     version: info.version,
     title,
-    markdown,
+    markdown: stripDuplicatedReleaseNotesHeading(markdown, title),
     ...(releaseDate ? { releaseDate } : {}),
     ...(releaseNotesByLocale ? { releaseNotesByLocale } : {}),
   };

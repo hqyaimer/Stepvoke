@@ -95,6 +95,8 @@ export const SETTINGS_USER_ACTION_FEATURES = {
   "settings.triggers": ["change_resident_per_workspace", "change_resident_global_max"],
   // LAN 局域网远控（正身 docs/web-remote-control/lan-remote-control.md）：开关与端口设置动作。
   "settings.lanRemoteControl": ["toggle_lan_remote_control", "change_lan_remote_control_port"],
+  // 模型方案（specs/model-presets.md）：注册表编辑与全局切换动作。
+  "settings.modelPresets": ["save_model_presets", "set_active_model_preset"],
 } as const;
 
 export type CoreUserActionFeatureId = keyof typeof CORE_USER_ACTION_FEATURES;

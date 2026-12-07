@@ -168,6 +168,7 @@
   "packages/services/test/triggerEventAggregator.test.ts",
   "packages/services/test/autoSessionDefaultMode.test.ts",
   "packages/services/test/opsPanelService.test.ts",
+  "packages/services/test/opsPanelWorkItemsMigration.test.ts",
   "packages/services/test/progressLedger.test.ts",
   "packages/ui/test/agentTreeLayout.test.ts",
   "packages/ui/test/askUserQuestion.test.ts",
@@ -183,5 +184,9 @@
   "packages/shared/test/messageOrigin.test.ts",
   "packages/shared/test/opsPanelEntries.test.ts",
   "packages/shared/test/triggerRegistry.test.ts",
-  "packages/shared/test/workerRegistry.test.ts"
+  "packages/shared/test/workerRegistry.test.ts",
+  "packages/shared/test/modelPresets.test.ts",
+  "packages/services/test/modelPresetResolution.test.ts",
+  "packages/services/test/projectEnvService.test.ts",
+  "packages/shared/test/projectEnv.test.ts"
 ]

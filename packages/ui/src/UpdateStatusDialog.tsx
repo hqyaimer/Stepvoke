@@ -93,13 +93,17 @@ export function UpdateStatusDialog({
       {titleParts.suffix ? <span>{titleParts.suffix}</span> : null}
     </>
   );
+  const showReleaseNotes = !isDownloading && localizedUpdateReleaseNotes !== null;
   const contentClassName = cn(
     "max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] overflow-hidden p-5 sm:max-w-lg",
-    edgeToEdge && !isDownloading
+    edgeToEdge && !isDownloading && !showReleaseNotes
       ? // 普通/下载完成状态没有中间内容，不能继续使用 minmax(0,1fr)。
         // 否则 footer 会占满剩余窗口高度，按钮被垂直居中后看起来像中间有大块空白。
         "grid-rows-[auto_auto]"
-      : "grid-rows-[auto_minmax(0,1fr)_auto]",
+      : // 带更新说明时中间有说明面板，必须回到三行模板。两行模板下说明区掉进隐式 auto 行，
+        // 在 main 固定的窗口高度里被压到几像素高，内容溢出后被 footer 盖住
+        // （2026-11-29 修复，v0.0.4→v0.0.5 真机实测）。
+        "grid-rows-[auto_minmax(0,1fr)_auto]",
     edgeToEdge
       ? // 独立更新窗口已经由 BrowserWindow 提供窗口边框和阴影。
         // 这里不能再保留页内 DialogContent 的边框、阴影和视口边距，否则会出现“窗中窗”。
@@ -172,13 +176,23 @@ export function UpdateStatusDialog({
         // 下载前与已就绪阶段展示，下载中隐藏（控制器 visibleUpdateReleaseNotes 语义）。
         // 复用云端内容弹窗的加固 markdown 渲染器（HTML 转义 + 标签白名单 + 链接安全）。
         <section
-          className="min-h-0 space-y-1.5 [app-region:no-drag]"
+          className={cn(
+            "min-h-0 space-y-1.5 [app-region:no-drag]",
+            edgeToEdge ? "flex flex-col" : null,
+          )}
           data-testid="update-dialog-release-notes"
         >
-          <div className="text-ui-xs font-medium leading-4 text-foreground-subtle">
+          <div className="shrink-0 text-ui-xs font-medium leading-4 text-foreground-subtle">
             {localizedUpdateReleaseNotes.title}
           </div>
-          <div className="max-h-44 overflow-y-auto rounded-lg border border-border/60 bg-muted/40 p-3 text-ui-sm leading-5 text-foreground">
+          <div
+            className={cn(
+              "overflow-y-auto rounded-lg border border-border/60 bg-muted/40 p-3 text-ui-sm leading-5 text-foreground",
+              // 独立更新窗口的高度由 main 按状态固定（见 resolveUpdateStatusWindowHeight），
+              // 说明面板填满中间行后在内部滚动；页内弹窗高度随内容自适应，沿用 max-h-44 上限。
+              edgeToEdge ? "min-h-0 flex-1" : "max-h-44",
+            )}
+          >
             <CloudFormattedTextContent
               text={{ format: "markdown", text: localizedUpdateReleaseNotes.markdown }}
               onOpenExternal={onOpenReleaseNotesExternalUrl}

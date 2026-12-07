@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { OpsPanelEntry, OpsPanelView, ProgressEntry } from "@robindone/shared";
+import type {
+  OpsPanelEntry,
+  OpsPanelView,
+  ProgressEntry,
+  ReviewItemDecision,
+} from "@robindone/shared";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { logger } from "@/logger.js";
 
 /**
- * 运营面板（2026-11-24 需求/审批/反馈 + 2026-11-25 进度账本）的数据 hook。数据源是
- * host 面板服务的只读投影（getPanelView + getProgressView，可见性过滤在服务层）；
- * 刷新走三路合并：挂载/工作区切换主动拉取、`state:ops-panel` 广播（条目/队列/进度
- * 变更）即时刷新、30s 轮询兜底（useTriggerSnapshots 模板）。写动作（批审批）直连
- * 服务；刷新以广播回包为准。进度对用户纯只读（master 经工具维护，spec §5）。
+ * 运营面板（v2 2026-11-30 重定位：进度/审核/反馈，specs/requirements-approval-feedback-panel.md）
+ * 的数据 hook。数据源是 host 面板服务的只读投影（getPanelView + getProgressView，可见性
+ * 过滤在服务层）；刷新走三路合并：挂载/工作区切换主动拉取、`state:ops-panel` 广播（条目/
+ * 队列/进度变更）即时刷新、30s 轮询兜底（useTriggerSnapshots 模板）。写动作（审核逐项
+ * 判定）直连服务；刷新以广播回包为准。进度对用户纯只读（master 经工具维护，spec §4）。
  */
 
 const OPS_PANEL_POLL_INTERVAL_MS = 30_000;
@@ -21,10 +26,10 @@ const EMPTY_VIEW: OpsPanelView = {
 const EMPTY_PROGRESS: ProgressEntry[] = [];
 
 export interface OpsPanelActions {
-  /** 用户批准/驳回审批（决定后经串行队列唤醒 master 执行）。 */
-  decideApproval: (
+  /** 用户逐项判定审核包（决定后经串行队列唤醒 master 执行；判定集必须覆盖全部项）。 */
+  decideReview: (
     entryId: string,
-    decision: "approved" | "rejected",
+    decisions: Array<{ index: number; decision: ReviewItemDecision; note?: string }>,
     note?: string,
   ) => Promise<void>;
   refresh: () => Promise<void>;
@@ -82,16 +87,16 @@ export function useOpsPanelView(workspacePath: string | null): {
       window.clearInterval(poll);
     };
   }, [services.broadcastService, refresh]);
-  // 创建入口已退役（2026-11-24 用户裁决"对话代录"）：用户经对话向 master 转述需求/
-  // 反馈，由 master 落账；面板只剩读（三路合并刷新）与审批决策两个用户动作。
+  // 创建入口已退役（2026-11-24 用户裁决"对话代录"）：用户经对话向 master 转述反馈，
+  // 由 master 落账；面板只剩读（三路合并刷新）与审核逐项判定两个用户动作。
   const actions = useMemo<OpsPanelActions>(
     () => ({
-      decideApproval: async (entryId, decision, note) => {
+      decideReview: async (entryId, decisions, note) => {
         if (!service || !workspacePath) throw new Error("ops-panel.service-unavailable");
-        await service.decideApproval({
+        await service.decideReview({
           workspacePath,
           entryId,
-          decision,
+          decisions,
           ...(note !== undefined && note.length > 0 ? { note } : {}),
           actor: { role: "user" },
         });
@@ -112,13 +117,12 @@ export function opsPanelQueueCount(view: OpsPanelView): number {
   return (view.queue.inFlightId !== null ? 1 : 0) + view.queue.pendingIds.length;
 }
 
-/** 按 kind 分组条目（三个列表 tab 的数据源）。 */
+/** 按 kind 分组条目（审核/反馈两个列表 tab 的数据源）。 */
 export function groupOpsPanelEntries(
   entries: OpsPanelEntry[],
-): Record<"requirement" | "approval" | "feedback", OpsPanelEntry[]> {
-  const grouped: Record<"requirement" | "approval" | "feedback", OpsPanelEntry[]> = {
-    requirement: [],
-    approval: [],
+): Record<"review" | "feedback", OpsPanelEntry[]> {
+  const grouped: Record<"review" | "feedback", OpsPanelEntry[]> = {
+    review: [],
     feedback: [],
   };
   for (const entry of entries) {

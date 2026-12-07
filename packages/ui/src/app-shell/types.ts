@@ -213,7 +213,12 @@ export interface GitChangeSummary {
   removed: number;
 }
 
-export type WorkspaceMainView = "chat" | "automations" | "plugin-store" | "ops-panel";
+export type WorkspaceMainView =
+  | "chat"
+  | "automations"
+  | "plugin-store"
+  | "ops-panel"
+  | "project-env-vars";
 
 export interface WorkspaceShellLayoutProps extends Omit<AppProps, "baseFeedbackService"> {
   workspaceReadOnlyReason?: string;
@@ -235,6 +240,8 @@ export interface WorkspaceShellLayoutProps extends Omit<AppProps, "baseFeedbackS
   handleOpenPluginStore: () => void;
   /** 需求/审批/反馈面板主视图（2026-11-24 MVP）；缺席（测试 double/旧装配）不注入入口。 */
   handleOpenOpsPanel?: () => void;
+  /** 项目环境变量表主视图（2026-12-03，specs/project-env-vars.md）；缺席不注入入口。 */
+  handleOpenProjectEnvVars?: () => void;
   workspaceShellRobinDoneState: WorkspaceShellRobinDoneState;
   theme: Theme;
   isMacFullscreen: boolean;

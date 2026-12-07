@@ -2,7 +2,7 @@ import type { ConfigResult } from "@robindone/adapters/config";
 import { GEN_UI_OUTPUT_ROOT_ENV } from "@robindone/shared/node";
 import { resolveInitialModelSelection, type ModelSelectionOptions } from "@robindone/provider";
 import { resolveBashTimeoutPolicy, type AgentProfile, type AgentRuntimeConfig } from "@robindone/core";
-import { type BuiltInSubagentModelSelectionOverrides } from "@robindone/shared";
+import { type BuiltInSubagentModelSelectionOverrides, type ModelSelection } from "@robindone/shared";
 import {
   type CollaborationMode,
   type HookConfigSource,
@@ -38,6 +38,8 @@ export function resolveAppRuntimeConfig(input: {
   persistedMode?: CollaborationMode;
   builtInMcpServers?: Record<string, McpServerConfig>;
   builtInSubagentModelSelectionOverrides?: BuiltInSubagentModelSelectionOverrides;
+  /** Host 初始化快照里的模型方案 subtask 槽位（specs/model-presets.md §5 注入点 5）。 */
+  presetSubtaskModelSelection?: ModelSelection;
   pluginHooks?: Partial<Record<HookEventName, HookMatcherConfig[]>>;
   pluginMcpServers?: Record<string, McpServerConfig>;
   pluginRuntimeFeatures?: AgentRuntimeConfig["runtimeFeatures"];
@@ -192,6 +194,11 @@ export function resolveAppRuntimeConfig(input: {
         ...runtimeBuiltInModelSelectionOverrides,
       },
       profiles: [...(options.runtimeConfig?.subagents?.profiles ?? []), ...subagentProfiles],
+      // 模型方案 subtask 槽位（specs/model-presets.md）：create-app 从 Host 初始化快照透传；
+      // 每父轮 loadAgentDefinitions 快照随后刷新此值（读不到 Host 快照的独立 CLI 保持缺席）。
+      ...(input.presetSubtaskModelSelection
+        ? { presetSubtaskModelSelection: input.presetSubtaskModelSelection }
+        : {}),
     },
     memory: {
       cliStorageRoot,

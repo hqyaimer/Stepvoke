@@ -157,9 +157,12 @@ export interface ProjectSidebarProps {
   onOpenPluginStore?: () => void;
   /** 需求/审批/反馈面板主视图（2026-11-24 MVP）；缺席不渲染入口。 */
   onOpenOpsPanel?: () => void;
+  /** 项目环境变量表主视图（2026-12-03，specs/project-env-vars.md）；缺席不渲染入口。 */
+  onOpenProjectEnvVars?: () => void;
   automationsActive?: boolean;
   pluginStoreActive?: boolean;
   opsPanelActive?: boolean;
+  projectEnvVarsActive?: boolean;
   onFileTreeOpenChange?: (open: boolean) => void;
   onWebRemoteTaskOpen?: (options: { crossWorkspace: boolean }) => void;
   onWebRemoteTaskSwitchingChange?: (switching: boolean) => void;

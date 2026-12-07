@@ -23,6 +23,11 @@ interface TriggerRuntimeView {
   profiles: TriggerProfileEntry[];
   sessionBindings: Record<string, string>;
   webhookBaseUrl?: string;
+  /**
+   * 触发器 id → 缺失的项目环境变量 key（2026-12-03，specs/project-env-vars.md「不可用」
+   * 派生态投影；服务缺席/旧 wire 时缺席字段 = 全部按依赖有效渲染，零回归）。
+   */
+  missingEnvKeysByTrigger?: Record<string, string[]>;
 }
 
 /**
@@ -80,6 +85,12 @@ export interface TriggerSidebarEntry {
    * `${webhookBaseUrl}/${path}?token=${token}`。组条目不带（成员各自拼）。
    */
   webhook?: { path: string; token: string };
+  /**
+   * 缺失的项目环境变量 key（2026-12-03，specs/project-env-vars.md「不可用」派生态）：
+   * 非空 = 触发器不可用（行尾徽章 + 悬浮提示缺失 key；引擎不拉起/停跑/跳过触发）。
+   * 空缺 = 依赖有效或未声明 envKeys。组条目不投影（成员各自渲染）。
+   */
+  missingEnvKeys?: string[];
 }
 
 /**
@@ -212,6 +223,7 @@ export function groupTriggerEntriesByOwner(
   for (const trigger of snapshot.triggers) {
     // 订阅上下文互斥（裁决 1）：groupId=null 才是直连订阅；组成员行由组条目承载，不重复出现。
     if (trigger.groupId !== null) continue;
+    const missingEnvKeys = snapshot.missingEnvKeysByTrigger?.[trigger.id];
     push(trigger.ownerAgentId, {
       kind: "trigger",
       id: trigger.id,
@@ -224,6 +236,7 @@ export function groupTriggerEntriesByOwner(
       ...(trigger.config.kind === "webhook"
         ? { webhook: { path: trigger.config.path, token: trigger.config.token } }
         : {}),
+      ...(missingEnvKeys !== undefined && missingEnvKeys.length > 0 ? { missingEnvKeys } : {}),
     });
   }
   // 修复（2026-11-23）：成员状态改为按 id 查表构造——此前 memberStatuses 来自

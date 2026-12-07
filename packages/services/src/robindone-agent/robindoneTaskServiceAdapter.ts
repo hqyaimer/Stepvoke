@@ -138,6 +138,7 @@ import {
 } from "#src/robindone-agent/automationToolPolicy.js";
 import type { ISettingService } from "#src/setting/setting.js";
 import { resolveAutoSessionDefaultMode } from "./auto-session-default-mode/contract.js";
+import { resolveAutoSessionModelSelection } from "./model-preset-resolution/contract.js";
 import type {
   SessionMessageDeliveryResult,
   SessionMessageSendRequested,
@@ -1786,7 +1787,7 @@ export function createRobinDoneTaskServiceAdapter(
           logger.warn("[robindone-task-service] 自动会话缺省权限解析失败，落 CLI 缺省", error);
         }
       }
-      const requestedSelection =
+      const explicitSelection =
         params.modelSelection ??
         (params.model
           ? {
@@ -1794,6 +1795,22 @@ export function createRobinDoneTaskServiceAdapter(
               ...(params.thoughtLevel ? { options: { reasoningLevel: params.thoughtLevel } } : {}),
             }
           : undefined);
+      // 模型方案缺省解析（2026-12-03，specs/model-presets.md）：显式意图（自动化已存模型、
+      // off-peak idle 选择等）优先，不经过方案；缺席时按当前方案解析（worker 身份读名册
+      // 类别槽位，master/普通自动会话走 general 槽位）。与上方权限缺省解析同一容错纪律：
+      // 失败 warn 后落既有链，不阻断创建。无方案 = undefined，行为与升级前一致（零迁移）。
+      let requestedSelection = explicitSelection;
+      if (!requestedSelection && options.settingService) {
+        try {
+          requestedSelection = await resolveAutoSessionModelSelection({
+            settings: await options.settingService.get(),
+            workspacePath: target.workspacePath,
+            agentIdentity: params.agentIdentity,
+          });
+        } catch (error) {
+          logger.warn("[robindone-task-service] 模型方案缺省解析失败，落既有链", error);
+        }
+      }
       const mcpServers = await resolveProductMcpServers(params.mcpServers);
       let snapshot: RobinDoneSessionStateSnapshot;
       // M5 ③-2 评估标注（生命周期 op，不迁）：v4 createSession 命令已原生（desktop

@@ -29,6 +29,7 @@ import {
   resolveDraftInitialModelSelection,
 } from "@/lib/composerRecent.js";
 import { initializeNewTaskDraft } from "@/v4/composer/newTaskDraft.js";
+import { resolvePresetDraftEffectiveSelection } from "@/v4/composer/modelPresetDraft.js";
 import { useComposerClientNamespace, useOptionalServices } from "@/hooks/useServices.js";
 import { resolveComposerScope, composerScopeKey } from "@/v4/composer/composerDraftStore.js";
 import {
@@ -287,7 +288,17 @@ export function useDraftConfigControl(params: {
   // 空配置先初始化了权限，旧逻辑便因已有 mode 永久跳过模型初始化。
   // 仅为无模型原意图的 Root 草稿补齐首次可用选择；不重置正文、权限或 Plan，
   // 也不替换失效的旧选择、已有 Session 或分享导入的配置。
-  if (sessionId === null && !draft.modelSelection && modelSelectionView) {
+  // 有活跃方案时跳过本种子（Recent/preferred 会被当成显式选择压过方案跟随，注入点 #1
+  // 已改为派生面实时跟随——intent 留空 = 跟随，见下方 resolvePresetDraftEffectiveSelection）。
+  const draftTimeActivePreset = sharedSettings?.modelPresets?.find(
+    (entry) => entry.id === sharedSettings?.activeModelPresetId,
+  );
+  if (
+    sessionId === null &&
+    !draftTimeActivePreset &&
+    !draft.modelSelection &&
+    modelSelectionView
+  ) {
     const selection = resolveDraftInitialModelSelection(modelSelectionView, null).selection;
     if (selection) draft = { ...draft, modelSelection: selection };
   }
@@ -340,10 +351,23 @@ export function useDraftConfigControl(params: {
   // 正文/模式自动保存继续保存 draft 中的原意图；读取未就绪时保留展示，提交由 View 门禁阻断。
   // 已有会话首份配置未恢复时，null selection 的 View 只是新任务默认值，不能显示到此会话。
   const sessionConfigPending = sessionId !== null && !currentState.observedConfig;
-  const effectiveSelection =
-    modelSelectionView && !sessionConfigPending
+  // 模型方案派生（specs/model-presets.md §5 注入点 #2、§7）：计划模式提交面用 plan 槽位
+  // （全局裁决，覆盖显式）；普通态显式选择优先，未显式选过（intent 空）的草稿实时跟随
+  // 当前方案 general 槽位——设置页切方案即时刷新。无方案保持既有链。
+  const activePreset = sharedSettings?.modelPresets?.find(
+    (entry) => entry.id === sharedSettings?.activeModelPresetId,
+  );
+  const presetAwareSelection = activePreset
+    ? (resolvePresetDraftEffectiveSelection({
+        preset: activePreset,
+        view: modelSelectionView,
+        draftSelection: draft.modelSelection,
+        planEnabled: draft.planEnabled === true,
+      }) ?? (modelSelectionView?.effectiveSelection ?? undefined))
+    : modelSelectionView && !sessionConfigPending
       ? (modelSelectionView.effectiveSelection ?? undefined)
       : draft.modelSelection;
+  const effectiveSelection = presetAwareSelection;
   const draftConfig = useMemo<Partial<SessionConfigState>>(
     () => ({
       mode:

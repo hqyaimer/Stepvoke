@@ -38,6 +38,11 @@ interface LoadRobinDoneAgentProfilesResult {
   pluginAgentModelSelectionOverrides: PluginSubagentModelSelectionOverrides;
   diagnostics: AgentProfileParseDiagnostic[];
   profiles: AgentProfile[];
+  /**
+   * 独立 CLI（headless 无 Host）不读用户 AppSettings，磁盘 loader 恒无方案槽位
+   * （specs/model-presets.md §9 非目标）：与 Host 快照分支的类型对齐，避免联合收窄。
+   */
+  presetSubtaskModelSelection?: undefined;
 }
 
 interface LoadPluginAgentProfilesInput {
