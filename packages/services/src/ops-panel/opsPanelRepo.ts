@@ -22,7 +22,7 @@ import {
   type ProgressEntry,
   type ReviewItem,
   type ReviewItemDecision,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { getTasksIndexDatabasePath } from "#src/paths.js";
 import {
   isTasksStorageMigrated,

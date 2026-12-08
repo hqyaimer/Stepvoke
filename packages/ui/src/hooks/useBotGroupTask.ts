@@ -3,7 +3,7 @@ import {
   isFeishuBotProvider,
   type BotContextState,
   type FeishuBotProvider,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { useServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 

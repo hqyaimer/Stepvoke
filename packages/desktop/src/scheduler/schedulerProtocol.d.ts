@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@robindone/shared";
+import type { ModelSelection } from "@stepvoke/shared";
 /** scheduler → main */
 export type SchedulerToMainMessage =
   | {

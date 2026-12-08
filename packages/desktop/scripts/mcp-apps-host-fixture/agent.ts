@@ -3,8 +3,8 @@ import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { RobinDoneProtocolClient } from "../../../services/src/robindone-agent/robindoneProtocolClient.js";
-import { RobinDoneStdioTransport } from "../../../services/src/robindone-agent/robindoneStdioTransport.js";
+import { StepvokeProtocolClient } from "../../../services/src/stepvoke-agent/stepvokeProtocolClient.js";
+import { StepvokeStdioTransport } from "../../../services/src/stepvoke-agent/stepvokeStdioTransport.js";
 
 export class Events<T> {
   readonly history: T[] = [];
@@ -62,18 +62,18 @@ export async function startAgent(
     cwd: data,
     env: {
       PATH: process.env.PATH,
-      ROBINDONE_DATA_BASE_DIR: data,
-      ROBINDONE_SESSION_DB: join(data, "session.sqlite"),
-      ROBINDONE_STORAGE_DIR: data,
+      STEPVOKE_DATA_BASE_DIR: data,
+      STEPVOKE_SESSION_DB: join(data, "session.sqlite"),
+      STEPVOKE_STORAGE_DIR: data,
       LANG: "en_US.UTF-8",
       ...providerEnv,
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
-  const transport = new RobinDoneStdioTransport(child, {
+  const transport = new StepvokeStdioTransport(child, {
     onStderrLine: (line) => process.stderr.write(line + "\n"),
   });
-  const client = new RobinDoneProtocolClient(transport, {
+  const client = new StepvokeProtocolClient(transport, {
     requireStorageStartup: true,
     requestTimeoutMs: 15_000,
   });
@@ -154,9 +154,9 @@ export async function startAgent(
       demo?: { serverScript: string; resourceUri: string; surface: string },
     ) {
       const pluginRoot = join(workspacePath, "editor-plugin");
-      await mkdir(join(pluginRoot, ".robindone-plugin"), { recursive: true });
+      await mkdir(join(pluginRoot, ".stepvoke-plugin"), { recursive: true });
       await writeFile(
-        join(pluginRoot, ".robindone-plugin", "plugin.json"),
+        join(pluginRoot, ".stepvoke-plugin", "plugin.json"),
         JSON.stringify({
           name: "background-editor",
           mcpServers: {
@@ -170,7 +170,7 @@ export async function startAgent(
         }),
       );
       await writeFile(
-        join(workspacePath, "robindone.json"),
+        join(workspacePath, "stepvoke.json"),
         JSON.stringify({ plugins: { dirs: [pluginRoot] } }),
       );
       const workspace = { workspacePath, workspaceKey: workspacePath };

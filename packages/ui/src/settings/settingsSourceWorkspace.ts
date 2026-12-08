@@ -1,4 +1,4 @@
-import { isRemoteWorkspaceIdentity, parseRemoteWorkspaceIdentity } from "@robindone/shared";
+import { isRemoteWorkspaceIdentity, parseRemoteWorkspaceIdentity } from "@stepvoke/shared";
 import type { WorkspaceTabState } from "@/store/tabStore.js";
 
 export function workspaceBelongsToSettingsSource(

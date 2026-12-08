@@ -1,4 +1,4 @@
-import type { AppSettings } from "@robindone/shared";
+import type { AppSettings } from "@stepvoke/shared";
 
 export function normalizeSettingsPatch(patch: Partial<AppSettings>): Partial<AppSettings> {
   const normalizedPatch = { ...patch };
@@ -69,13 +69,13 @@ export function normalizeSettingsPatch(patch: Partial<AppSettings>): Partial<App
   }
 
   if (
-    "robindoneEndpointOrigin" in normalizedPatch &&
-    typeof normalizedPatch.robindoneEndpointOrigin === "string"
+    "stepvokeEndpointOrigin" in normalizedPatch &&
+    typeof normalizedPatch.stepvokeEndpointOrigin === "string"
   ) {
     // 非生产 endpoint override 需要支持 Reset 清空；RPC/JSON 对 undefined 不稳定时，用空串也能回到默认生产域。
-    const trimmedRobinDoneEndpointOrigin = normalizedPatch.robindoneEndpointOrigin.trim();
-    normalizedPatch.robindoneEndpointOrigin =
-      trimmedRobinDoneEndpointOrigin.length > 0 ? trimmedRobinDoneEndpointOrigin : undefined;
+    const trimmedStepvokeEndpointOrigin = normalizedPatch.stepvokeEndpointOrigin.trim();
+    normalizedPatch.stepvokeEndpointOrigin =
+      trimmedStepvokeEndpointOrigin.length > 0 ? trimmedStepvokeEndpointOrigin : undefined;
   }
 
   if (

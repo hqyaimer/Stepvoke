@@ -1,5 +1,5 @@
-import type { ToolProgress } from "@robindone/shared/robindone-protocol-v4";
-import { toolProgressSchema } from "@robindone/shared/robindone-protocol-v4";
+import type { ToolProgress } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { toolProgressSchema } from "@stepvoke/shared/stepvoke-protocol-v4";
 
 export const TID_TOOL_CALL_PROGRESS = "tool-call-progress";
 

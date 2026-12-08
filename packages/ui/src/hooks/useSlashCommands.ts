@@ -1,15 +1,15 @@
 /**
- * RobinDone Agent Slash Commands 便捷 hook
+ * Stepvoke Agent Slash Commands 便捷 hook
  *
  * 返回当前 workspace 下 Agent 广播的可用 slash commands 列表。
  */
 import {
-  useRobinDoneSessionStore,
-  selectWorkspaceRobinDoneState,
-} from "../store/robindoneSessionStore.js";
+  useStepvokeSessionStore,
+  selectWorkspaceStepvokeState,
+} from "../store/stepvokeSessionStore.js";
 
 export function useSlashCommands(workspacePath: string, workspaceIdentity?: string) {
-  return useRobinDoneSessionStore(
-    (state) => selectWorkspaceRobinDoneState(state, workspacePath, workspaceIdentity).slashCommands,
+  return useStepvokeSessionStore(
+    (state) => selectWorkspaceStepvokeState(state, workspacePath, workspaceIdentity).slashCommands,
   );
 }

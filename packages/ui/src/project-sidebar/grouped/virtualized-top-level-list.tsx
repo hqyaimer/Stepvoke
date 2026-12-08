@@ -1,4 +1,4 @@
-import type { RobinDoneGroupedTaskViewNode } from "@/project-sidebar/grouped/types.js";
+import type { StepvokeGroupedTaskViewNode } from "@/project-sidebar/grouped/types.js";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -18,7 +18,7 @@ function shouldVirtualizeGroupedTopLevelNodes(nodeCount: number): boolean {
   return nodeCount > GROUPED_TOP_LEVEL_VIRTUALIZATION_THRESHOLD;
 }
 
-function getTopLevelNodeKey(node: RobinDoneGroupedTaskViewNode | undefined, index: number): string {
+function getTopLevelNodeKey(node: StepvokeGroupedTaskViewNode | undefined, index: number): string {
   if (!node) {
     return `missing:${index}`;
   }
@@ -26,7 +26,7 @@ function getTopLevelNodeKey(node: RobinDoneGroupedTaskViewNode | undefined, inde
 }
 
 function estimateTopLevelNodeSize(
-  node: RobinDoneGroupedTaskViewNode | undefined,
+  node: StepvokeGroupedTaskViewNode | undefined,
   isGroupCollapsed: (groupId: string) => boolean,
 ): number {
   if (!node || node.type === "task") {
@@ -68,9 +68,9 @@ function VirtualizedGroupedTopLevelList({
   isGroupCollapsed,
   renderNode,
 }: {
-  nodes: RobinDoneGroupedTaskViewNode[];
+  nodes: StepvokeGroupedTaskViewNode[];
   isGroupCollapsed: (groupId: string) => boolean;
-  renderNode: (node: RobinDoneGroupedTaskViewNode, index: number) => ReactNode;
+  renderNode: (node: StepvokeGroupedTaskViewNode, index: number) => ReactNode;
 }) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);

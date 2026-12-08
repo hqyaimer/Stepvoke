@@ -11,7 +11,7 @@
  *   单一来源（钉死表，两端同步）。
  * - 失败大声失败（非零退出）：出无 python 的包等于静默退化成联网下载，发布不许。
  * - 幂等：staging 目录已带完成标记时跳过下载（CI 重跑/本地重复构建直接复用）。
- * - 国内本地构建可用 ROBINDONE_PYTHON_RUNTIME_MIRROR（与运行时同模板语义）。
+ * - 国内本地构建可用 STEPVOKE_PYTHON_RUNTIME_MIRROR（与运行时同模板语义）。
  */
 
 import { createHash } from "node:crypto";
@@ -39,8 +39,8 @@ const DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
 const DOWNLOAD_MAX_REDIRECTS = 5;
 const DOWNLOAD_ATTEMPTS_PER_URL = 3;
 const EXTRACT_TIMEOUT_MS = 10 * 60_000;
-const COMPLETE_MARKER_FILE = ".robindone-complete";
-const MIRROR_ENV = "ROBINDONE_PYTHON_RUNTIME_MIRROR";
+const COMPLETE_MARKER_FILE = ".stepvoke-complete";
+const MIRROR_ENV = "STEPVOKE_PYTHON_RUNTIME_MIRROR";
 
 const target = getTargetPlatform();
 const triple = resolvePythonHostTriple(target.os, target.arch);
@@ -115,7 +115,7 @@ function downloadToFile(url, destPath) {
       const transport = targetUrl.startsWith("http:") ? httpGet : httpsGet;
       const request = transport(
         targetUrl,
-        { headers: { "user-agent": "RobinDone" } },
+        { headers: { "user-agent": "Stepvoke" } },
         (response) => {
           handleResponse(targetUrl, response, redirectsLeft);
         },
@@ -173,7 +173,7 @@ function runTar(args) {
 }
 
 const urls = buildDownloadUrls();
-const staging = await mkdtemp(join(tmpdir(), "robindone-py-bundle-"));
+const staging = await mkdtemp(join(tmpdir(), "stepvoke-py-bundle-"));
 try {
   const archivePath = join(staging, asset.archive);
   let lastError;

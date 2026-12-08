@@ -1,5 +1,5 @@
-import { type RobinDonePluginComponentKind } from "@robindone/shared";
-import { TID_V4_COMPOSER_INPUT } from "@robindone/shared/test-ids";
+import { type StepvokePluginComponentKind } from "@stepvoke/shared";
+import { TID_V4_COMPOSER_INPUT } from "@stepvoke/shared/test-ids";
 import { clearAppData, waitForTestIdByDom } from "../helpers/desktop-app.js";
 import { waitForUpstreamRequestContaining } from "#e2e/helpers/conversation-session-network";
 import {
@@ -66,7 +66,7 @@ describe("PLM-LC-003 Personal Source 插件主生命周期 E2E", () => {
       "command",
       "agent",
       "hook",
-    ] satisfies RobinDonePluginComponentKind[]) {
+    ] satisfies StepvokePluginComponentKind[]) {
       await waitForPluginControl("plugin-store-component-section", { componentKind: kind }, 30000);
     }
     await capturePluginManualReview("PLM-LC-003", "uninstalled-five-components");
@@ -105,20 +105,20 @@ describe("PLM-LC-003 Personal Source 插件主生命周期 E2E", () => {
         }
         const store = (
           window as typeof window & {
-            __robindoneSessionStoreE2E?: {
+            __stepvokeSessionStoreE2E?: {
               getState: () => { workspaces: Record<string, ComposerEvidenceWorkspace> };
             };
           }
-        ).__robindoneSessionStoreE2E;
+        ).__stepvokeSessionStoreE2E;
         const state = store?.getState();
         return {
           composers: Array.from(
             document.querySelectorAll<
-              HTMLElement & { __robindoneLexicalInputE2E?: { getText: () => string } }
+              HTMLElement & { __stepvokeLexicalInputE2E?: { getText: () => string } }
             >('[data-testid="v4-composer-input"]'),
           ).map(
             (element) =>
-              element.__robindoneLexicalInputE2E?.getText() ??
+              element.__stepvokeLexicalInputE2E?.getText() ??
               element.innerText ??
               element.textContent ??
               "",

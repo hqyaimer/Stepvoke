@@ -14,7 +14,7 @@ import {
   type WebRemoteControlRelayV2Meta,
   type WebRemoteControlRelayV2OutgoingMessage,
   type WebRemoteControlRelayV2Role,
-} from "@robindone/shared/web-remote-relay";
+} from "@stepvoke/shared/web-remote-relay";
 import {
   LAN_REMOTE_CONTROL_MAX_BODY_BYTES,
   LAN_REMOTE_CONTROL_TOKEN_TTL_SECONDS,

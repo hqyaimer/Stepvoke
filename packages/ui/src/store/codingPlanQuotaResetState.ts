@@ -1,5 +1,5 @@
-import type { BroadcastClaimLease, BroadcastMessage, IBroadcastService } from "@robindone/services";
-import type { CodingPlanResetType } from "@robindone/shared";
+import type { BroadcastClaimLease, BroadcastMessage, IBroadcastService } from "@stepvoke/services";
+import type { CodingPlanResetType } from "@stepvoke/shared";
 import type {
   CodingPlanQuotaResetUiEntries,
   CodingPlanQuotaResetUiEntry,

@@ -1,4 +1,4 @@
-import type { WebRemoteControlAppPayload, WebRemoteControlFailure } from "@robindone/shared";
+import type { WebRemoteControlAppPayload, WebRemoteControlFailure } from "@stepvoke/shared";
 import { createFailure } from "#src/web-remote-control/adapters/relayMessage.js";
 
 interface WebRemoteControlAppPayloadRequesterOptions {
@@ -114,8 +114,8 @@ export function createWebRemoteControlAppPayloadRequester({
 
     acceptPayload(payload: WebRemoteControlAppPayload): boolean {
       if (
-        (payload.robindone_type === "app-error" ||
-          payload.robindone_type === "workspace-bridge-error") &&
+        (payload.stepvoke_type === "app-error" ||
+          payload.stepvoke_type === "workspace-bridge-error") &&
         payload.requestId
       ) {
         // Bugfix: remote session 关闭这类异步 bridge error 会带合成 requestId，

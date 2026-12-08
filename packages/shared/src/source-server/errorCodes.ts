@@ -42,7 +42,7 @@ export const SOURCE_SERVER_STOP_FAILED_ERROR_CODE = "source-server-stop-failed" 
 export const SOURCE_SERVER_CONTROL_UNRESPONSIVE_ERROR_CODE =
   "source-server-control-unresponsive" as const;
 
-export const PUBLIC_ROBINDONE_ERROR_CODES = [
+export const PUBLIC_STEPVOKE_ERROR_CODES = [
   "remote-authentication-failed",
   // 服务器在密码之后还要求交互验证（例如动态口令）；当前只支持密码、私钥与 SSH agent。
   "remote-authentication-unsupported",
@@ -81,12 +81,12 @@ export const PUBLIC_ROBINDONE_ERROR_CODES = [
   SOURCE_SERVER_CONTROL_UNRESPONSIVE_ERROR_CODE,
 ] as const;
 
-export type PublicRobinDoneErrorCode = (typeof PUBLIC_ROBINDONE_ERROR_CODES)[number];
+export type PublicStepvokeErrorCode = (typeof PUBLIC_STEPVOKE_ERROR_CODES)[number];
 
-export const publicRobinDoneErrorCodeSchema = z.enum(PUBLIC_ROBINDONE_ERROR_CODES);
+export const publicStepvokeErrorCodeSchema = z.enum(PUBLIC_STEPVOKE_ERROR_CODES);
 
-const publicRobinDoneErrorCodeSet = new Set<string>(PUBLIC_ROBINDONE_ERROR_CODES);
+const publicStepvokeErrorCodeSet = new Set<string>(PUBLIC_STEPVOKE_ERROR_CODES);
 
-export function isPublicRobinDoneErrorCode(value: unknown): value is PublicRobinDoneErrorCode {
-  return typeof value === "string" && publicRobinDoneErrorCodeSet.has(value);
+export function isPublicStepvokeErrorCode(value: unknown): value is PublicStepvokeErrorCode {
+  return typeof value === "string" && publicStepvokeErrorCodeSet.has(value);
 }

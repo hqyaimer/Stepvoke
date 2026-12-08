@@ -1,9 +1,9 @@
-import type { IServiceAccessor } from "@robindone/services";
+import type { IServiceAccessor } from "@stepvoke/services";
 import {
   type ProviderFamilyDomain,
   resolveModelProviderFamilyIdByProviderId,
   resolveProviderFamilyDomainFromOAuthProvider,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 
 function inferProviderFamilyDomainFromSelection(

@@ -6,8 +6,8 @@ import type {
   PluginMarketplaceSummary,
   PluginScope,
   PluginsCapability,
-} from "@robindone/shared";
-import type { IPluginsService } from "@robindone/services";
+} from "@stepvoke/shared";
+import type { IPluginsService } from "@stepvoke/services";
 import { logger } from "@/logger.js";
 
 function buildPluginOperationId(

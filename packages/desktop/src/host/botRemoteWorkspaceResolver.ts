@@ -3,8 +3,8 @@ import {
   buildServerRemoteWorkspaceIdentity,
   parseRemoteWorkspaceIdentity,
   type RemoteTarget,
-} from "@robindone/shared";
-import type { BotRemoteWorkspaceResolver } from "@robindone/services";
+} from "@stepvoke/shared";
+import type { BotRemoteWorkspaceResolver } from "@stepvoke/services";
 import type { SourceServerDirectory } from "./sourceServerDirectory.js";
 import type { WindowRemoteLogicalSessionSnapshot } from "./windowRemoteConnectionRegistry.js";
 

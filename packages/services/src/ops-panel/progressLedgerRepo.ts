@@ -11,7 +11,7 @@ import {
   resolveWorkspaceKey,
   type ProgressCreatedBy,
   type ProgressEntry,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 interface ProgressEntryRow {
   workspace_key: string;

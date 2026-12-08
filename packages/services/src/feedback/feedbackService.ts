@@ -1,14 +1,14 @@
 import { basename, join } from "node:path";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 
-import type { ApiClient, FeedbackDeviceInfo } from "@robindone/shared";
+import type { ApiClient, FeedbackDeviceInfo } from "@stepvoke/shared";
 import {
-  buildRuntimeRobinDoneApiUrl,
-  ROBINDONE_BUILD_TIME,
-  ROBINDONE_COMMIT,
-  ROBINDONE_VERSION,
-} from "@robindone/shared";
-import { Emitter } from "@robindone/rpc";
+  buildRuntimeStepvokeApiUrl,
+  STEPVOKE_BUILD_TIME,
+  STEPVOKE_COMMIT,
+  STEPVOKE_VERSION,
+} from "@stepvoke/shared";
+import { Emitter } from "@stepvoke/rpc";
 import { arch, platform, release, type as osType } from "node:os";
 
 import type { ICredentialService } from "../credential/credential.js";
@@ -19,7 +19,7 @@ import { cleanupLogArchive, prepareCompactLogArchive } from "./compactLogArchive
 import { getFeedbackAttachmentDir } from "../paths.js";
 import { FeedbackLocalTicketStore } from "#src/feedback/feedbackLocalTicketStore.js";
 
-const ROBINDONE_JWT_TOKEN_KEY = "robindonejwttoken";
+const STEPVOKE_JWT_TOKEN_KEY = "stepvokejwttoken";
 
 export interface CreateFeedbackServiceOptions {
   credentialService: ICredentialService;
@@ -39,16 +39,16 @@ export interface CreateFeedbackServiceOptions {
 function resolveApiBaseUrl(explicit?: string): string {
   return (
     explicit?.trim() ||
-    process.env.ROBINDONE_FEEDBACK_API_BASE?.trim() ||
-    buildRuntimeRobinDoneApiUrl(process.env, "/api/v1")
+    process.env.STEPVOKE_FEEDBACK_API_BASE?.trim() ||
+    buildRuntimeStepvokeApiUrl(process.env, "/api/v1")
   );
 }
 
 function buildDeviceSnapshot(): FeedbackDeviceInfo {
   return {
-    appVersion: ROBINDONE_VERSION,
-    buildCommitId: ROBINDONE_COMMIT,
-    buildTime: ROBINDONE_BUILD_TIME,
+    appVersion: STEPVOKE_VERSION,
+    buildCommitId: STEPVOKE_COMMIT,
+    buildTime: STEPVOKE_BUILD_TIME,
     nodeVersion: process.version,
     osType: osType(),
     osPlatform: platform(),
@@ -73,12 +73,12 @@ export function createFeedbackService(options: CreateFeedbackServiceOptions): IF
     return deviceMid;
   }
 
-  async function getRobindoneJwtToken(): Promise<string | undefined> {
-    return (await options.credentialService.load(ROBINDONE_JWT_TOKEN_KEY))?.trim() || undefined;
+  async function getStepvokeJwtToken(): Promise<string | undefined> {
+    return (await options.credentialService.load(STEPVOKE_JWT_TOKEN_KEY))?.trim() || undefined;
   }
 
-  async function hasRobindoneJwtToken(): Promise<boolean> {
-    return Boolean(await getRobindoneJwtToken());
+  async function hasStepvokeJwtToken(): Promise<boolean> {
+    return Boolean(await getStepvokeJwtToken());
   }
 
   const httpClient = new FeedbackHttpClient({
@@ -92,7 +92,7 @@ export function createFeedbackService(options: CreateFeedbackServiceOptions): IF
       if (deviceMid) {
         headers["X-Device-Mid"] = deviceMid;
       }
-      const jwtToken = await getRobindoneJwtToken();
+      const jwtToken = await getStepvokeJwtToken();
       if (jwtToken) {
         headers.Authorization = `Bearer ${jwtToken}`;
       }
@@ -138,7 +138,7 @@ export function createFeedbackService(options: CreateFeedbackServiceOptions): IF
             signal: controller.signal,
           },
         );
-        if (!(await hasRobindoneJwtToken())) {
+        if (!(await hasStepvokeJwtToken())) {
           await localTicketStore.upsert(requireHostDeviceMid(), ticket);
         }
         return ticket;
@@ -154,7 +154,7 @@ export function createFeedbackService(options: CreateFeedbackServiceOptions): IF
       activeCreateControllers.get(key)?.abort();
     },
     list: async (query) => {
-      if (await hasRobindoneJwtToken()) {
+      if (await hasStepvokeJwtToken()) {
         return httpClient.list(query);
       }
       const items = await localTicketStore.list(requireHostDeviceMid(), query);

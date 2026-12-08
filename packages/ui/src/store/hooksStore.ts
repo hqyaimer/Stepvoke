@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { secureRandomId } from "@/lib/secureRandomId.js";
-import type { Hook, HookConfig } from "@robindone/shared";
-import type { IHooksService } from "@robindone/services";
+import type { Hook, HookConfig } from "@stepvoke/shared";
+import type { IHooksService } from "@stepvoke/services";
 import { getWorkspaceKey } from "@/lib/workspaceKey.js";
 
 interface HooksStoreState {
@@ -66,26 +66,26 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function buildRobinDoneHookLocation(
+function buildStepvokeHookLocation(
   workspacePath: string,
   storageLevel: "user" | "project" = "user",
 ): Hook["location"] {
   return storageLevel === "project"
     ? {
-        source: "robindone",
+        source: "stepvoke",
         scope: "project",
         directoryPath: "",
         projectPath: workspacePath,
       }
     : {
-        source: "robindone",
+        source: "stepvoke",
         scope: "user",
         directoryPath: "",
       };
 }
 
 function isEditableHook(hook: Hook): boolean {
-  return hook.editable ?? (!hook.location || hook.location.source === "robindone");
+  return hook.editable ?? (!hook.location || hook.location.source === "stepvoke");
 }
 
 function hookFromConfig(config: HookConfig, workspacePath: string): Hook {
@@ -102,7 +102,7 @@ function hookFromConfig(config: HookConfig, workspacePath: string): Hook {
     timeout: config.timeout ?? 60,
     enabled: config.enabled ?? true,
     custom: config.custom,
-    location: buildRobinDoneHookLocation(workspacePath, config.storageLevel),
+    location: buildStepvokeHookLocation(workspacePath, config.storageLevel),
   };
 }
 
@@ -314,13 +314,13 @@ export const useHooksStore = create<HooksStoreState>((set, get) => ({
     const { hooks, workspacePath } = get();
     if (!workspacePath) throw new Error("No workspace path set");
     const source = hooks.find((hook) => hook.id === id);
-    if (!source || source.location?.source === "robindone")
+    if (!source || source.location?.source === "stepvoke")
       throw new Error("Hook is not importable");
     const imported: Hook = {
       ...source,
       id: `hook-${secureRandomId()}`,
       enabled: true,
-      location: buildRobinDoneHookLocation(workspacePath, source.location?.scope ?? "user"),
+      location: buildStepvokeHookLocation(workspacePath, source.location?.scope ?? "user"),
     };
     await applyHookMutation(get, set, hooksService, [...hooks, imported], id);
   },

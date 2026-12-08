@@ -9,8 +9,8 @@ import {
   TID_MODEL_PROVIDER_NAV_ITEM,
   TID_MODEL_PROVIDER_TEMPLATE_ITEM,
   testId,
-} from "@robindone/shared/test-ids";
-import type { ProviderApiType } from "@robindone/provider";
+} from "@stepvoke/shared/test-ids";
+import type { ProviderApiType } from "@stepvoke/provider";
 import {
   clickTestIdByDom,
   clickTestIdByWebDriver,

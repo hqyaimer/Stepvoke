@@ -18,8 +18,8 @@ import type {
   MigrateLegacyCommonMcpResult,
   SaveCliMcpToUserDirectoryRequest,
 } from "./mcp.js";
-import type { RobinDoneProvider } from "./robindone-task-types-core.js";
-import type { SessionWorkflowActivity } from "./robindone-protocol-v4/sessions-index-workflow-activity.js";
+import type { StepvokeProvider } from "./stepvoke-task-types-core.js";
+import type { SessionWorkflowActivity } from "./stepvoke-protocol-v4/sessions-index-workflow-activity.js";
 import type { WebRemoteControlRpcTransportPayload } from "./web-remote-control-rpc-transport.js";
 import type { WebRemoteControlMobileLogAppPayload } from "#src/web-remote-relay/index.js";
 import type { WorkspacePurpose } from "./workspacePurpose.js";
@@ -409,37 +409,37 @@ export type WebRemoteControlExternalWorkspaceBridge =
 
 export interface WebRemoteControlBootstrapRequestPayload {
   terminalClientSessionId?: string;
-  robindone_type: "bootstrap-request";
+  stepvoke_type: "bootstrap-request";
   requestId: string;
 }
 
 export interface WebRemoteControlBootstrapResponsePayload {
-  robindone_type: "bootstrap-response";
+  stepvoke_type: "bootstrap-response";
   requestId: string;
   success: true;
   result: WebRemoteControlWindowBootstrapResult;
 }
 
 export interface WebRemoteControlWorkspaceListRequestPayload {
-  robindone_type: "workspace-list-request";
+  stepvoke_type: "workspace-list-request";
   requestId: string;
 }
 
 export interface WebRemoteControlWorkspaceListResponsePayload {
-  robindone_type: "workspace-list-response";
+  stepvoke_type: "workspace-list-response";
   requestId: string;
   success: true;
   result: WebRemoteControlWorkspaceListResult;
 }
 
 export interface WebRemoteControlWorkspaceListUpdatedPayload {
-  robindone_type: "workspace-list-updated";
+  stepvoke_type: "workspace-list-updated";
   result: WebRemoteControlWorkspaceListResult;
 }
 
 export interface WebRemoteControlWorkspaceBridgeOpenPayload {
   terminalClientSessionId?: string;
-  robindone_type: "workspace-bridge-open";
+  stepvoke_type: "workspace-bridge-open";
   requestId: string;
   bridgeSessionId: string;
   bridgeGeneration?: number;
@@ -453,7 +453,7 @@ export interface WebRemoteControlWorkspaceBridgeOpenPayload {
 }
 
 export interface WebRemoteControlWorkspaceBridgeReadyPayload {
-  robindone_type: "workspace-bridge-ready";
+  stepvoke_type: "workspace-bridge-ready";
   requestId: string;
   bridgeSessionId: string;
   bridgeGeneration?: number;
@@ -462,7 +462,7 @@ export interface WebRemoteControlWorkspaceBridgeReadyPayload {
 }
 
 export interface WebRemoteControlWorkspaceBridgeErrorPayload {
-  robindone_type: "workspace-bridge-error";
+  stepvoke_type: "workspace-bridge-error";
   requestId: string;
   bridgeSessionId?: string;
   bridgeGeneration?: number;
@@ -472,20 +472,20 @@ export interface WebRemoteControlWorkspaceBridgeErrorPayload {
 }
 
 export interface WebRemoteControlWorkspaceReconnectRequestPayload {
-  robindone_type: "workspace-reconnect-request";
+  stepvoke_type: "workspace-reconnect-request";
   requestId: string;
   workspaceKey: string;
 }
 
 export type WebRemoteControlWorkspaceReconnectResponsePayload =
   | {
-      robindone_type: "workspace-reconnect-response";
+      stepvoke_type: "workspace-reconnect-response";
       requestId: string;
       workspaceKey: string;
       success: true;
     }
   | {
-      robindone_type: "workspace-reconnect-response";
+      stepvoke_type: "workspace-reconnect-response";
       requestId: string;
       workspaceKey: string;
       success: false;
@@ -493,7 +493,7 @@ export type WebRemoteControlWorkspaceReconnectResponsePayload =
     };
 
 export interface WebRemoteControlMobileViewStatePayload {
-  robindone_type: "mobile-view-state-update";
+  stepvoke_type: "mobile-view-state-update";
   viewState: WebRemoteControlMobileViewState;
   deviceInfo?: WebRemoteControlMobileDeviceInfo;
 }
@@ -505,7 +505,7 @@ export interface WebRemoteControlMobileTaskView {
 }
 
 export interface WebRemoteControlMobileTaskViewUpdatePayload {
-  robindone_type: "mobile-task-view-update";
+  stepvoke_type: "mobile-task-view-update";
   epoch: string;
   seq: number;
   bridgeSessionId: string;
@@ -514,13 +514,13 @@ export interface WebRemoteControlMobileTaskViewUpdatePayload {
 }
 
 export interface WebRemoteControlMobileTaskViewRequestPayload {
-  robindone_type: "mobile-task-view-request";
+  stepvoke_type: "mobile-task-view-request";
   epoch: string;
 }
 
 export type WebRemoteControlPlatformRequestPayload = {
   [K in WebRemoteControlPlatformMethod]: {
-    robindone_type: "platform-request";
+    stepvoke_type: "platform-request";
     requestId: string;
     method: K;
     args?: WebRemoteControlPlatformMethodArgsMap[K];
@@ -530,7 +530,7 @@ export type WebRemoteControlPlatformRequestPayload = {
 export type WebRemoteControlPlatformResponsePayload =
   | {
       [K in WebRemoteControlPlatformMethod]: {
-        robindone_type: "platform-response";
+        stepvoke_type: "platform-response";
         requestId: string;
         method: K;
         success: true;
@@ -538,7 +538,7 @@ export type WebRemoteControlPlatformResponsePayload =
       };
     }[WebRemoteControlPlatformMethod]
   | {
-      robindone_type: "platform-response";
+      stepvoke_type: "platform-response";
       requestId: string;
       method: WebRemoteControlPlatformMethod;
       success: false;
@@ -547,7 +547,7 @@ export type WebRemoteControlPlatformResponsePayload =
 
 /** @deprecated 仅供 legacy adapter 单测/迁移使用；production parser 自 04D-3 起拒绝。 */
 export interface WebRemoteControlRpcFramePayload {
-  robindone_type: "rpc-frame";
+  stepvoke_type: "rpc-frame";
   bridgeSessionId: string;
   bridgeGeneration?: number;
   recoveryId?: string;
@@ -556,7 +556,7 @@ export interface WebRemoteControlRpcFramePayload {
 }
 
 export interface WebRemoteControlBridgeDegradedPayload {
-  robindone_type: "bridge-degraded";
+  stepvoke_type: "bridge-degraded";
   bridgeSessionId: string;
   bridgeGeneration?: number;
   recoveryId?: string;
@@ -573,7 +573,7 @@ export interface WebRemoteControlBridgeDegradedPayload {
 }
 
 export interface WebRemoteControlAppErrorPayload {
-  robindone_type: "app-error";
+  stepvoke_type: "app-error";
   requestId?: string;
   bridgeSessionId?: string;
   reason: WebRemoteControlFailureReason;
@@ -590,7 +590,7 @@ export type WebRemoteControlMobileDiagnosticEvent =
   | "failure";
 
 export interface WebRemoteControlMobileDiagnosticPayload {
-  robindone_type: "mobile-diagnostic";
+  stepvoke_type: "mobile-diagnostic";
   event: WebRemoteControlMobileDiagnosticEvent;
   timestamp: number;
   state?: string;
@@ -609,7 +609,7 @@ export interface WebRemoteControlMobileDiagnosticPayload {
 
 export type WebRemoteControlAppPayload =
   | {
-      robindone_type: "telemetry-report";
+      stepvoke_type: "telemetry-report";
       event: MobileSessionCreateTelemetry | MobilePluginDiscoveryTelemetry;
     }
   | WebRemoteControlBootstrapRequestPayload
@@ -674,7 +674,7 @@ export interface WebRemoteControlTaskTarget {
   workspaceKind: "local" | "remote";
   createdAt: number;
   updatedAt: number;
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
   unreadAt?: number;
 }
 

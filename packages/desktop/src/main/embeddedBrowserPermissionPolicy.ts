@@ -1,5 +1,5 @@
 import type { Session, Streams } from "electron";
-import type { EmbeddedBrowserPermissionDeviceOption } from "@robindone/shared";
+import type { EmbeddedBrowserPermissionDeviceOption } from "@stepvoke/shared";
 import { readDeviceOptions } from "./embeddedBrowserDeviceOptions.js";
 import {
   getEmbeddedBrowserSitePermission,

@@ -1,11 +1,11 @@
-import { RobinDoneAppLogo } from "@robindone/ui/app-logo";
+import { StepvokeAppLogo } from "@stepvoke/ui/app-logo";
 
-/** 连接前各页的页头品牌：桌面端同款 logo 图标 + “RobinDone”文字，纯静态标识，不可点击。 */
+/** 连接前各页的页头品牌：桌面端同款 logo 图标 + “Stepvoke”文字，纯静态标识，不可点击。 */
 export function WebRemoteControlBrand({ className }: { className?: string }) {
   return (
     <span className={["inline-flex items-center gap-2", className].filter(Boolean).join(" ")}>
-      <RobinDoneAppLogo className="size-5" />
-      <span className="text-ui-xs font-medium">RobinDone</span>
+      <StepvokeAppLogo className="size-5" />
+      <span className="text-ui-xs font-medium">Stepvoke</span>
     </span>
   );
 }

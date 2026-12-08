@@ -1,12 +1,12 @@
 import { USAGE_ENTITLEMENT_ACCESS_REFRESH_MS } from "@/lib/usageEntitlementRefreshPolicy.js";
-import { validateModelSelectionOptions, type ModelSelectionView } from "@robindone/provider";
+import { validateModelSelectionOptions, type ModelSelectionView } from "@stepvoke/provider";
 import {
   isBuiltinModelProviderId,
   isStartPlanModelProviderId,
   resolveModelProviderFamilySpecByProviderId,
   type ModelSelection,
   type UsageEntitlementSnapshot,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   bucketMatchesModel,
   bucketRemainingRatio,

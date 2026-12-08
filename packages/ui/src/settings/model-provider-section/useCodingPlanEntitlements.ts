@@ -1,14 +1,14 @@
 import { buildStartPlanEntitlementOptions } from "@/lib/startPlanEntitlementOptions.js";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import type { ProviderSettingsView } from "@robindone/services";
+import type { ProviderSettingsView } from "@stepvoke/services";
 import {
   getModelProviderFamilySpec,
   type ModelProviderFamilySpec,
   type ProviderFamilyConnectionSelection,
   type ProviderFamilyConnectionSelectionSettings,
-  type RobinDoneAccountAccess,
-  type RobinDoneProviderAccountAccess,
-} from "@robindone/shared";
+  type StepvokeAccountAccess,
+  type StepvokeProviderAccountAccess,
+} from "@stepvoke/shared";
 import {
   useUsageEntitlement,
   type UsageEntitlementRefreshOptions,
@@ -131,9 +131,9 @@ function useProviderFamilyEntitlements(params: {
 }
 
 function resolveEntitlementAccountAccess(
-  access: RobinDoneProviderAccountAccess | undefined,
+  access: StepvokeProviderAccountAccess | undefined,
   selection: ProviderFamilyConnectionSelection | undefined,
-): RobinDoneProviderAccountAccess | RobinDoneAccountAccess | undefined {
+): StepvokeProviderAccountAccess | StepvokeAccountAccess | undefined {
   if (access?.mode !== "team-coding-plan" || selection?.kind !== "team-coding-plan") {
     // 展示查询针对这个套餐自身，不让执行期的 current 解析器改成当前另一套餐。
     return access && (access.mode === "start-plan" || access.mode === "individual-coding-plan")

@@ -1,8 +1,8 @@
 import type {
   WebRemoteControlMobileNavigationIntent,
   WebRemoteControlTaskTarget,
-} from "@robindone/shared";
-import { resolveWebRemoteControlWorkspaceKey } from "@robindone/shared";
+} from "@stepvoke/shared";
+import { resolveWebRemoteControlWorkspaceKey } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import type { WebRemoteControlWorkspaceSwitcherApi } from "@/root/types.js";
 

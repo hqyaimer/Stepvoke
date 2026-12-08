@@ -1,4 +1,4 @@
-import type { WebRemoteControlAppPayload, WebRemoteControlFailure } from "@robindone/shared";
+import type { WebRemoteControlAppPayload, WebRemoteControlFailure } from "@stepvoke/shared";
 
 export type WebRemoteControlTerminalTransportState =
   | "idle"

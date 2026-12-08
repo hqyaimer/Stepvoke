@@ -1,5 +1,5 @@
-import type { Event } from "@robindone/rpc";
-import { ServiceChannels } from "@robindone/shared";
+import type { Event } from "@stepvoke/rpc";
+import { ServiceChannels } from "@stepvoke/shared";
 import {
   type ModelConfigObject,
   type ModelId,
@@ -15,9 +15,9 @@ import {
   type ProviderSettingsView,
   type ResolveModelConfigInput,
   type SavePersonalModelDraftInput,
-} from "@robindone/provider";
+} from "@stepvoke/provider";
 import { createServiceDescriptor } from "../descriptors.js";
-import type { ModelConnectivityResult } from "@robindone/shared";
+import type { ModelConnectivityResult } from "@stepvoke/shared";
 import { createServiceLogger } from "../logger/serviceLogger.js";
 
 export type {
@@ -25,7 +25,7 @@ export type {
   ModelSelectionView,
   ModelSelectionViewInput,
   ProviderSettingsView,
-} from "@robindone/provider";
+} from "@stepvoke/provider";
 
 export interface IProviderSettingsService {
   readonly onDidChange: Event<ProviderSettingsView>;

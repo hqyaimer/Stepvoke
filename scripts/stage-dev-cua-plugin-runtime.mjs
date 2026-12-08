@@ -10,13 +10,13 @@ export function stageDevCuaPluginRuntime({
   platform = process.platform,
   arch = process.arch,
   desktopPackageRoot = resolve(repositoryRoot, "packages", "desktop"),
-  pluginRoot = resolve(repositoryRoot, "apps", "robindone-cli", "packages", "robindone-cua-plugin"),
+  pluginRoot = resolve(repositoryRoot, "apps", "stepvoke-cli", "packages", "stepvoke-cua-plugin"),
 } = {}) {
-  if (env.ROBINDONE_CUA_DEV_MODE !== "1") return [];
+  if (env.STEPVOKE_CUA_DEV_MODE !== "1") return [];
   // 开源占位包不提供 Computer Use 原生能力，也不随附 Sharp：没有真实 producer 时不暂存。
   if (!isRealComputerUseProducerInstalled({ desktopPackageRoot })) return [];
 
-  const manifestPath = resolve(pluginRoot, ".robindone-plugin", "plugin.json");
+  const manifestPath = resolve(pluginRoot, ".stepvoke-plugin", "plugin.json");
   if (!existsSync(manifestPath)) {
     throw new Error(
       `[stage-dev-cua-plugin-runtime] CUA plugin manifest is missing: ${manifestPath}`,

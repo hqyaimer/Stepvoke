@@ -1,4 +1,4 @@
-import type { Event } from "@robindone/rpc";
+import type { Event } from "@stepvoke/rpc";
 import type {
   GenUiDocument,
   GenUiScope,
@@ -6,8 +6,8 @@ import type {
   GenUiStateEntry,
   GenUiStateTarget,
   GenUiWidgetState,
-} from "@robindone/shared/gen-ui";
-import type { PluginSandboxHandle } from "@robindone/shared/mcp-apps";
+} from "@stepvoke/shared/gen-ui";
+import type { PluginSandboxHandle } from "@stepvoke/shared/mcp-apps";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface GenUiPrepareParams extends GenUiStateTarget {

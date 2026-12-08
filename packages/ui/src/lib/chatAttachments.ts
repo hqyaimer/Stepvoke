@@ -3,9 +3,9 @@ import { nanoid } from "nanoid";
 import {
   VIDEO_INPUT_MAX_BYTES,
   type CreateTempTextAttachmentResult,
-  type RobinDonePromptAttachment,
-} from "@robindone/shared";
-import { PROTOCOL_V4_LIMITS } from "@robindone/shared/robindone-protocol-v4";
+  type StepvokePromptAttachment,
+} from "@stepvoke/shared";
+import { PROTOCOL_V4_LIMITS } from "@stepvoke/shared/stepvoke-protocol-v4";
 import {
   MissingInlineImageContentError,
   MissingInlinePdfContentError,
@@ -163,7 +163,7 @@ function estimateDecodedBase64Bytes(dataBase64: string) {
 }
 
 export function restoreChatComposerAttachment(
-  attachment: RobinDonePromptAttachment,
+  attachment: StepvokePromptAttachment,
 ): ChatComposerAttachment {
   const mimeType = normalizeComposerMimeType(
     attachment.mimeType || inferAttachmentMimeType(attachment.filename),
@@ -309,7 +309,7 @@ export function revokeChatComposerAttachment(attachment: ChatComposerAttachment)
 
 export async function serializeChatComposerAttachment(
   attachment: ChatComposerAttachment,
-): Promise<RobinDonePromptAttachment> {
+): Promise<StepvokePromptAttachment> {
   const mimeType = normalizeComposerMimeType(
     attachment.mimeType || inferAttachmentMimeType(attachment.filename),
   );
@@ -450,7 +450,7 @@ async function readAttachmentBase64(attachment: ChatComposerAttachment): Promise
   return dataUrl.slice(base64MarkerIndex + 1);
 }
 
-export function getChatAttachmentPreviewUrl(attachment: RobinDonePromptAttachment): string | null {
+export function getChatAttachmentPreviewUrl(attachment: StepvokePromptAttachment): string | null {
   if (!attachment.dataBase64) {
     return null;
   }

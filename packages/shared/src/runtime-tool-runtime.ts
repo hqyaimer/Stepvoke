@@ -22,17 +22,17 @@ function resolvePlatformBinaryName(binaryName: string, platform: string): string
 
 export const RUNTIME_TOOL_RUNTIME: Record<RuntimeToolId, RuntimeToolRuntimeDescriptor> = {
   bfs: {
-    binaryEnvVar: "ROBINDONE_BFS_BINARY",
+    binaryEnvVar: "STEPVOKE_BFS_BINARY",
     bundledResourceDir: "bfs",
     resolveEntrySegments: (platform) => [resolvePlatformBinaryName("bfs", platform)],
   },
   ripgrep: {
-    binaryEnvVar: "ROBINDONE_RG_BINARY",
+    binaryEnvVar: "STEPVOKE_RG_BINARY",
     bundledResourceDir: "ripgrep",
     resolveEntrySegments: (platform) => [resolvePlatformBinaryName("rg", platform)],
   },
   ugrep: {
-    binaryEnvVar: "ROBINDONE_UGREP_BINARY",
+    binaryEnvVar: "STEPVOKE_UGREP_BINARY",
     bundledResourceDir: "ugrep",
     resolveEntrySegments: (platform) => [resolvePlatformBinaryName("ugrep", platform)],
   },

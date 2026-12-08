@@ -2,31 +2,31 @@ import {
   createServerHostServices,
   createTopicResourcePeers,
   getAppConfigDir,
-} from "@robindone/services/node";
+} from "@stepvoke/services/node";
 import {
-  materializeBundledRobinDoneBuiltinProviderConfig,
-  readBundledRobinDoneBuiltinProviderConfig,
-} from "./bundledRobinDoneBuiltinProviderConfig.js";
+  materializeBundledStepvokeBuiltinProviderConfig,
+  readBundledStepvokeBuiltinProviderConfig,
+} from "./bundledStepvokeBuiltinProviderConfig.js";
 import { createHttpServer, resolveHttpServerId } from "./http.js";
 
 async function main(): Promise<void> {
-  const robindoneBuiltinProviderConfigFilePath =
-    await materializeBundledRobinDoneBuiltinProviderConfig({
+  const stepvokeBuiltinProviderConfigFilePath =
+    await materializeBundledStepvokeBuiltinProviderConfig({
       environmentConfigRoot: getAppConfigDir(),
-      content: readBundledRobinDoneBuiltinProviderConfig(),
+      content: readBundledStepvokeBuiltinProviderConfig(),
     });
   const port = Number(process.env["PORT"]) || 3030;
   const host =
-    process.env["ROBINDONE_SERVER_HOST"]?.trim() || process.env["HOST"]?.trim() || undefined;
-  const staticRoot = process.env["ROBINDONE_WEB_STATIC_ROOT"]?.trim() || undefined;
-  const authToken = process.env["ROBINDONE_SERVER_AUTH_TOKEN"]?.trim() || undefined;
+    process.env["STEPVOKE_SERVER_HOST"]?.trim() || process.env["HOST"]?.trim() || undefined;
+  const staticRoot = process.env["STEPVOKE_WEB_STATIC_ROOT"]?.trim() || undefined;
+  const authToken = process.env["STEPVOKE_SERVER_AUTH_TOKEN"]?.trim() || undefined;
   const topicResourcePeers = createTopicResourcePeers();
   const serverId = resolveHttpServerId();
   const { services, workspaceIdentityMapper, migrationFailedPathCount } =
     await createServerHostServices({
       topicResourceRelayChannel: (request) => topicResourcePeers.getChannel(request),
       sourceServerId: serverId,
-      robindoneBuiltinProviderConfigFilePath,
+      stepvokeBuiltinProviderConfigFilePath,
       providerProvisioningTargetEnabled: Boolean(authToken),
     });
 
@@ -43,6 +43,6 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error: unknown) => {
-  console.error("[robindone-server:http] startup failed", error);
+  console.error("[stepvoke-server:http] startup failed", error);
   process.exitCode = 1;
 });

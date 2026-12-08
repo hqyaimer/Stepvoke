@@ -2,9 +2,9 @@ import type { TaskChatMessage as ChatMessage } from "@/lib/taskChatMessageTypes.
 import { shouldExposeE2EStoreBridge } from "@/lib/e2eStoreBridge.js";
 import type {
   IBotsService,
-  IRobinDoneAgentService,
-  IRobinDoneTaskService,
-} from "@robindone/services";
+  IStepvokeAgentService,
+  IStepvokeTaskService,
+} from "@stepvoke/services";
 import type { TaskListE2EActions } from "@/lib/taskListE2EActions.js";
 import { useEffect } from "react";
 
@@ -23,7 +23,7 @@ export interface TestActions extends TaskListE2EActions {
   /** 受控 E2E 输入走真实 Host Bot 服务与 CLI admission，不伪造队列投影。 */
   sendBotMessage: IBotsService["handleInboundMessage"];
   /** 受控材料夹具走真实任务服务、上传与 CLI 队列，不注入 UI row。 */
-  submitBotGroupInput: NonNullable<IRobinDoneTaskService["submitBotGroupInput"]>;
+  submitBotGroupInput: NonNullable<IStepvokeTaskService["submitBotGroupInput"]>;
   /** 获取当前主题 */
   getTheme: () => string;
   /** 设置主题 */
@@ -36,18 +36,18 @@ export interface TestActions extends TaskListE2EActions {
   setChatMessages: (messages: ChatMessage[]) => void;
   /** 获取当前 mock 消息数量 */
   getChatMessageCount: () => number;
-  /** E2E 通过真实 robindoneAgentService 拉取插件 overview */
-  getPluginsOverview: IRobinDoneAgentService["getPluginsOverview"];
-  /** E2E 通过真实 robindoneAgentService 添加 marketplace */
-  addPluginMarketplace: IRobinDoneAgentService["addPluginMarketplace"];
-  /** E2E 通过真实 robindoneAgentService 刷新 marketplace */
-  updatePluginMarketplace: IRobinDoneAgentService["updatePluginMarketplace"];
-  /** E2E 通过真实 robindoneAgentService 安装 marketplace plugin */
-  installPlugin: IRobinDoneAgentService["installPlugin"];
-  /** E2E 通过真实 robindoneAgentService 触发插件 discover */
-  listPlugins: IRobinDoneAgentService["listPlugins"];
-  /** E2E 通过真实 robindoneAgentService 查询 Workspace/Session Plugin catalog */
-  getPluginReferenceCatalog: IRobinDoneAgentService["getPluginReferenceCatalog"];
+  /** E2E 通过真实 stepvokeAgentService 拉取插件 overview */
+  getPluginsOverview: IStepvokeAgentService["getPluginsOverview"];
+  /** E2E 通过真实 stepvokeAgentService 添加 marketplace */
+  addPluginMarketplace: IStepvokeAgentService["addPluginMarketplace"];
+  /** E2E 通过真实 stepvokeAgentService 刷新 marketplace */
+  updatePluginMarketplace: IStepvokeAgentService["updatePluginMarketplace"];
+  /** E2E 通过真实 stepvokeAgentService 安装 marketplace plugin */
+  installPlugin: IStepvokeAgentService["installPlugin"];
+  /** E2E 通过真实 stepvokeAgentService 触发插件 discover */
+  listPlugins: IStepvokeAgentService["listPlugins"];
+  /** E2E 通过真实 stepvokeAgentService 查询 Workspace/Session Plugin catalog */
+  getPluginReferenceCatalog: IStepvokeAgentService["getPluginReferenceCatalog"];
 }
 
 declare global {

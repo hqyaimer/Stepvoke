@@ -4,14 +4,14 @@ import {
   atomicWritePrivateTextFile,
   backupCorruptFile,
   withFileLock,
-} from "@robindone/shared/node";
+} from "@stepvoke/shared/node";
 import {
   credentialKeySchema,
   credentialRecordSchema,
   credentialValueSchema,
   formatZodError,
   isCredentialDecryptError,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { ICredentialService } from "./credential.js";
 import {
   createCredentialCipherProvider,
@@ -53,7 +53,7 @@ async function readAll(credentialsFile = getCredentialsFile()): Promise<Record<s
     if (getErrorCode(error) === "ENOENT") {
       return {};
     }
-    throw new Error(`Unable to read RobinDone credentials: ${credentialsFile}`, { cause: error });
+    throw new Error(`Unable to read Stepvoke credentials: ${credentialsFile}`, { cause: error });
   }
 
   try {
@@ -73,7 +73,7 @@ async function readAll(credentialsFile = getCredentialsFile()): Promise<Record<s
       backupPath,
       credentialsFile,
     });
-    throw new Error(`RobinDone credentials are corrupt: ${credentialsFile}`, { cause: error });
+    throw new Error(`Stepvoke credentials are corrupt: ${credentialsFile}`, { cause: error });
   }
 }
 

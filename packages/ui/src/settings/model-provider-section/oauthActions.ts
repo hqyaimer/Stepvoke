@@ -1,5 +1,5 @@
-import type { BuiltinModelProviderId, IPlatformService } from "@robindone/shared";
-import type { IOAuthService } from "@robindone/services";
+import type { BuiltinModelProviderId, IPlatformService } from "@stepvoke/shared";
+import type { IOAuthService } from "@stepvoke/services";
 import { resolveOAuthProviderIdByPreset } from "./utils.js";
 import {
   reportAppTelemetryEvent,

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { RobinDoneProvider, AgentSummary } from "@robindone/shared";
+import type { StepvokeProvider, AgentSummary } from "@stepvoke/shared";
 import { useSubagents } from "@/hooks/useSubagents.js";
 import { buildSubagentMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { filterMentionItemsWithOptions } from "@/mentions/mentionSearch.js";
@@ -82,7 +82,7 @@ export function mapSubagentsToMentionItemsForTest(agents: SubagentMentionInput[]
 
 export function useSubagentsMentionProvider(
   workspacePath: string | null,
-  provider: RobinDoneProvider,
+  provider: StepvokeProvider,
   query: string,
   enabled: boolean,
   emptyText: string,

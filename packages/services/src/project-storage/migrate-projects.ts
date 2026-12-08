@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   buildRemoteWorkspaceIdentity,
   buildServerRemoteWorkspaceIdentity,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { ProjectMigrationContext } from "#src/project-storage/contract.js";
 import {
   ensureHost,
@@ -147,7 +147,7 @@ export function migrateProjects(db: DatabaseSync, context: ProjectMigrationConte
       ),
     );
     // RobinDone(2026-11-28)：GLOB 保留 .robinrun 旧名——排除的是历史 default 工作区路径，
-    // 无账本旧库的 tasks 里可能仍是旧路径；改名 sweep 曾误改为 .robindone 使排除失效。
+    // 无账本旧库的 tasks 里可能仍是旧路径；改名 sweep 曾误改为 .stepvoke 使排除失效。
     // 本函数体不在 0005 checksum 输入内，但语义须与 default-workspace 0006 纠正逻辑一致。
     for (const row of db
       .prepare(

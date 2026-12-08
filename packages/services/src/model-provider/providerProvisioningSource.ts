@@ -5,12 +5,12 @@ import {
   providerProvisioningEnvelopeSchema,
   type ProviderProvisioningCredentialEntry,
   type ProviderProvisioningEnvelope,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type {
   PersonalProviderConfigRepository,
   ProviderConfigLayerSnapshot,
-} from "@robindone/provider";
-import { decodeProviderConfigFile, encodeProviderConfigFile } from "@robindone/provider-node";
+} from "@stepvoke/provider";
+import { decodeProviderConfigFile, encodeProviderConfigFile } from "@stepvoke/provider-node";
 import {
   createCredentialCipherProvider,
   type CredentialCipherProvider,
@@ -26,7 +26,7 @@ export const PROVIDER_PROVISIONING_OAUTH_CREDENTIAL_KEYS = [
   "oauth:bigmodel:access_token",
   "oauth:bigmodel:refresh_token",
   "oauth:bigmodel:user_info",
-  "robindonejwttoken",
+  "stepvokejwttoken",
 ] as const;
 
 export interface ProviderProvisioningSource {

@@ -12,11 +12,11 @@ import {
   type ReactNode,
 } from "react";
 import { useStore } from "zustand";
-import type { IBroadcastService } from "@robindone/services";
-import { createRobinDoneStore, type RobinDoneStore, type RobinDoneState } from "./index.js";
+import type { IBroadcastService } from "@stepvoke/services";
+import { createStepvokeStore, type StepvokeStore, type StepvokeState } from "./index.js";
 
 // 导出 Context 供测试直接注入已构造的 store 实例（如跨窗口广播抑制用例）。
-export const StoreContext = createContext<RobinDoneStore | null>(null);
+export const StoreContext = createContext<StepvokeStore | null>(null);
 
 export function StoreProvider({
   broadcastService,
@@ -28,9 +28,9 @@ export function StoreProvider({
   children: ReactNode;
 }) {
   // 只在首次渲染时创建 store，避免 HMR 重复订阅
-  const storeRef = useRef<RobinDoneStore | null>(null);
+  const storeRef = useRef<StepvokeStore | null>(null);
   if (!storeRef.current) {
-    storeRef.current = createRobinDoneStore(broadcastService, {
+    storeRef.current = createStepvokeStore(broadcastService, {
       initialIsRestoringOAuthSession,
     });
   }
@@ -42,19 +42,19 @@ export function StoreProvider({
  * 消费 Zustand store 的 hook
  *
  * 用法：
- *   const theme = useRobinDoneStore(s => s.theme);
- *   const setTheme = useRobinDoneStore(s => s.setTheme);
+ *   const theme = useStepvokeStore(s => s.theme);
+ *   const setTheme = useStepvokeStore(s => s.setTheme);
  */
-export function useRobinDoneStore<T>(selector: (state: RobinDoneState) => T): T {
+export function useStepvokeStore<T>(selector: (state: StepvokeState) => T): T {
   const store = useContext(StoreContext);
   if (!store) {
-    throw new Error("useRobinDoneStore 必须在 StoreProvider 内使用");
+    throw new Error("useStepvokeStore 必须在 StoreProvider 内使用");
   }
   return useStore(store, selector);
 }
 
 /**
- * 带默认值的容错版 useRobinDoneStore（store 耦合剥离配套）。
+ * 带默认值的容错版 useStepvokeStore（store 耦合剥离配套）。
  *
  * 使用场景：宿主组件（PermissionDialog / 各 markdown 弹窗等）负责从 store 取
  * theme / codePreviewSettings，再通过 props 注入纯展示组件。这些宿主在单测里常被
@@ -63,8 +63,8 @@ export function useRobinDoneStore<T>(selector: (state: RobinDoneState) => T): T 
  *
  * 注意：selector 返回值与 defaultValue 都必须引用稳定，否则会造成无限重渲染。
  */
-export function useRobinDoneStoreWithDefault<T>(
-  selector: (state: RobinDoneState) => T,
+export function useStepvokeStoreWithDefault<T>(
+  selector: (state: StepvokeState) => T,
   defaultValue: T,
 ): T {
   const store = useContext(StoreContext);

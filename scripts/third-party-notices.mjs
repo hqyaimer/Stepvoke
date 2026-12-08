@@ -155,7 +155,7 @@ export async function stageNativeSearchNotices(
 export function thirdPartyNoticesVitePlugin(root = repositoryRoot) {
   let base = "/";
   return {
-    name: "robindone-third-party-notices",
+    name: "stepvoke-third-party-notices",
     apply: "build",
     configResolved(config) {
       base = config.base;

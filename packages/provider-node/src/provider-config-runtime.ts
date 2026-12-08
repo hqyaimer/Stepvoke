@@ -2,49 +2,49 @@ import {
   ProviderConfigService,
   type ProviderConfigLayerSnapshot,
   type ProviderConfigLayerUpdate,
-} from "@robindone/provider";
-import { NodeRobinDoneBuiltinProviderConfigSource } from "./robindone-builtin-provider-config-source.js";
+} from "@stepvoke/provider";
+import { NodeStepvokeBuiltinProviderConfigSource } from "./stepvoke-builtin-provider-config-source.js";
 import {
-  EndpointScopedRobinDoneBuiltinSource,
-  type EndpointScopedRobinDoneBuiltinSourceOptions,
-} from "./endpoint-scoped-robindone-builtin-source.js";
+  EndpointScopedStepvokeBuiltinSource,
+  type EndpointScopedStepvokeBuiltinSourceOptions,
+} from "./endpoint-scoped-stepvoke-builtin-source.js";
 import {
-  RobinDoneBuiltinRemoteSynchronizer,
-  type RobinDoneBuiltinRemoteSynchronizerOptions,
-  type RobinDoneBuiltinRefreshResult,
-} from "./robindone-builtin-remote-synchronizer.js";
+  StepvokeBuiltinRemoteSynchronizer,
+  type StepvokeBuiltinRemoteSynchronizerOptions,
+  type StepvokeBuiltinRefreshResult,
+} from "./stepvoke-builtin-remote-synchronizer.js";
 import {
   NodePersonalProviderConfigRepository,
   type PersonalProviderConfigRecoveryEvent,
 } from "./personal-provider-config-repository.js";
 
 export interface NodeProviderConfigRuntimeOptions {
-  readonly robindoneBuiltinFilePath: string;
-  readonly robindoneBuiltinActiveFilePath?: string;
-  readonly robindoneBuiltinRemote?: Omit<RobinDoneBuiltinRemoteSynchronizerOptions, "source">;
-  readonly robindoneBuiltinEnvironment?: Omit<
-    EndpointScopedRobinDoneBuiltinSourceOptions,
+  readonly stepvokeBuiltinFilePath: string;
+  readonly stepvokeBuiltinActiveFilePath?: string;
+  readonly stepvokeBuiltinRemote?: Omit<StepvokeBuiltinRemoteSynchronizerOptions, "source">;
+  readonly stepvokeBuiltinEnvironment?: Omit<
+    EndpointScopedStepvokeBuiltinSourceOptions,
     "bundledFilePath"
   >;
-  readonly onRobinDoneBuiltinRefreshError?: (error: unknown) => void;
+  readonly onStepvokeBuiltinRefreshError?: (error: unknown) => void;
   readonly onPersonalConfigRecovery?: (event: PersonalProviderConfigRecoveryEvent) => void;
   readonly onPersonalConfigPollingError?: (error: unknown) => void;
   readonly personalFilePath: string;
   readonly personalPollingIntervalMs?: number | false;
   readonly importLegacy?: (
-    robindoneBuiltin: ProviderConfigLayerSnapshot,
+    stepvokeBuiltin: ProviderConfigLayerSnapshot,
   ) => Promise<ProviderConfigLayerUpdate | null>;
   readonly watch?: boolean;
 }
 
-/** 组装一个 Node.js 进程内共享的 RobinDone Built-in/Personal Config 运行边界。 */
+/** 组装一个 Node.js 进程内共享的 Stepvoke Built-in/Personal Config 运行边界。 */
 export class NodeProviderConfigRuntime {
   readonly configService: ProviderConfigService;
-  readonly #robindoneBuiltinSource:
-    | NodeRobinDoneBuiltinProviderConfigSource
-    | EndpointScopedRobinDoneBuiltinSource;
+  readonly #stepvokeBuiltinSource:
+    | NodeStepvokeBuiltinProviderConfigSource
+    | EndpointScopedStepvokeBuiltinSource;
   readonly #personalRepository: NodePersonalProviderConfigRepository;
-  readonly #remoteSynchronizer?: RobinDoneBuiltinRemoteSynchronizer;
+  readonly #remoteSynchronizer?: StepvokeBuiltinRemoteSynchronizer;
   readonly #onRemoteRefreshError?: (error: unknown) => void;
   #startPromise: Promise<void> | null = null;
   #disposed = false;
@@ -53,25 +53,25 @@ export class NodeProviderConfigRuntime {
   #checkInFlight: Promise<void> | null = null;
 
   constructor(options: NodeProviderConfigRuntimeOptions) {
-    this.#robindoneBuiltinSource = options.robindoneBuiltinEnvironment
-      ? new EndpointScopedRobinDoneBuiltinSource({
-          bundledFilePath: options.robindoneBuiltinFilePath,
-          ...options.robindoneBuiltinEnvironment,
+    this.#stepvokeBuiltinSource = options.stepvokeBuiltinEnvironment
+      ? new EndpointScopedStepvokeBuiltinSource({
+          bundledFilePath: options.stepvokeBuiltinFilePath,
+          ...options.stepvokeBuiltinEnvironment,
         })
-      : new NodeRobinDoneBuiltinProviderConfigSource({
-          bundledFilePath: options.robindoneBuiltinFilePath,
-          activeFilePath: options.robindoneBuiltinActiveFilePath,
+      : new NodeStepvokeBuiltinProviderConfigSource({
+          bundledFilePath: options.stepvokeBuiltinFilePath,
+          activeFilePath: options.stepvokeBuiltinActiveFilePath,
           watch: options.watch,
         });
     this.#remoteSynchronizer =
-      options.robindoneBuiltinRemote &&
-      this.#robindoneBuiltinSource instanceof NodeRobinDoneBuiltinProviderConfigSource
-        ? new RobinDoneBuiltinRemoteSynchronizer({
-            source: this.#robindoneBuiltinSource,
-            ...options.robindoneBuiltinRemote,
+      options.stepvokeBuiltinRemote &&
+      this.#stepvokeBuiltinSource instanceof NodeStepvokeBuiltinProviderConfigSource
+        ? new StepvokeBuiltinRemoteSynchronizer({
+            source: this.#stepvokeBuiltinSource,
+            ...options.stepvokeBuiltinRemote,
           })
         : undefined;
-    this.#onRemoteRefreshError = options.onRobinDoneBuiltinRefreshError;
+    this.#onRemoteRefreshError = options.onStepvokeBuiltinRefreshError;
     this.#personalRepository = new NodePersonalProviderConfigRepository({
       filePath: options.personalFilePath,
       onRecovery: options.onPersonalConfigRecovery,
@@ -80,28 +80,28 @@ export class NodeProviderConfigRuntime {
       ...(options.importLegacy
         ? {
             importLegacy: async () =>
-              options.importLegacy!(await this.#robindoneBuiltinSource.read()),
+              options.importLegacy!(await this.#stepvokeBuiltinSource.read()),
           }
         : {}),
     });
     this.configService = new ProviderConfigService({
-      robindoneBuiltinSource: this.#robindoneBuiltinSource,
+      stepvokeBuiltinSource: this.#stepvokeBuiltinSource,
       personalRepository: this.#personalRepository,
     });
   }
 
-  resolveRobinDoneBuiltinActiveFilePath(): Promise<string> {
-    return this.#robindoneBuiltinSource instanceof NodeRobinDoneBuiltinProviderConfigSource
-      ? Promise.resolve(this.#robindoneBuiltinSource.activeFilePath)
-      : this.#robindoneBuiltinSource.resolveActiveFilePath();
+  resolveStepvokeBuiltinActiveFilePath(): Promise<string> {
+    return this.#stepvokeBuiltinSource instanceof NodeStepvokeBuiltinProviderConfigSource
+      ? Promise.resolve(this.#stepvokeBuiltinSource.activeFilePath)
+      : this.#stepvokeBuiltinSource.resolveActiveFilePath();
   }
 
-  get personalRepository(): import("@robindone/provider").PersonalProviderConfigRepository {
+  get personalRepository(): import("@stepvoke/provider").PersonalProviderConfigRepository {
     return this.#personalRepository;
   }
 
   /** Environment 同一周期检查中恢复未对齐依赖，不被下载 TTL 或失败挡住。 */
-  onDidCheckRobinDoneBuiltin(listener: () => Promise<void>): () => void {
+  onDidCheckStepvokeBuiltin(listener: () => Promise<void>): () => void {
     this.#checkListeners.add(listener);
     return () => this.#checkListeners.delete(listener);
   }
@@ -115,7 +115,7 @@ export class NodeProviderConfigRuntime {
       // Managed Worker 无下载配置也无恢复 owner，不建立周期任务。
       if (
         this.#remoteSynchronizer ||
-        this.#robindoneBuiltinSource instanceof EndpointScopedRobinDoneBuiltinSource ||
+        this.#stepvokeBuiltinSource instanceof EndpointScopedStepvokeBuiltinSource ||
         this.#checkListeners.size > 0
       ) {
         this.#checkTimer = setInterval(() => {
@@ -131,12 +131,12 @@ export class NodeProviderConfigRuntime {
     return startPromise;
   }
 
-  refreshRobinDoneBuiltin(options?: {
+  refreshStepvokeBuiltin(options?: {
     readonly force?: boolean;
-  }): Promise<RobinDoneBuiltinRefreshResult> {
+  }): Promise<StepvokeBuiltinRefreshResult> {
     if (this.#disposed) return Promise.resolve("disposed");
-    if (this.#robindoneBuiltinSource instanceof EndpointScopedRobinDoneBuiltinSource) {
-      return this.#robindoneBuiltinSource.refresh(options);
+    if (this.#stepvokeBuiltinSource instanceof EndpointScopedStepvokeBuiltinSource) {
+      return this.#stepvokeBuiltinSource.refresh(options);
     }
     return this.#remoteSynchronizer?.refresh(options) ?? Promise.resolve("skipped");
   }
@@ -145,7 +145,7 @@ export class NodeProviderConfigRuntime {
     if (this.#disposed) return Promise.resolve();
     if (this.#checkInFlight) return this.#checkInFlight;
     const check = Promise.allSettled([
-      this.refreshRobinDoneBuiltin(),
+      this.refreshStepvokeBuiltin(),
       ...[...this.#checkListeners].map((listener) => Promise.resolve().then(listener)),
     ])
       .then((results) => {
@@ -169,7 +169,7 @@ export class NodeProviderConfigRuntime {
     this.#remoteSynchronizer?.dispose();
     this.configService.dispose();
     this.#personalRepository.dispose();
-    this.#robindoneBuiltinSource.dispose();
+    this.#stepvokeBuiltinSource.dispose();
   }
 }
 

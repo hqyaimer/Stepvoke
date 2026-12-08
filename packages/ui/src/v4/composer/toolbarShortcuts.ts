@@ -12,7 +12,7 @@
  * 默认键位保持既有行为，零变化。
  */
 import { useEffect, useRef } from "react";
-import type { ShortcutCommandId, RobinDoneConfigOption } from "@robindone/shared";
+import type { ShortcutCommandId, StepvokeConfigOption } from "@stepvoke/shared";
 import {
   isShortcutRecordingActive,
   matchesShortcutBinding,
@@ -26,7 +26,7 @@ type ChatToolbarShortcutKey = "m" | "ctrlShiftM" | "t" | null;
 
 /** 旧 chatInputControlShortcuts.getChatToolbarShortcutKey 原样恢复。 */
 export function getChatToolbarShortcutKey(
-  category: RobinDoneConfigOption["category"],
+  category: StepvokeConfigOption["category"],
 ): ChatToolbarShortcutKey {
   switch (category) {
     case "model":
@@ -42,7 +42,7 @@ export function getChatToolbarShortcutKey(
 
 /** 计算 select 选项的下一次循环取值（模式循环用）。 */
 export function getNextConfigSelectValue(
-  option: Pick<RobinDoneConfigOption, "type" | "currentValue" | "options">,
+  option: Pick<StepvokeConfigOption, "type" | "currentValue" | "options">,
 ): string | null {
   if (option.type !== "select" || !option.options?.length) {
     return null;
@@ -71,9 +71,9 @@ interface ToolbarShortcutState {
   hasAnyOption: boolean;
   toolbarDisabled: boolean;
   modelMenuDisabled: boolean;
-  modelOption?: RobinDoneConfigOption;
-  modeOption?: RobinDoneConfigOption;
-  thoughtOption?: RobinDoneConfigOption;
+  modelOption?: StepvokeConfigOption;
+  modeOption?: StepvokeConfigOption;
+  thoughtOption?: StepvokeConfigOption;
 }
 
 type ToolbarShortcutAction = "openModelMenu" | "cycleSessionMode" | "cycleThoughtLevel";
@@ -110,7 +110,7 @@ export function resolveToolbarShortcutAction(
     action: ToolbarShortcutAction;
     commandId: ShortcutCommandId;
     expectedKey: ChatToolbarShortcutKey;
-    option?: RobinDoneConfigOption;
+    option?: StepvokeConfigOption;
     disabled?: boolean;
   }> = [
     {
@@ -158,9 +158,9 @@ export function useToolbarShortcutBindings(params: {
   hasAnyOption: boolean;
   toolbarDisabled: boolean;
   modelMenuDisabled: boolean;
-  modelOption?: RobinDoneConfigOption;
-  modeOption?: RobinDoneConfigOption;
-  thoughtOption?: RobinDoneConfigOption;
+  modelOption?: StepvokeConfigOption;
+  modeOption?: StepvokeConfigOption;
+  thoughtOption?: StepvokeConfigOption;
   onOpenModelMenu: () => void;
   /** Ctrl+Shift+M：参考 thought level，按选项顺序快速切换会话模式，不打开菜单。 */
   onCycleSessionMode: () => void;

@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   UsageEntitlementSnapshot,
-  RobinDoneAccountAccess,
-  RobinDoneProviderAccountAccess,
-} from "@robindone/shared";
-import type { IUsageStatsService } from "@robindone/services";
+  StepvokeAccountAccess,
+  StepvokeProviderAccountAccess,
+} from "@stepvoke/shared";
+import type { IUsageStatsService } from "@stepvoke/services";
 import { useOptionalBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { useStableAccountAccess } from "@/hooks/useStableAccountAccess.js";
-import { useRobinDoneStoreWithDefault } from "@/store/StoreProvider.js";
+import { useStepvokeStoreWithDefault } from "@/store/StoreProvider.js";
 import { logger } from "@/logger.js";
 import {
   readCachedUsageEntitlementSnapshot,
@@ -137,7 +137,7 @@ export interface UseUsageEntitlementOptions {
   enabled?: boolean;
   includeSubscription?: boolean;
   preferredProviderId?: string;
-  accountAccess?: RobinDoneProviderAccountAccess | RobinDoneAccountAccess;
+  accountAccess?: StepvokeProviderAccountAccess | StepvokeAccountAccess;
   allowDisabledPreferredProvider?: boolean;
   requirePreferredProvider?: boolean;
   allowEnvApiKey?: boolean;
@@ -168,7 +168,7 @@ export function useUsageEntitlementWithService(
   const allowDisabledPreferredProvider = options.allowDisabledPreferredProvider === true;
   const requirePreferredProvider = options.requirePreferredProvider === true;
   const allowEnvApiKey = options.allowEnvApiKey;
-  const authScope = useRobinDoneStoreWithDefault(
+  const authScope = useStepvokeStoreWithDefault(
     (store) => (store.user ? `${store.user.id}:${store.authSessionSeq}` : "signed-out"),
     "unscoped",
   );

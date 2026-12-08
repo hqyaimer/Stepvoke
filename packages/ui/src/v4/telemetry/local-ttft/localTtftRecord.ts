@@ -6,8 +6,8 @@ import {
   type LocalTtftFacts,
   type LocalTtftRecord,
   type LocalTtftOutputKind,
-} from "@robindone/shared";
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 export interface LocalTtftPending {
   context: LocalTtftContext;
   workspace: string;

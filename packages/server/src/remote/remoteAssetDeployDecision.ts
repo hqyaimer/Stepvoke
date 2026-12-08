@@ -1,25 +1,25 @@
-import { ROBINDONE_VERSION } from "@robindone/shared";
-import type { IRemoteBackend, RemoteEnvironment } from "@robindone/server/remote/backend.js";
+import { STEPVOKE_VERSION } from "@stepvoke/shared";
+import type { IRemoteBackend, RemoteEnvironment } from "@stepvoke/server/remote/backend.js";
 import {
   REMOTE_BASE,
   type DeployLoggers,
   type RemoteAssetDeployOptions,
-} from "@robindone/server/remote/deployShared.js";
+} from "@stepvoke/server/remote/deployShared.js";
 import {
   readRemoteAssetComponentMeta,
   writeRemoteAssetComponentMeta,
-} from "@robindone/server/remote/remoteAssetLiveIdentity.js";
+} from "@stepvoke/server/remote/remoteAssetLiveIdentity.js";
 import {
   fetchRemoteAssetManifestFromCdn,
   resolveRemoteAssetComponentCacheVersion,
   selectRemoteAssetManifestComponents,
   type RemoteAssetManifest,
-} from "@robindone/server/remote/remoteAssetCache.js";
+} from "@stepvoke/server/remote/remoteAssetCache.js";
 import {
   LocalUploadAssetInstaller,
   type RemoteAssetInstaller,
-} from "@robindone/server/remote/remoteAssetInstaller.js";
-import type { RemoteAssetNetworkPort } from "@robindone/server/remote/remoteAssetNetwork.js";
+} from "@stepvoke/server/remote/remoteAssetInstaller.js";
+import type { RemoteAssetNetworkPort } from "@stepvoke/server/remote/remoteAssetNetwork.js";
 
 const REMOTE_NODE_PTY_PATH = `${REMOTE_BASE}/build/Release/pty.node`;
 const REMOTE_NODE_PTY_SPAWN_HELPER_PATH = `${REMOTE_BASE}/build/Release/spawn-helper`;
@@ -300,7 +300,7 @@ async function resolveComponentManifest(
         remoteCdnBaseUrl: options.remoteCdnBaseUrl,
         remoteCdnBaseUrls: options.remoteCdnBaseUrls,
         remoteCacheDir: options.remoteCacheDir,
-        version: ROBINDONE_VERSION,
+        version: STEPVOKE_VERSION,
         platformArch: `${env.platform}-${env.arch}`,
         manifestRequestTimeoutMs: options.manifestRequestTimeoutMs,
         remoteAssetNetwork: options.remoteAssetNetwork,

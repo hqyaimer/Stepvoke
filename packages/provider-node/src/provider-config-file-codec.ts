@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { modelSelectionSchema } from "@robindone/shared/model-selection";
+import { modelSelectionSchema } from "@stepvoke/shared/model-selection";
 import {
   completeModelConfigDataSchema,
   modelConfigDataSchema,
-} from "@robindone/shared/model-config";
+} from "@stepvoke/shared/model-config";
 import {
   parsePersonalModelConfigRules,
   parsePersonalProviderConfigMap,
   extractManualModelConfig,
   manualModelConfigSchema,
   type ProviderConfigLayerUpdate,
-} from "@robindone/provider";
+} from "@stepvoke/provider";
 
 const CURRENT_SCHEMA_VERSION = 1 as const;
 

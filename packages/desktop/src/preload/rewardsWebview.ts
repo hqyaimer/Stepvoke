@@ -1,11 +1,11 @@
 import { contextBridge } from "electron";
-import { installRewardsPageBridge, isTrustedRewardsUrl } from "@robindone/shared";
+import { installRewardsPageBridge, isTrustedRewardsUrl } from "@stepvoke/shared";
 
 // 普通网页和三方导航不能继承邀请页的 bridge；仅宿主批准的开发模式允许 localhost。
 if (
   isTrustedRewardsUrl(window.location.href, {
-    dev: process.argv.includes("--robindone-rewards-dev"),
-    e2e: process.env.VITE_ROBINDONE_E2E_STORE_BRIDGE === "1",
+    dev: process.argv.includes("--stepvoke-rewards-dev"),
+    e2e: process.env.VITE_STEPVOKE_E2E_STORE_BRIDGE === "1",
   })
 ) {
   contextBridge.executeInMainWorld({ func: installRewardsPageBridge, args: [] });

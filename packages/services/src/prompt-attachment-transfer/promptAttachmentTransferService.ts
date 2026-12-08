@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { Emitter } from "@robindone/rpc";
+import { Emitter } from "@stepvoke/rpc";
 import type {
   IPromptAttachmentTransferService,
   PromptAttachmentTransferProgress,

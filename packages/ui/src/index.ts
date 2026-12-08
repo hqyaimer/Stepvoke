@@ -34,8 +34,8 @@ export { useTheme } from "./useTheme.js";
 export type { Theme } from "./useTheme.js";
 export { useTestActions } from "./test-actions.js";
 export type { TestActions } from "./test-actions.js";
-export { StoreProvider, useRobinDoneStore } from "./store/StoreProvider.js";
-export type { RobinDoneState } from "./store/index.js";
+export { StoreProvider, useStepvokeStore } from "./store/StoreProvider.js";
+export type { StepvokeState } from "./store/index.js";
 export {
   bindRemoteWorkspacePath,
   getRemoteWorkspaceSession,
@@ -77,7 +77,7 @@ export {
   useGitActions,
 } from "./hooks/index.js";
 
-export { RobinDoneIntlProvider, useRobinDoneIntl, LocaleSwitcher } from "./i18n/index.js";
+export { StepvokeIntlProvider, useStepvokeIntl, LocaleSwitcher } from "./i18n/index.js";
 export { ResourceManagerApp } from "./resource-manager/ResourceManagerApp.js";
 export type {
   ResourceManagerAppProps,
@@ -94,6 +94,8 @@ export {
 export type { FileDisplayDescriptor, FileDisplayOptions } from "./lib/fileDisplay.js";
 export { playTaskNotificationSound } from "./lib/taskNotificationSound.js";
 export { installDocumentHiddenMotionPause } from "./lib/documentHiddenMotionPause.js";
+// 改名读兼容：渲染进程入口在第一次读品牌键之前调用（specs/rename-stepvoke-migration.md §4.7）。
+export { migrateLegacyBrandLocalStorageKeysForWindow } from "./lib/localStorageBrandKeyMigration.js";
 export {
   applyUiFontSizePx,
   loadUiFontSizePx,

@@ -1,4 +1,4 @@
-import type { WebRemoteControlMobileDeviceInfo } from "@robindone/shared";
+import type { WebRemoteControlMobileDeviceInfo } from "@stepvoke/shared";
 
 interface NavigatorLike {
   userAgent?: string;

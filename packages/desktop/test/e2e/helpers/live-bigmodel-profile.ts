@@ -1,7 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { platform, userInfo } from "node:os";
 import { resolve } from "node:path";
-import { createCredentialService, setDataBaseDir } from "@robindone/services/node";
+import {
+  CREDENTIAL_SECRET_ENV_KEY,
+  buildCredentialFallbackSecret,
+} from "@stepvoke/shared";
+import { createCredentialService, setDataBaseDir } from "@stepvoke/services/node";
 import { createCredentialCipherProvider } from "../../../../services/src/credential/providers/credentialCipherProvider.js";
 import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 
@@ -10,8 +14,13 @@ const IMPORT_KEYS = [
   "oauth:bigmodel:refresh_token",
   "oauth:bigmodel:user_info",
   "oauth:active_provider",
-  "robindonejwttoken",
+  "stepvokejwttoken",
 ];
+
+// 兜底密钥派生公式只存在于 shared/credential-fallback-secret.ts（冻结区）：这里为「另一个 home」
+// 复算同一密钥，必须复用，不得另抄——上一版就是手抄公式，改名 sweep 后与本机正式凭据库失配。
+const fallbackSecretFor = (homeDir: string, username: string) =>
+  buildCredentialFallbackSecret({ platform: platform(), homedir: homeDir, username });
 
 /**
  * 从本机正式凭据库解密 BigModel 登录材料与 Team 项目 key（内存），经正式 Credential Service 用隔离 profile
@@ -38,12 +47,10 @@ export async function importLiveBigModelCredentials(caseMarker: string): Promise
   if (!sourceHome) throw new Error(`${caseMarker}: 需设置 R3_LIVE_SOURCE_HOME（本机真实 HOME）`);
   const username = userInfo().username;
   const sourceCipher = createCredentialCipherProvider({
-    env: {
-      ROBINDONE_CREDENTIAL_SECRET: `robindone-credential-fallback:${platform()}:${sourceHome}:${username}`,
-    },
+    env: { [CREDENTIAL_SECRET_ENV_KEY]: fallbackSecretFor(sourceHome, username) },
   });
   const original = JSON.parse(
-    await readFile(resolve(sourceHome, ".robindone", "v2", "credentials.json"), "utf8"),
+    await readFile(resolve(sourceHome, ".stepvoke", "v2", "credentials.json"), "utf8"),
   ) as Record<string, string>;
   const values = new Map<string, string>();
   for (const [key, value] of Object.entries(original)) {
@@ -68,12 +75,10 @@ export async function importLiveBigModelCredentials(caseMarker: string): Promise
     );
   }
   const paths = getE2EAppDataPaths();
-  // services 的数据根是 HOME 级目录（其下 .robindone/v2），与 desktop-app helper 的 credentialsFile 同一文件。
+  // services 的数据根是 HOME 级目录（其下 .stepvoke/v2），与 desktop-app helper 的 credentialsFile 同一文件。
   setDataBaseDir(paths.homeDir);
   const targetCipher = createCredentialCipherProvider({
-    env: {
-      ROBINDONE_CREDENTIAL_SECRET: `robindone-credential-fallback:${platform()}:${paths.homeDir}:${username}`,
-    },
+    env: { [CREDENTIAL_SECRET_ENV_KEY]: fallbackSecretFor(paths.homeDir, username) },
   });
   const service = createCredentialService({ cipherProvider: targetCipher });
   for (const [key, value] of values) await service.save(key, value);
@@ -85,7 +90,7 @@ export async function importLiveBigModelCredentials(caseMarker: string): Promise
     if (!(key in written)) throw new Error(`${caseMarker}: 凭据未写入隔离 profile: ${key}`);
   }
   const sourceSettings = JSON.parse(
-    await readFile(resolve(sourceHome, ".robindone", "v2", "setting.json"), "utf8"),
+    await readFile(resolve(sourceHome, ".stepvoke", "v2", "setting.json"), "utf8"),
   ) as Record<string, unknown>;
   const sourceSelection = (
     sourceSettings.providerFamilyConnectionSelections as Record<string, unknown> | undefined

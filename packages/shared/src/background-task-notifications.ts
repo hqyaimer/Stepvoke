@@ -1,9 +1,9 @@
-import type { RobinDoneMessageWithParts } from "./robindone-protocol-legacy-types.js";
-import { textFromRobinDoneMessageParts } from "./robindone-protocol-legacy-types.js";
-import type { RobinDoneStreamEvent } from "./robindone-task-types-core.js";
-import { subagentResultMetaSchema } from "./robindone-protocol-v4/workflow-row-meta.js";
+import type { StepvokeMessageWithParts } from "./stepvoke-protocol-legacy-types.js";
+import { textFromStepvokeMessageParts } from "./stepvoke-protocol-legacy-types.js";
+import type { StepvokeStreamEvent } from "./stepvoke-task-types-core.js";
+import { subagentResultMetaSchema } from "./stepvoke-protocol-v4/workflow-row-meta.js";
 
-export interface RobinDoneBackgroundTaskNotificationInfo {
+export interface StepvokeBackgroundTaskNotificationInfo {
   error?: string;
   outputFile?: string;
   result?: string;
@@ -15,8 +15,8 @@ export interface RobinDoneBackgroundTaskNotificationInfo {
 const TASK_NOTIFICATION_OPEN = "<task-notification>";
 const TASK_NOTIFICATION_CLOSE = "</task-notification>";
 
-export interface RobinDoneParsedBackgroundTaskNotification {
-  notification: RobinDoneBackgroundTaskNotificationInfo;
+export interface StepvokeParsedBackgroundTaskNotification {
+  notification: StepvokeBackgroundTaskNotificationInfo;
   toolUseId: string;
 }
 
@@ -28,10 +28,10 @@ export interface RobinDoneParsedBackgroundTaskNotification {
  * `subagentResult` 为准，通知正文不带 <error>；它只描述单条通知，所以只在只有一个块时使用。
  * 旧会话和合并轮没有它，读块内的 <status> / <error>。不解析 summary 文本：产品数据不依赖模型可见文案。
  */
-export function parseRobinDoneBackgroundTaskNotifications(
+export function parseStepvokeBackgroundTaskNotifications(
   text: string | undefined,
   originMeta?: unknown,
-): RobinDoneParsedBackgroundTaskNotification[] {
+): StepvokeParsedBackgroundTaskNotification[] {
   const trimmed = text?.trim();
   if (!trimmed?.startsWith(TASK_NOTIFICATION_OPEN)) {
     return [];
@@ -65,16 +65,16 @@ export function parseRobinDoneBackgroundTaskNotifications(
   });
 }
 
-export function collectRobinDoneBackgroundTaskNotificationsByToolUseId(
-  messages: readonly RobinDoneMessageWithParts[],
-): Map<string, RobinDoneBackgroundTaskNotificationInfo> {
-  const notifications = new Map<string, RobinDoneBackgroundTaskNotificationInfo>();
+export function collectStepvokeBackgroundTaskNotificationsByToolUseId(
+  messages: readonly StepvokeMessageWithParts[],
+): Map<string, StepvokeBackgroundTaskNotificationInfo> {
+  const notifications = new Map<string, StepvokeBackgroundTaskNotificationInfo>();
   for (const message of messages) {
     if (message.info.role !== "user") {
       continue;
     }
-    for (const parsed of parseRobinDoneBackgroundTaskNotifications(
-      textFromRobinDoneMessageParts(message.parts),
+    for (const parsed of parseStepvokeBackgroundTaskNotifications(
+      textFromStepvokeMessageParts(message.parts),
       message.info.metadata?.originMeta,
     )) {
       notifications.set(parsed.toolUseId, parsed.notification);
@@ -87,16 +87,16 @@ export function collectRobinDoneBackgroundTaskNotificationsByToolUseId(
  * 失败通知在 App 上展示的原因：优先用结构化结果或 <error> 原文；合并轮两者都没有时，
  * 用这条通知自己的 result / summary 整句（与 V4 投影相同），不从 summary 里截取原因。
  */
-export function robindoneBackgroundTaskNotificationFailureText(
-  notification: RobinDoneBackgroundTaskNotificationInfo,
+export function stepvokeBackgroundTaskNotificationFailureText(
+  notification: StepvokeBackgroundTaskNotificationInfo,
 ): string | undefined {
   return notification.error ?? notification.result ?? notification.summary;
 }
 
-export function robindoneBackgroundTaskNotificationToolUpdateStatus(
+export function stepvokeBackgroundTaskNotificationToolUpdateStatus(
   status: string | undefined,
 ): Extract<
-  Extract<RobinDoneStreamEvent, { type: "tool_call_update" }>["status"],
+  Extract<StepvokeStreamEvent, { type: "tool_call_update" }>["status"],
   "completed" | "failed" | "stopped"
 > {
   if (status === "failed" || status === "lost") {
@@ -109,22 +109,22 @@ export function robindoneBackgroundTaskNotificationToolUpdateStatus(
   return "completed";
 }
 
-export function attachRobinDoneBackgroundTaskNotificationToRaw(
+export function attachStepvokeBackgroundTaskNotificationToRaw(
   raw: unknown,
-  notification: RobinDoneBackgroundTaskNotificationInfo | undefined,
+  notification: StepvokeBackgroundTaskNotificationInfo | undefined,
 ): unknown {
   if (!notification) {
     return raw;
   }
   const record = asPlainRecord(raw);
   const meta = asPlainRecord(record._meta);
-  const robindone = asPlainRecord(meta.robindone);
+  const stepvoke = asPlainRecord(meta.stepvoke);
   return {
     ...record,
     _meta: {
       ...meta,
-      robindone: {
-        ...robindone,
+      stepvoke: {
+        ...stepvoke,
         taskNotification: notification,
       },
     },

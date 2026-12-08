@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 async function start() {
-  const directory = await mkdtemp(join(tmpdir(), "robindone-mobile-fixture-"));
+  const directory = await mkdtemp(join(tmpdir(), "stepvoke-mobile-fixture-"));
   directories.push(directory);
   const server = await startUpstreamReplayServer({
     artifactPath: join(directory, "requests.json"),

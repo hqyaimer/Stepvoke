@@ -7,7 +7,7 @@ import type {
   ReviewItem,
   ReviewItemDecision,
   ReviewStatus,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { Button } from "@/components/ui/button.js";
 import {
   Dialog,
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog.js";
 import { Input } from "@/components/ui/input.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 
 /**
@@ -155,7 +155,7 @@ export function ReviewDialog(props: {
   /** "在右栏打开"按钮的落点（装配面注入；缺席时按钮隐藏）。 */
   onOpenCodeViewer?: (source: CodeViewerSource) => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const { entry, open } = props;
   const pending = entry?.status === "pending_review";
   // 判定草稿：逐项判定 + 备注 + 总体备注。entry 切换/关闭时重置。

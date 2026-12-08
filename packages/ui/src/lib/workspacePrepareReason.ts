@@ -1,12 +1,12 @@
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeProvider } from "@stepvoke/shared";
 
 type DraftWorkspacePrepareReason = "mount" | "select-provider";
 type WorkspacePrepareReason = DraftWorkspacePrepareReason | "retry" | "first-send";
 
 interface ResolveDraftWorkspacePrepareReasonOptions {
-  previousDraftProvider: RobinDoneProvider | null;
-  previousTaskProvider: RobinDoneProvider | null;
-  selectedProvider: RobinDoneProvider;
+  previousDraftProvider: StepvokeProvider | null;
+  previousTaskProvider: StepvokeProvider | null;
+  selectedProvider: StepvokeProvider;
   returningFromTask: boolean;
 }
 

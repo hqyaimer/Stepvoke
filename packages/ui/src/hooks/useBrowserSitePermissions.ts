@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { EmbeddedBrowserSitePermissionsSnapshot } from "@robindone/shared";
+import type { EmbeddedBrowserSitePermissionsSnapshot } from "@stepvoke/shared";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { logger } from "@/logger.js";
 

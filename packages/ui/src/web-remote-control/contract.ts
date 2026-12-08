@@ -1,5 +1,5 @@
-import type { IOAuthService } from "@robindone/services";
-import type { IPlatformService } from "@robindone/shared";
+import type { IOAuthService } from "@stepvoke/services";
+import type { IPlatformService } from "@stepvoke/shared";
 import type { WebRemoteControlWorkspaceSwitcherApi } from "@/root/types.js";
 
 export type WebRemoteControlDeviceNavigation = NonNullable<
@@ -10,7 +10,7 @@ export type WebRemoteControlAuthPlatform = Pick<
   "notifyWebRemoteControlAuthStateChanged"
 >;
 export type WebRemoteControlAuthEvents = Pick<IOAuthService, "onDidChangeSession">;
-export type { WebRemoteControlMobileTaskView } from "@robindone/shared";
+export type { WebRemoteControlMobileTaskView } from "@stepvoke/shared";
 export type WebRemoteControlTaskViewSwitcher = Pick<
   WebRemoteControlWorkspaceSwitcherApi,
   "updateMobileTaskView" | "updateMobileViewState"

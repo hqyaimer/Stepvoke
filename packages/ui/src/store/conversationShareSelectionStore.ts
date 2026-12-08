@@ -1,7 +1,7 @@
 import { createConversationSharePopoverActions } from "@/conversation-share-interaction/conversationSharePopoverActions.js";
 import { create } from "zustand";
-import type { ConversationShareAccessMode, ConversationShareRejection } from "@robindone/shared";
-import type { ConversationShareFailureIssue } from "@robindone/services";
+import type { ConversationShareAccessMode, ConversationShareRejection } from "@stepvoke/shared";
+import type { ConversationShareFailureIssue } from "@stepvoke/services";
 
 export const DEFAULT_CONVERSATION_SHARE_ACCESS_MODE: ConversationShareAccessMode =
   "public_importable";

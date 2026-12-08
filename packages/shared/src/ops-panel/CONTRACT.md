@@ -13,6 +13,6 @@
 ## 消费面
 
 - services/ops-panel：SQLite repo（工作项 + 进度账本薄委托 progressLedgerRepo）+ 串行队列服务 + IOpsPanelService（UI 通道）
-- robindone-protocol：CLI↔Host 反向端口（opsPanel/* 方法）
-- robindone-cli contracts/core：ManageOpsPanel 工具（master/worker 同名双变体）
+- stepvoke-protocol：CLI↔Host 反向端口（opsPanel/* 方法）
+- stepvoke-cli contracts/core：ManageOpsPanel 工具（master/worker 同名双变体）
 - packages/ui/src/ops-panel：用户面板（主视图页；审核弹窗逐项判定）

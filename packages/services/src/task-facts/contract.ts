@@ -1,8 +1,8 @@
-import type { RobinDoneTaskMeta, RobinDoneWorkspaceTaskListChanged } from "@robindone/shared";
+import type { StepvokeTaskMeta, StepvokeWorkspaceTaskListChanged } from "@stepvoke/shared";
 import type {
   SessionSummary,
   SessionsIndexReconcileResult,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 
 export interface TaskWorkspace {
   workspacePath: string;
@@ -13,7 +13,7 @@ export interface TaskFactTarget extends TaskWorkspace {
 }
 export type TaskFactMutation = { type: "rename"; title: string } | { type: "delete" };
 export interface CliTaskFacts {
-  meta: RobinDoneTaskMeta;
+  meta: StepvokeTaskMeta;
   titleSource?: string;
   lastOutcome?: "completed" | "interrupted" | "error";
   deleted?: boolean;
@@ -21,13 +21,13 @@ export interface CliTaskFacts {
 
 /** 存储端口只接受 CLI 事实，不能据 Host 时钟或运行态推导会话事实。 */
 export interface TaskFactStore {
-  applyCliFacts(facts: CliTaskFacts): Promise<RobinDoneTaskMeta>;
+  applyCliFacts(facts: CliTaskFacts): Promise<StepvokeTaskMeta>;
   applyCliDeletion(target: TaskFactTarget): Promise<void>;
   markCliOrphan(target: TaskFactTarget): Promise<void>;
   listReconciliationRows(
     target: TaskWorkspace,
-  ): Promise<Array<{ meta: RobinDoneTaskMeta; handoffPending: number }>>;
-  getTaskMeta(target: TaskFactTarget): Promise<RobinDoneTaskMeta | null>;
+  ): Promise<Array<{ meta: StepvokeTaskMeta; handoffPending: number }>>;
+  getTaskMeta(target: TaskFactTarget): Promise<StepvokeTaskMeta | null>;
 }
 export interface TaskFactSource {
   reconcile(target: TaskWorkspace, sessionIds: string[]): Promise<SessionsIndexReconcileResult>;
@@ -35,14 +35,14 @@ export interface TaskFactSource {
 }
 export interface TaskFactChange {
   target: TaskFactTarget;
-  meta?: RobinDoneTaskMeta;
-  reason: RobinDoneWorkspaceTaskListChanged["reason"];
+  meta?: StepvokeTaskMeta;
+  reason: StepvokeWorkspaceTaskListChanged["reason"];
 }
 export interface TaskFactsContract {
-  ingest(target: TaskWorkspace, summary: SessionSummary): Promise<RobinDoneTaskMeta>;
+  ingest(target: TaskWorkspace, summary: SessionSummary): Promise<StepvokeTaskMeta>;
   removed(target: TaskFactTarget): Promise<void>;
-  refresh(target: TaskFactTarget): Promise<RobinDoneTaskMeta | null>;
-  mutate(target: TaskFactTarget, intent: TaskFactMutation): Promise<RobinDoneTaskMeta | null>;
+  refresh(target: TaskFactTarget): Promise<StepvokeTaskMeta | null>;
+  mutate(target: TaskFactTarget, intent: TaskFactMutation): Promise<StepvokeTaskMeta | null>;
   reconcile(
     target: TaskWorkspace,
     presentSessionIds: ReadonlySet<string>,

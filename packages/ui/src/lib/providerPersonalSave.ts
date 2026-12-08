@@ -1,4 +1,4 @@
-import type { IProviderSettingsService, ProviderSettingsView } from "@robindone/services";
+import type { IProviderSettingsService, ProviderSettingsView } from "@stepvoke/services";
 import type { ProviderSettingsFormProvider } from "@/lib/providerSettingsFormTypes.js";
 
 /**

@@ -11,16 +11,16 @@ import {
   TID_V4_HOOK_DETAILS_CONTENT,
   TID_V4_HOOK_DETAILS_TRIGGER,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import type {
   HookExecutionProjection,
   HookInvocationRow,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 type HookDetailStatus = "running" | "blocked" | "failed" | "cancelled" | "timedOut";
 
@@ -94,7 +94,7 @@ const HookStatusIcon = memo(function HookStatusIcon({ status }: { status: HookDe
 });
 
 const HookDetailItemRow = memo(function HookDetailItemRow({ item }: { item: HookDetailItem }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const sourceLabel = intl.formatMessage({ id: `chat.hooks.source.${item.sourceKind}` });
   const durationLabel = item.durationMs === undefined ? null : formatHookDuration(item.durationMs);
   return (
@@ -130,7 +130,7 @@ export const ConversationHookDetailsAction = memo(function ConversationHookDetai
   rows: readonly HookInvocationRow[];
   turnId: string;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [open, setOpen] = useState(false);
   const items = useMemo(() => buildHookDetailItems(rows), [rows]);
   if (items.length === 0) return null;

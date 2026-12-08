@@ -5,11 +5,11 @@ import type {
   RendererActionTraceConfigV1,
   RendererActionTraceResourceV1,
   RendererActionTraceSpanV1,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   RENDERER_ACTION_TRACE_MAX_BATCH_BYTES,
   RENDERER_ACTION_TRACE_MAX_BATCH_SPANS,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   resolveUserActionCatalogEntry,
   type UserActionFeatureId,

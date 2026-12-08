@@ -1,5 +1,5 @@
-import type { McpAppInstance } from "@robindone/shared/mcp-apps";
-import type { PluginUiInstanceDelta } from "@robindone/shared/robindone-protocol-v4";
+import type { McpAppInstance } from "@stepvoke/shared/mcp-apps";
+import type { PluginUiInstanceDelta } from "@stepvoke/shared/stepvoke-protocol-v4";
 import type { PluginUiResourceNotificationTarget } from "../contract.js";
 import { buildPluginUiSessionKey } from "../contract.js";
 import type { PluginUiHostControllerDeps, PluginUiHostScope } from "./pluginUiHostController.js";

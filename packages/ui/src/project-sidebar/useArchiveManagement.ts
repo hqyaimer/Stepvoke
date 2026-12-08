@@ -6,19 +6,19 @@ import { archiveTaskKey } from "@/project-sidebar/archive-view.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { resolveRemoteWorkspaceSessionIdForTarget } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
 import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
-import { useRobinDoneSessionStore } from "@/store/robindoneSessionStore.js";
+import { useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 
 export type ArchiveOperation = "unarchive" | "delete";
 export function useArchiveManagement() {
   const directory = useProjectDirectory();
-  const { robindoneTaskService: service, windowControllerService: controller } =
+  const { stepvokeTaskService: service, windowControllerService: controller } =
     useBaseWorkspaceServices();
-  const removeTaskState = useRobinDoneSessionStore((s) => s.removeTaskState);
+  const removeTaskState = useStepvokeSessionStore((s) => s.removeTaskState);
   const confirm = useConfirmDialog();
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
     succeeded: number;

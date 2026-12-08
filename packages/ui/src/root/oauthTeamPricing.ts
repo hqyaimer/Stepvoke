@@ -1,5 +1,5 @@
-import type { IServiceAccessor } from "@robindone/services";
-import type { EnterpriseCodingPlanPricingProduct, ProviderFamilyDomain } from "@robindone/shared";
+import type { IServiceAccessor } from "@stepvoke/services";
+import type { EnterpriseCodingPlanPricingProduct, ProviderFamilyDomain } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 
 type EnterprisePricingProductsResult =

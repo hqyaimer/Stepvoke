@@ -2,9 +2,9 @@ import type {
   ConversationShareFailureIssue,
   ConversationSharePreflightResult,
   ConversationShareTurnPreflightResult,
-} from "@robindone/services";
-import { extractConversationPreviewFileReferences } from "@robindone/shared";
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/services";
+import { extractConversationPreviewFileReferences } from "@stepvoke/shared";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 
 function hashString(value: string): string {
   let hash = 2166136261;

@@ -1,6 +1,6 @@
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeProvider } from "@stepvoke/shared";
 
-export const ROBINDONE_MODE_OPTION_LABEL_IDS: Record<RobinDoneProvider, Record<string, string>> = {
+export const STEPVOKE_MODE_OPTION_LABEL_IDS: Record<StepvokeProvider, Record<string, string>> = {
   glm: {
     default: "mode.label.glm.default",
     build: "mode.label.glm.build",
@@ -11,8 +11,8 @@ export const ROBINDONE_MODE_OPTION_LABEL_IDS: Record<RobinDoneProvider, Record<s
   },
 };
 
-export const ROBINDONE_MODE_OPTION_DESCRIPTION_IDS: Record<
-  RobinDoneProvider,
+export const STEPVOKE_MODE_OPTION_DESCRIPTION_IDS: Record<
+  StepvokeProvider,
   Record<string, string>
 > = {
   glm: {

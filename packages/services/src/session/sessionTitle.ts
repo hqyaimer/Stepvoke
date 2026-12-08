@@ -1,8 +1,8 @@
-import type { RobinDonePromptAttachment } from "@robindone/shared";
+import type { StepvokePromptAttachment } from "@stepvoke/shared";
 
 export function deriveSessionTitle(
   content: string,
-  attachments: readonly RobinDonePromptAttachment[],
+  attachments: readonly StepvokePromptAttachment[],
 ): string {
   if (content.length > 0) {
     return content.slice(0, 50) + (content.length > 50 ? "..." : "");

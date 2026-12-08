@@ -6,9 +6,9 @@ import type {
   FeedbackListQuery,
   FeedbackListResult,
   FeedbackTicketDetail,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
-import type { Event } from "@robindone/rpc";
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
+import type { Event } from "@stepvoke/rpc";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface FeedbackUploadProgress {
@@ -55,7 +55,7 @@ export interface IFeedbackService {
     },
   ): Promise<FeedbackAttachment>;
   attachLogsFromExport(id: string, options?: { full?: boolean }): Promise<FeedbackAttachment>;
-  getDeviceSnapshot(): Promise<import("@robindone/shared").FeedbackDeviceInfo>;
+  getDeviceSnapshot(): Promise<import("@stepvoke/shared").FeedbackDeviceInfo>;
   prepareCompactLogArchive(options?: { full?: boolean; progressId?: string }): Promise<{
     path: string;
     size: number;

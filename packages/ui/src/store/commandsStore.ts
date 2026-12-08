@@ -5,9 +5,9 @@ import type {
   CommandSetEnabledParams,
   CommandUpdateParams,
   UserCommand,
-  RobinDoneCommand,
-} from "@robindone/shared";
-import type { ICommandsService } from "@robindone/services";
+  StepvokeCommand,
+} from "@stepvoke/shared";
+import type { ICommandsService } from "@stepvoke/services";
 
 interface CommandsStoreState {
   workspacePath: string | null;
@@ -17,9 +17,9 @@ interface CommandsStoreState {
   loadedWorkspacePath: string | null;
   loadedWorkspaceIdentity: string | null;
   loadedAuthorityKey: string | null;
-  commands: RobinDoneCommand[];
+  commands: StepvokeCommand[];
   userCommands: UserCommand[];
-  pluginCommands: RobinDoneCommand[];
+  pluginCommands: StepvokeCommand[];
   capability: { userScopeAvailable: boolean };
   loading: boolean;
   error: string | null;

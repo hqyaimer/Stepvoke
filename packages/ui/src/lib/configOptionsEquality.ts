@@ -1,12 +1,12 @@
-import type { RobinDoneConfigOption } from "@robindone/shared";
+import type { StepvokeConfigOption } from "@stepvoke/shared";
 
 function areJsonEquivalent(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
 export function areConfigOptionsEquivalent(
-  left: readonly RobinDoneConfigOption[] | null | undefined,
-  right: readonly RobinDoneConfigOption[] | null | undefined,
+  left: readonly StepvokeConfigOption[] | null | undefined,
+  right: readonly StepvokeConfigOption[] | null | undefined,
 ): boolean {
   if (left === right) {
     return true;

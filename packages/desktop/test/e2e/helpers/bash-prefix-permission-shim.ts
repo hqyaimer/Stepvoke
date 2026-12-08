@@ -31,8 +31,8 @@ export async function installBashPrefixPermissionPnpmShim(params: {
 
   const shimDirectory = join(
     params.homeDir,
-    "RobinDoneProject",
-    ".robindone-e2e",
+    "StepvokeProject",
+    ".stepvoke-e2e",
     CASE_RUNTIME_DIR,
     "bin",
   );

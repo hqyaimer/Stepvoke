@@ -7,7 +7,7 @@ import type {
   IntranetProbeResult,
   IntranetProbeTarget,
   SystemInfo,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import { useServices } from "./useServices.js";
 

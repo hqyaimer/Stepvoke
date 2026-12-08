@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { IServiceAccessor } from "@robindone/services";
+import type { IServiceAccessor } from "@stepvoke/services";
 
 interface SourceSettingsServicesEntry {
   attachmentId: string;

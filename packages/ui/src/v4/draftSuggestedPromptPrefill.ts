@@ -1,6 +1,6 @@
-import type { RobinDonePluginReferenceCatalogEntry } from "@robindone/shared";
+import type { StepvokePluginReferenceCatalogEntry } from "@stepvoke/shared";
 import { buildPluginMentionMarkdown } from "@/mentions/mentionMarkdown.js";
-import type { ComposerMentionPrefill } from "@/store/robindoneSessionStoreTypes.js";
+import type { ComposerMentionPrefill } from "@/store/stepvokeSessionStoreTypes.js";
 
 export interface DraftSuggestedPromptPluginReference {
   stableId: string;
@@ -39,7 +39,7 @@ export async function buildDraftSuggestedPromptPrefill({
 }: {
   prompt: string;
   plugin?: DraftSuggestedPromptPluginReference;
-  loadPluginCatalog: () => Promise<readonly RobinDonePluginReferenceCatalogEntry[]>;
+  loadPluginCatalog: () => Promise<readonly StepvokePluginReferenceCatalogEntry[]>;
   onCatalogError?: (error: unknown) => void;
 }): Promise<DraftSuggestedPromptPrefill> {
   const text = prompt.trim();
@@ -47,7 +47,7 @@ export async function buildDraftSuggestedPromptPrefill({
     return { text };
   }
 
-  let catalog: readonly RobinDonePluginReferenceCatalogEntry[];
+  let catalog: readonly StepvokePluginReferenceCatalogEntry[];
   try {
     catalog = await loadPluginCatalog();
   } catch (error) {

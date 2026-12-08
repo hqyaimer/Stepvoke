@@ -1,8 +1,8 @@
 import { SidebarNativeTooltip, ControlHintTooltip } from "@/ControlHintTooltip.js";
-import type { ProjectTask as RobinDoneTaskMeta } from "@/project-sidebar/contract.js";
+import type { ProjectTask as StepvokeTaskMeta } from "@/project-sidebar/contract.js";
 import type {
-  RobinDoneGroupedTaskViewNode,
-  RobinDoneTaskGroupColor,
+  StepvokeGroupedTaskViewNode,
+  StepvokeTaskGroupColor,
 } from "@/project-sidebar/grouped/types.js";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
@@ -13,7 +13,7 @@ import {
   OFF_PEAK_DEFAULT_GROUP_ID,
   isMainAgentGroupId,
   isWorkerGroupId,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { Bot, ChevronDownIcon, ChevronRightIcon, ListTree, MessageCirclePlus } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
@@ -36,7 +36,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { isImeComposingKeyEvent } from "@/lib/imeComposition.js";
 import { getTaskGroupDisplayTitle } from "@/project-sidebar/grouped/group-title.js";
@@ -82,31 +82,31 @@ export function GroupItem({
   onOpenFolder,
   triggerSection,
 }: {
-  node: Extract<RobinDoneGroupedTaskViewNode, { type: "group" }>;
+  node: Extract<StepvokeGroupedTaskViewNode, { type: "group" }>;
   groups: TaskGroupMenuItem[];
   activeWorkspacePath: string;
   activeWorkspaceIdentity?: string;
   activeTaskId: string | null;
   mobileActiveTaskKey?: string | null;
-  getTaskRemoteSessionId: (task: RobinDoneTaskMeta) => string | undefined;
-  getTaskWorkspaceLabel: (task: RobinDoneTaskMeta) => string;
+  getTaskRemoteSessionId: (task: StepvokeTaskMeta) => string | undefined;
+  getTaskWorkspaceLabel: (task: StepvokeTaskMeta) => string;
   onSelectTask: (workspacePath: string, taskId: string, workspaceIdentity?: string) => void;
-  onCloseTask: (task: RobinDoneTaskMeta) => void;
+  onCloseTask: (task: StepvokeTaskMeta) => void;
   onCreateTask: () => void;
   onRenameGroup: (groupId: string, title: string) => void;
-  onUpdateGroupColor: (groupId: string, color: RobinDoneTaskGroupColor) => void;
+  onUpdateGroupColor: (groupId: string, color: StepvokeTaskGroupColor) => void;
   onUngroupGroup: (groupId: string) => void;
-  onMoveTaskToGroup: (task: RobinDoneTaskMeta, groupId: string | null) => void;
-  onMoveTaskToTop: (task: RobinDoneTaskMeta) => void;
-  onStartRenameTask: (task: RobinDoneTaskMeta) => void;
-  onArchiveTask: (task: RobinDoneTaskMeta) => void;
-  onMarkTaskAsUnread: (task: RobinDoneTaskMeta) => void;
+  onMoveTaskToGroup: (task: StepvokeTaskMeta, groupId: string | null) => void;
+  onMoveTaskToTop: (task: StepvokeTaskMeta) => void;
+  onStartRenameTask: (task: StepvokeTaskMeta) => void;
+  onArchiveTask: (task: StepvokeTaskMeta) => void;
+  onMarkTaskAsUnread: (task: StepvokeTaskMeta) => void;
   collapsed: boolean;
   onToggleCollapsed: (groupId: string) => void;
   activeDragTaskKey?: string | null;
   activeDragGroupId?: string | null;
   tooltipsDisabled?: boolean;
-  /** 可选的"查看文件"入口（worker 组传入：打开 `.robindone/agents/<id>/` 工作目录）。 */
+  /** 可选的"查看文件"入口（worker 组传入：打开 `.stepvoke/agents/<id>/` 工作目录）。 */
   onOpenFolder?: () => void;
   /**
    * 触发器文件夹（2026-11-19 触发器系统 UI）：渲染在会话列表之后的静态 section。
@@ -114,7 +114,7 @@ export function GroupItem({
    */
   triggerSection?: ReactNode;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState(node.group.title);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
@@ -384,7 +384,7 @@ export function GroupItem({
 
   const handleGroupColorChange = useCallback(
     (color: string) => {
-      onUpdateGroupColor(node.group.id, color as RobinDoneTaskGroupColor);
+      onUpdateGroupColor(node.group.id, color as StepvokeTaskGroupColor);
     },
     [node.group.id, onUpdateGroupColor],
   );
@@ -444,7 +444,7 @@ export function GroupItem({
       {newTaskButton}
     </ControlHintTooltip>
   );
-  // "查看文件"入口（2026-11-16 worker 验收）：worker 组传入，点击打开其 `.robindone/agents/<id>/`
+  // "查看文件"入口（2026-11-16 worker 验收）：worker 组传入，点击打开其 `.stepvoke/agents/<id>/`
   // 工作目录；图标与项目行文件树动作一致（ListTree）。
   const openFolderButton = onOpenFolder ? (
     <Button

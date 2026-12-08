@@ -8,7 +8,7 @@ import {
   type TriggerProfileEntry,
   type TriggerRouting,
   type TriggerStatus,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { logger } from "@/logger.js";
 

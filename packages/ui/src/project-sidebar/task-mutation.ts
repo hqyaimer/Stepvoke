@@ -1,7 +1,7 @@
-import { parseRemoteWorkspaceIdentity } from "@robindone/shared";
+import { parseRemoteWorkspaceIdentity } from "@stepvoke/shared";
 import type {
   ProjectTaskRef,
-  IRobinDoneTaskService,
+  IStepvokeTaskService,
   IWindowControllerService,
   WindowHostControllerMutation,
   WindowHostTaskAddress,
@@ -11,7 +11,7 @@ export type ProjectTaskMutation = Exclude<
   { kind: "open" | "resume" }
 >;
 interface ProjectTaskPorts {
-  service: IRobinDoneTaskService;
+  service: IStepvokeTaskService;
   controller?: IWindowControllerService;
 }
 function taskAddress(task: ProjectTaskRef, remoteSessionId?: string | null): WindowHostTaskAddress {

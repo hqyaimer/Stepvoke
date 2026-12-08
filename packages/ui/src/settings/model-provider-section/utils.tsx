@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type BuiltinModelProviderId, type OAuthProviderId } from "@robindone/shared";
+import { type BuiltinModelProviderId, type OAuthProviderId } from "@stepvoke/shared";
 import { PackageIcon } from "lucide-react";
 import { ProviderLogo } from "./ProviderLogo.js";
 import {

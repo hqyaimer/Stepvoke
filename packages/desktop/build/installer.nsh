@@ -1,61 +1,61 @@
 !include nsDialogs.nsh
 !include FileFunc.nsh
 
-!ifndef ROBINDONE_INSTALLER_DEFAULT_LOG_PATH
-  !define ROBINDONE_INSTALLER_DEFAULT_LOG_PATH "$TEMP\RobinDone-installer.log"
+!ifndef STEPVOKE_INSTALLER_DEFAULT_LOG_PATH
+  !define STEPVOKE_INSTALLER_DEFAULT_LOG_PATH "$TEMP\Stepvoke-installer.log"
 !endif
-!ifndef ROBINDONE_INSTALLER_ELEVATED_LOG_PATH
-  !define ROBINDONE_INSTALLER_ELEVATED_LOG_PATH "$WINDIR\Logs\RobinDone-installer.log"
+!ifndef STEPVOKE_INSTALLER_ELEVATED_LOG_PATH
+  !define STEPVOKE_INSTALLER_ELEVATED_LOG_PATH "$WINDIR\Logs\Stepvoke-installer.log"
 !endif
-!ifndef ROBINDONE_INSTALLER_IS_ELEVATED_INNER
+!ifndef STEPVOKE_INSTALLER_IS_ELEVATED_INNER
   ; 修复原因：来源只在测试夹具模拟内层，正式默认恒假会让提权进程继续使用调用方 /LOG。
   ; 使用 electron-builder 同一 UAC 判据；隔离夹具仍可显式替换，不改变真正的提权流程。
   !include UAC.nsh
-  !define ROBINDONE_INSTALLER_IS_ELEVATED_INNER `${UAC_IsInnerInstance}`
+  !define STEPVOKE_INSTALLER_IS_ELEVATED_INNER `${UAC_IsInnerInstance}`
 !endif
 
-!ifndef ROBINDONE_INSTALL_MANIFEST_NAME
-  !define ROBINDONE_INSTALL_MANIFEST_NAME ".robindone-install-manifest"
+!ifndef STEPVOKE_INSTALL_MANIFEST_NAME
+  !define STEPVOKE_INSTALL_MANIFEST_NAME ".stepvoke-install-manifest"
 !endif
 
-!ifndef ROBINDONE_UNINSTALLER_LOG_PATH
-  !define ROBINDONE_UNINSTALLER_LOG_PATH "$TEMP\RobinDone-uninstaller.log"
+!ifndef STEPVOKE_UNINSTALLER_LOG_PATH
+  !define STEPVOKE_UNINSTALLER_LOG_PATH "$TEMP\Stepvoke-uninstaller.log"
 !endif
-!ifndef ROBINDONE_UNINSTALLER_FUNCTION_PREFIX
-  !define ROBINDONE_UNINSTALLER_FUNCTION_PREFIX "un."
+!ifndef STEPVOKE_UNINSTALLER_FUNCTION_PREFIX
+  !define STEPVOKE_UNINSTALLER_FUNCTION_PREFIX "un."
 !endif
 
 !ifdef BUILD_UNINSTALLER
-  Var RobinDoneUninstallerLogUnavailable
+  Var StepvokeUninstallerLogUnavailable
 
   ; 卸载器只在更新时删除旧文件；单独记录清理阶段，避免外层把权限/空间错误误报成应用仍在运行。
-  !macro RobinDoneReportUninstallerStage MESSAGE
-    DetailPrint "RobinDone: ${MESSAGE}"
+  !macro StepvokeReportUninstallerStage MESSAGE
+    DetailPrint "Stepvoke: ${MESSAGE}"
     Push "${MESSAGE}"
-    Call ${ROBINDONE_UNINSTALLER_FUNCTION_PREFIX}RobinDoneWriteUninstallerLog
+    Call ${STEPVOKE_UNINSTALLER_FUNCTION_PREFIX}StepvokeWriteUninstallerLog
   !macroend
 
-  Function ${ROBINDONE_UNINSTALLER_FUNCTION_PREFIX}RobinDoneWriteUninstallerLog
+  Function ${STEPVOKE_UNINSTALLER_FUNCTION_PREFIX}StepvokeWriteUninstallerLog
     Exch $R9
     Push $R0
     Push $R1
     Push $R2
 
-    StrCmp $RobinDoneUninstallerLogUnavailable "1" robindoneUninstallerLogDone
+    StrCmp $StepvokeUninstallerLogUnavailable "1" stepvokeUninstallerLogDone
     ClearErrors
-    FileOpen $R1 "${ROBINDONE_UNINSTALLER_LOG_PATH}" a
-    IfErrors robindoneUninstallerLogFailed robindoneUninstallerLogWrite
-    robindoneUninstallerLogWrite:
+    FileOpen $R1 "${STEPVOKE_UNINSTALLER_LOG_PATH}" a
+    IfErrors stepvokeUninstallerLogFailed stepvokeUninstallerLogWrite
+    stepvokeUninstallerLogWrite:
       System::Call "kernel32::GetCurrentProcessId() i.R0"
       FileSeek $R1 0 END
       FileWrite $R1 "[pid=$R0] $R9$\r$\n"
       FileClose $R1
-      Goto robindoneUninstallerLogDone
-    robindoneUninstallerLogFailed:
+      Goto stepvokeUninstallerLogDone
+    stepvokeUninstallerLogFailed:
       ; 日志不可写不应改变卸载结果，保留原始清理错误供外层处理。
-      StrCpy $RobinDoneUninstallerLogUnavailable "1"
+      StrCpy $StepvokeUninstallerLogUnavailable "1"
       ClearErrors
-    robindoneUninstallerLogDone:
+    stepvokeUninstallerLogDone:
       Pop $R2
       Pop $R1
       Pop $R0
@@ -63,11 +63,11 @@
   FunctionEnd
 
   !macro customRemoveFilesDiagnosticsStart
-    !insertmacro RobinDoneReportUninstallerStage "cleanup-started"
+    !insertmacro StepvokeReportUninstallerStage "cleanup-started"
   !macroend
 
   !macro customRemoveFilesDiagnosticsComplete
-    !insertmacro RobinDoneReportUninstallerStage "cleanup-completed"
+    !insertmacro StepvokeReportUninstallerStage "cleanup-completed"
   !macroend
 !endif
 
@@ -79,55 +79,55 @@
       !insertmacro customRemoveFilesDiagnosticsStart
     !endif
     ClearErrors
-    FileOpen $R0 "$INSTDIR\${ROBINDONE_INSTALL_MANIFEST_NAME}" r
-    IfErrors robindoneManifestMissing
+    FileOpen $R0 "$INSTDIR\${STEPVOKE_INSTALL_MANIFEST_NAME}" r
+    IfErrors stepvokeManifestMissing
 
-    robindoneManifestRead:
+    stepvokeManifestRead:
       ClearErrors
       FileRead $R0 $R1
-      IfErrors robindoneManifestClose
+      IfErrors stepvokeManifestClose
       ; NSIS FileRead 保留行尾 CRLF；打包清单统一使用换行结尾，先去掉两个行尾字符。
       StrCpy $R1 $R1 -2
-      StrCmp $R1 "" robindoneManifestRead
+      StrCmp $R1 "" stepvokeManifestRead
 
       ; 拒绝绝对路径和 .. 前缀，避免损坏或篡改清单越界删除。
       StrCpy $R2 $R1 1
-      StrCmp $R2 "\\" robindoneManifestRead
-      StrCmp $R2 "/" robindoneManifestRead
+      StrCmp $R2 "\\" stepvokeManifestRead
+      StrCmp $R2 "/" stepvokeManifestRead
       StrCpy $R2 $R1 2
-      StrCmp $R2 ".." robindoneManifestRead
-      StrCmp $R1 "${UNINSTALL_FILENAME}" robindoneManifestRead
+      StrCmp $R2 ".." stepvokeManifestRead
+      StrCmp $R1 "${UNINSTALL_FILENAME}" stepvokeManifestRead
       GetFullPathName $R2 "$INSTDIR\$R1"
-      StrCmp $R2 "$INSTDIR\$R1" 0 robindoneManifestRead
+      StrCmp $R2 "$INSTDIR\$R1" 0 stepvokeManifestRead
 
       ; 当前版本卸载器与外层安装器是两个进程；逐项记录到卸载器日志，便于核对真正尝试删除的文件。
       !ifdef BUILD_UNINSTALLER
-        !insertmacro RobinDoneReportUninstallerStage "cleanup-file path=$R1"
+        !insertmacro StepvokeReportUninstallerStage "cleanup-file path=$R1"
       !endif
       ClearErrors
       Delete "$INSTDIR\$R1"
-      IfErrors robindoneManifestDeleteFailed
-      Goto robindoneManifestRead
+      IfErrors stepvokeManifestDeleteFailed
+      Goto stepvokeManifestRead
 
-    robindoneManifestDeleteFailed:
+    stepvokeManifestDeleteFailed:
       FileClose $R0
       !ifdef BUILD_UNINSTALLER
-        !insertmacro RobinDoneReportUninstallerStage "cleanup-failed reason=permission-or-disk-space"
+        !insertmacro StepvokeReportUninstallerStage "cleanup-failed reason=permission-or-disk-space"
       !endif
       Abort "无法删除旧版本文件：$INSTDIR\$R1"
 
-    robindoneManifestClose:
+    stepvokeManifestClose:
       FileClose $R0
-      Goto robindoneManifestDone
+      Goto stepvokeManifestDone
 
-    robindoneManifestMissing:
+    stepvokeManifestMissing:
       ; 首次从旧版本升级时没有清单，不能猜测所有权并删除用户文件。
       !ifdef BUILD_UNINSTALLER
-        !insertmacro RobinDoneReportUninstallerStage "cleanup-skipped reason=manifest-missing action=preserve"
+        !insertmacro StepvokeReportUninstallerStage "cleanup-skipped reason=manifest-missing action=preserve"
       !endif
       ClearErrors
 
-    robindoneManifestDone:
+    stepvokeManifestDone:
       !ifdef BUILD_UNINSTALLER
         !insertmacro customRemoveFilesDiagnosticsComplete
       !endif
@@ -139,154 +139,154 @@
 !macroend
 
 !ifndef BUILD_UNINSTALLER
-  Var RobinDoneInstallerLogPath
-  Var RobinDoneInstallerLogUnavailable
-  Var RobinDoneInstallerProcessRole
-  Var RobinDoneUninstallerDetailsUnavailable
-  Var RobinDonePreviousUninstallerSupportsManifest
+  Var StepvokeInstallerLogPath
+  Var StepvokeInstallerLogUnavailable
+  Var StepvokeInstallerProcessRole
+  Var StepvokeUninstallerDetailsUnavailable
+  Var StepvokePreviousUninstallerSupportsManifest
 
   ; 详情面板和文件日志共用同一条阶段事件，避免静默安装丢失关键上下文。
-  !macro RobinDoneReportInstallerStage MESSAGE
+  !macro StepvokeReportInstallerStage MESSAGE
     SetDetailsPrint listonly
-    DetailPrint "RobinDone: ${MESSAGE}"
+    DetailPrint "Stepvoke: ${MESSAGE}"
     Push "${MESSAGE}"
-    Call RobinDoneWriteInstallerLog
+    Call StepvokeWriteInstallerLog
   !macroend
 
-  Function RobinDoneWriteInstallerLog
+  Function StepvokeWriteInstallerLog
     Exch $R9
     Push $R0
     Push $R1
     Push $R2
 
-    StrCmp $RobinDoneInstallerLogPath "" robindoneInstallerLogDone
-    StrCmp $RobinDoneInstallerLogUnavailable "1" robindoneInstallerLogDone
+    StrCmp $StepvokeInstallerLogPath "" stepvokeInstallerLogDone
+    StrCmp $StepvokeInstallerLogUnavailable "1" stepvokeInstallerLogDone
     StrCpy $R2 0
-    robindoneInstallerLogOpen:
+    stepvokeInstallerLogOpen:
       ClearErrors
-      FileOpen $R1 $RobinDoneInstallerLogPath a
-      IfErrors robindoneInstallerLogRetry robindoneInstallerLogWrite
-    robindoneInstallerLogRetry:
+      FileOpen $R1 $StepvokeInstallerLogPath a
+      IfErrors stepvokeInstallerLogRetry stepvokeInstallerLogWrite
+    stepvokeInstallerLogRetry:
       IntOp $R2 $R2 + 1
-      IntCmp $R2 3 robindoneInstallerLogFailed robindoneInstallerLogWait robindoneInstallerLogFailed
-    robindoneInstallerLogWait:
+      IntCmp $R2 3 stepvokeInstallerLogFailed stepvokeInstallerLogWait stepvokeInstallerLogFailed
+    stepvokeInstallerLogWait:
       Sleep 50
-      Goto robindoneInstallerLogOpen
-    robindoneInstallerLogWrite:
+      Goto stepvokeInstallerLogOpen
+    stepvokeInstallerLogWrite:
       System::Call "kernel32::GetCurrentProcessId() i.R0"
       FileSeek $R1 0 END
       FileWrite $R1 "[pid=$R0] $R9$\r$\n"
       FileClose $R1
-      Goto robindoneInstallerLogDone
-    robindoneInstallerLogFailed:
-      StrCpy $RobinDoneInstallerLogUnavailable "1"
+      Goto stepvokeInstallerLogDone
+    stepvokeInstallerLogFailed:
+      StrCpy $StepvokeInstallerLogUnavailable "1"
       ClearErrors
-    robindoneInstallerLogDone:
+    stepvokeInstallerLogDone:
       Pop $R2
       Pop $R1
       Pop $R0
       Pop $R9
   FunctionEnd
 
-  Function RobinDoneResetUninstallerLog
-    StrCpy $RobinDoneUninstallerDetailsUnavailable ""
+  Function StepvokeResetUninstallerLog
+    StrCpy $StepvokeUninstallerDetailsUnavailable ""
     ClearErrors
-    FileOpen $R0 "${ROBINDONE_UNINSTALLER_LOG_PATH}" w
-    IfErrors robindoneUninstallerDetailsResetFailed robindoneUninstallerDetailsResetSucceeded
-    robindoneUninstallerDetailsResetSucceeded:
+    FileOpen $R0 "${STEPVOKE_UNINSTALLER_LOG_PATH}" w
+    IfErrors stepvokeUninstallerDetailsResetFailed stepvokeUninstallerDetailsResetSucceeded
+    stepvokeUninstallerDetailsResetSucceeded:
       FileClose $R0
-      Goto robindoneUninstallerDetailsResetDone
-    robindoneUninstallerDetailsResetFailed:
+      Goto stepvokeUninstallerDetailsResetDone
+    stepvokeUninstallerDetailsResetFailed:
       ; 外层详情不能读取旧卸载器日志时仍继续安装，文件日志和退出码仍是最终依据。
-      StrCpy $RobinDoneUninstallerDetailsUnavailable "1"
+      StrCpy $StepvokeUninstallerDetailsUnavailable "1"
       ClearErrors
-    robindoneUninstallerDetailsResetDone:
+    stepvokeUninstallerDetailsResetDone:
   FunctionEnd
 
-  Function RobinDoneShowUninstallerCleanupDetails
+  Function StepvokeShowUninstallerCleanupDetails
     Push $R0
     Push $R1
     Push $R2
 
-    StrCmp $RobinDoneUninstallerDetailsUnavailable "1" robindoneShowUninstallerDetailsDone
+    StrCmp $StepvokeUninstallerDetailsUnavailable "1" stepvokeShowUninstallerDetailsDone
     ClearErrors
-    FileOpen $R0 "${ROBINDONE_UNINSTALLER_LOG_PATH}" r
-    IfErrors robindoneShowUninstallerDetailsDone
-    robindoneShowUninstallerDetailsRead:
+    FileOpen $R0 "${STEPVOKE_UNINSTALLER_LOG_PATH}" r
+    IfErrors stepvokeShowUninstallerDetailsDone
+    stepvokeShowUninstallerDetailsRead:
       ClearErrors
       FileRead $R0 $R1
-      IfErrors robindoneShowUninstallerDetailsClose
-      StrCmp $R1 "" robindoneShowUninstallerDetailsRead
+      IfErrors stepvokeShowUninstallerDetailsClose
+      StrCmp $R1 "" stepvokeShowUninstallerDetailsRead
       SetDetailsPrint listonly
-      DetailPrint "RobinDone: cleanup-log $R1"
-      Goto robindoneShowUninstallerDetailsRead
-    robindoneShowUninstallerDetailsClose:
+      DetailPrint "Stepvoke: cleanup-log $R1"
+      Goto stepvokeShowUninstallerDetailsRead
+    stepvokeShowUninstallerDetailsClose:
       FileClose $R0
-    robindoneShowUninstallerDetailsDone:
+    stepvokeShowUninstallerDetailsDone:
       Pop $R2
       Pop $R1
       Pop $R0
   FunctionEnd
 
   !macro preInit
-    Call RobinDoneInitializeInstallerLog
+    Call StepvokeInitializeInstallerLog
   !macroend
 
   !macro customInit
-    IfSilent robindoneInstallerInitSilent robindoneInstallerInitInteractive
-    robindoneInstallerInitSilent:
-      !insertmacro RobinDoneReportInstallerStage "installer-initialized mode=silent"
-      Goto robindoneInstallerInitDone
-    robindoneInstallerInitInteractive:
-      !insertmacro RobinDoneReportInstallerStage "installer-initialized mode=interactive"
-    robindoneInstallerInitDone:
+    IfSilent stepvokeInstallerInitSilent stepvokeInstallerInitInteractive
+    stepvokeInstallerInitSilent:
+      !insertmacro StepvokeReportInstallerStage "installer-initialized mode=silent"
+      Goto stepvokeInstallerInitDone
+    stepvokeInstallerInitInteractive:
+      !insertmacro StepvokeReportInstallerStage "installer-initialized mode=interactive"
+    stepvokeInstallerInitDone:
   !macroend
 
   ; 这些宏由打包时的 electron-builder installSection.nsh 补丁按安装顺序调用。
   ; 只有阶段 marker 写入详情和日志，解压文件明细由 NSIS 的 File 命令在 listonly 模式输出。
   !macro customInstallSectionStarted
-    !insertmacro RobinDoneReportInstallerStage "install-started"
+    !insertmacro StepvokeReportInstallerStage "install-started"
   !macroend
 
   !macro customInstallCleanupStarted
-    Call RobinDoneResetUninstallerLog
-    !insertmacro RobinDoneReportInstallerStage "cleanup-started"
+    Call StepvokeResetUninstallerLog
+    !insertmacro StepvokeReportInstallerStage "cleanup-started"
   !macroend
 
   !macro customInstallCleanupCompleted
-    !insertmacro RobinDoneReportInstallerStage "cleanup-completed"
-    Call RobinDoneShowUninstallerCleanupDetails
+    !insertmacro StepvokeReportInstallerStage "cleanup-completed"
+    Call StepvokeShowUninstallerCleanupDetails
   !macroend
 
   !macro customInstallExtractStarted
-    !insertmacro RobinDoneReportInstallerStage "extract-started"
+    !insertmacro StepvokeReportInstallerStage "extract-started"
   !macroend
 
   !macro customInstallExtractCompleted
-    !insertmacro RobinDoneReportInstallerStage "extract-completed"
+    !insertmacro StepvokeReportInstallerStage "extract-completed"
   !macroend
 
   !macro customInstallShortcutsStarted
-    !insertmacro RobinDoneReportInstallerStage "shortcuts-started"
+    !insertmacro StepvokeReportInstallerStage "shortcuts-started"
   !macroend
 
   !macro customInstallShortcutsCompleted
-    !insertmacro RobinDoneReportInstallerStage "shortcuts-completed"
+    !insertmacro StepvokeReportInstallerStage "shortcuts-completed"
   !macroend
 
-  Function RobinDoneDetectPreviousUninstallerCapabilities
-    StrCpy $RobinDonePreviousUninstallerSupportsManifest "0"
+  Function StepvokeDetectPreviousUninstallerCapabilities
+    StrCpy $StepvokePreviousUninstallerSupportsManifest "0"
     ; manifest 是卸载器能力标记：存在即表示旧卸载器会按清单选择性删除。
-    IfFileExists "$INSTDIR\${ROBINDONE_INSTALL_MANIFEST_NAME}" 0 robindonePreviousUninstallerCapabilityCheckNested
-      StrCpy $RobinDonePreviousUninstallerSupportsManifest "1"
+    IfFileExists "$INSTDIR\${STEPVOKE_INSTALL_MANIFEST_NAME}" 0 stepvokePreviousUninstallerCapabilityCheckNested
+      StrCpy $StepvokePreviousUninstallerSupportsManifest "1"
       Return
 
-    robindonePreviousUninstallerCapabilityCheckNested:
+    stepvokePreviousUninstallerCapabilityCheckNested:
       ; assisted installer 的目录页会在后续 instfilesPre 才补上 APP_FILENAME 子目录，提前兼容两种形态。
-      IfFileExists "$INSTDIR\${APP_FILENAME}\${ROBINDONE_INSTALL_MANIFEST_NAME}" 0 robindonePreviousUninstallerCapabilityDone
-        StrCpy $RobinDonePreviousUninstallerSupportsManifest "1"
+      IfFileExists "$INSTDIR\${APP_FILENAME}\${STEPVOKE_INSTALL_MANIFEST_NAME}" 0 stepvokePreviousUninstallerCapabilityDone
+        StrCpy $StepvokePreviousUninstallerSupportsManifest "1"
 
-    robindonePreviousUninstallerCapabilityDone:
+    stepvokePreviousUninstallerCapabilityDone:
   FunctionEnd
 
   !macro customUnInstallCheck
@@ -296,9 +296,9 @@
       ; 修复原因：静默自动更新无人值守，未设置 /SD 的模态框会一直等待用户点击，
       ; 使明确的退出码无法返回 electron-updater。静默时自动采用 IDOK，交互时仍显示提示。
       SetDetailsPrint listonly
-      DetailPrint "RobinDone: cleanup-failed exit-code=$R0"
-      Call RobinDoneShowUninstallerCleanupDetails
-      MessageBox MB_OK|MB_ICONSTOP "旧版本清理失败（错误码 $R0）。可能是文件被占用、权限不足或磁盘空间不足。详细日志：${ROBINDONE_UNINSTALLER_LOG_PATH}" /SD IDOK
+      DetailPrint "Stepvoke: cleanup-failed exit-code=$R0"
+      Call StepvokeShowUninstallerCleanupDetails
+      MessageBox MB_OK|MB_ICONSTOP "旧版本清理失败（错误码 $R0）。可能是文件被占用、权限不足或磁盘空间不足。详细日志：${STEPVOKE_UNINSTALLER_LOG_PATH}" /SD IDOK
       SetErrorLevel 2
       Quit
     ${endif}
@@ -311,38 +311,38 @@
   !macroend
 !endif
 
-!define ROBINDONE_INSTALL_DIR_BACK_BUTTON_WIDTH 180
+!define STEPVOKE_INSTALL_DIR_BACK_BUTTON_WIDTH 180
 
 !macro customHeader
   !ifndef BUILD_UNINSTALLER
     ; 修复原因：异步生成的 header 可能先 include 本文件，再注册 UAC 插件目录。
     ; 在 customHeader 展开函数，确保插件已注册；preInit 仍调用同一函数和真实 UAC 判据。
-    Function RobinDoneInitializeInstallerLog
+    Function StepvokeInitializeInstallerLog
       Push $R0
       Push $R1
       Push $R2
-      StrCpy $RobinDoneInstallerLogUnavailable ""
-      ${If} ${ROBINDONE_INSTALLER_IS_ELEVATED_INNER}
-        StrCpy $RobinDoneInstallerProcessRole "elevated-inner"
-        StrCpy $RobinDoneInstallerLogPath "${ROBINDONE_INSTALLER_ELEVATED_LOG_PATH}"
+      StrCpy $StepvokeInstallerLogUnavailable ""
+      ${If} ${STEPVOKE_INSTALLER_IS_ELEVATED_INNER}
+        StrCpy $StepvokeInstallerProcessRole "elevated-inner"
+        StrCpy $StepvokeInstallerLogPath "${STEPVOKE_INSTALLER_ELEVATED_LOG_PATH}"
       ${Else}
-        StrCpy $RobinDoneInstallerProcessRole "outer"
+        StrCpy $StepvokeInstallerProcessRole "outer"
         StrCpy $R0 $CMDLINE
         ClearErrors
         ${GetOptions} $R0 "/LOG=" $R1
-        IfErrors robindoneInstallerLogUseDefault
-        StrCmp $R1 "" robindoneInstallerLogUseDefault
-        StrCpy $RobinDoneInstallerLogPath $R1
-        Goto robindoneInstallerLogPathReady
-        robindoneInstallerLogUseDefault:
-          StrCpy $RobinDoneInstallerLogPath "${ROBINDONE_INSTALLER_DEFAULT_LOG_PATH}"
-        robindoneInstallerLogPathReady:
-          ${GetParent} $RobinDoneInstallerLogPath $R2
-          StrCmp $R2 "" robindoneInstallerLogInitialized
+        IfErrors stepvokeInstallerLogUseDefault
+        StrCmp $R1 "" stepvokeInstallerLogUseDefault
+        StrCpy $StepvokeInstallerLogPath $R1
+        Goto stepvokeInstallerLogPathReady
+        stepvokeInstallerLogUseDefault:
+          StrCpy $StepvokeInstallerLogPath "${STEPVOKE_INSTALLER_DEFAULT_LOG_PATH}"
+        stepvokeInstallerLogPathReady:
+          ${GetParent} $StepvokeInstallerLogPath $R2
+          StrCmp $R2 "" stepvokeInstallerLogInitialized
           CreateDirectory "$R2"
       ${EndIf}
-      robindoneInstallerLogInitialized:
-        !insertmacro RobinDoneReportInstallerStage "installer-process-started role=$RobinDoneInstallerProcessRole"
+      stepvokeInstallerLogInitialized:
+        !insertmacro StepvokeReportInstallerStage "installer-process-started role=$StepvokeInstallerProcessRole"
       Pop $R2
       Pop $R1
       Pop $R0
@@ -364,23 +364,23 @@
 !ifndef BUILD_UNINSTALLER
   ; 修复原因：electron-builder 会先编译卸载器，但快捷方式目标读取只在安装更新流程中调用。
   ; 若把函数带入卸载器，NSIS 会产生 6010 未引用告警，并在 /WX 下直接中断 Windows CI。
-  Function RobinDoneReadShortcutTarget
+  Function StepvokeReadShortcutTarget
     Exch $R9
     Push $R1
     Push $R2
 
     StrCpy $R2 ""
-    System::Call 'Kernel32::SetEnvironmentVariableW(w "ROBINDONE_SHORTCUT_PATH", w "$R9") i.R1'
-    StrCmp $R1 "0" robindoneReadShortcutTargetDone 0
+    System::Call 'Kernel32::SetEnvironmentVariableW(w "STEPVOKE_SHORTCUT_PATH", w "$R9") i.R1'
+    StrCmp $R1 "0" stepvokeReadShortcutTargetDone 0
 
-    nsExec::ExecToStack /TIMEOUT=5000 `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "[Console]::Out.Write(([Activator]::CreateInstance([type]::GetTypeFromProgID('WScript.Shell'))).CreateShortcut([Environment]::GetEnvironmentVariable('ROBINDONE_SHORTCUT_PATH')).TargetPath)"`
+    nsExec::ExecToStack /TIMEOUT=5000 `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "[Console]::Out.Write(([Activator]::CreateInstance([type]::GetTypeFromProgID('WScript.Shell'))).CreateShortcut([Environment]::GetEnvironmentVariable('STEPVOKE_SHORTCUT_PATH')).TargetPath)"`
     Pop $R1
     Pop $R2
-    StrCmp $R1 "0" robindoneReadShortcutTargetDone 0
+    StrCmp $R1 "0" stepvokeReadShortcutTargetDone 0
     StrCpy $R2 ""
 
-    robindoneReadShortcutTargetDone:
-      System::Call 'Kernel32::SetEnvironmentVariableW(w "ROBINDONE_SHORTCUT_PATH", p 0) i.R1'
+    stepvokeReadShortcutTargetDone:
+      System::Call 'Kernel32::SetEnvironmentVariableW(w "STEPVOKE_SHORTCUT_PATH", p 0) i.R1'
       StrCpy $R9 "$R2"
       Pop $R2
       Pop $R1
@@ -388,10 +388,10 @@
   FunctionEnd
 !endif
 
-!macro RobinDoneRepairShortcutIfNeeded SHORTCUT_PATH LABEL_PREFIX
+!macro StepvokeRepairShortcutIfNeeded SHORTCUT_PATH LABEL_PREFIX
   ${if} ${FileExists} "${SHORTCUT_PATH}"
     Push "${SHORTCUT_PATH}"
-    Call RobinDoneReadShortcutTarget
+    Call StepvokeReadShortcutTarget
     Pop $R0
     StrCmp $R0 "$appExe" ${LABEL_PREFIX}Done 0
 
@@ -414,16 +414,16 @@
 
 !macro customInstall
   !ifndef BUILD_UNINSTALLER
-    !insertmacro RobinDoneReportInstallerStage "install-finalization-started"
+    !insertmacro StepvokeReportInstallerStage "install-finalization-started"
   !endif
   ${if} ${isUpdated}
   ${orIf} $keepShortcuts == "true"
     !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT
-      !insertmacro RobinDoneRepairShortcutIfNeeded "$newStartMenuLink" robindoneStartMenuShortcutRepair
+      !insertmacro StepvokeRepairShortcutIfNeeded "$newStartMenuLink" stepvokeStartMenuShortcutRepair
     !endif
 
     !ifndef DO_NOT_CREATE_DESKTOP_SHORTCUT
-      !insertmacro RobinDoneRepairShortcutIfNeeded "$newDesktopLink" robindoneDesktopShortcutRepair
+      !insertmacro StepvokeRepairShortcutIfNeeded "$newDesktopLink" stepvokeDesktopShortcutRepair
     !endif
   ${endIf}
 
@@ -432,17 +432,17 @@
   ; assisted installer 完成页始终直接运行本次安装落盘的 exe。
   StrCpy $launchLink "$appExe"
   !ifndef BUILD_UNINSTALLER
-    !insertmacro RobinDoneReportInstallerStage "install-completed"
+    !insertmacro StepvokeReportInstallerStage "install-completed"
   !endif
 !macroend
 
 !macro customPageAfterChangeDir
-  Function RobinDoneResizeInstallDirBackButton
+  Function StepvokeResizeInstallDirBackButton
     GetDlgItem $1 $HWNDPARENT 3
-    StrCmp $1 0 robindoneResizeInstallDirBackButtonDone 0
+    StrCmp $1 0 stepvokeResizeInstallDirBackButtonDone 0
 
     System::Call "*(i 0, i 0, i 0, i 0) p.r2"
-    StrCmp $2 0 robindoneResizeInstallDirBackButtonDone 0
+    StrCmp $2 0 stepvokeResizeInstallDirBackButtonDone 0
     System::Call "user32::GetWindowRect(p r1, p r2)"
     System::Call "user32::MapWindowPoints(p 0, p $HWNDPARENT, p r2, i 2)"
     System::Call "*$2(i.r3,i.r4,i.r5,i.r6)"
@@ -450,88 +450,88 @@
 
     IntOp $7 $5 - $3
     IntOp $8 $6 - $4
-    IntCmp $7 ${ROBINDONE_INSTALL_DIR_BACK_BUTTON_WIDTH} robindoneResizeInstallDirBackButtonDone robindoneResizeInstallDirBackButtonResize robindoneResizeInstallDirBackButtonDone
+    IntCmp $7 ${STEPVOKE_INSTALL_DIR_BACK_BUTTON_WIDTH} stepvokeResizeInstallDirBackButtonDone stepvokeResizeInstallDirBackButtonResize stepvokeResizeInstallDirBackButtonDone
 
-    robindoneResizeInstallDirBackButtonResize:
+    stepvokeResizeInstallDirBackButtonResize:
       ; 修复原因：阻断页把“上一步”改成中文动作文案，NSIS 默认按钮宽度可能裁掉文字。
       ; 保持右边缘不动向左扩宽，避免和右侧“安装/取消”按钮重叠。
-      IntOp $3 $5 - ${ROBINDONE_INSTALL_DIR_BACK_BUTTON_WIDTH}
-      System::Call "user32::MoveWindow(p r1, i r3, i r4, i ${ROBINDONE_INSTALL_DIR_BACK_BUTTON_WIDTH}, i r8, i 1)"
+      IntOp $3 $5 - ${STEPVOKE_INSTALL_DIR_BACK_BUTTON_WIDTH}
+      System::Call "user32::MoveWindow(p r1, i r3, i r4, i ${STEPVOKE_INSTALL_DIR_BACK_BUTTON_WIDTH}, i r8, i 1)"
 
-    robindoneResizeInstallDirBackButtonDone:
+    stepvokeResizeInstallDirBackButtonDone:
   FunctionEnd
 
-  Function RobinDoneFindNestedDataDir
+  Function StepvokeFindNestedDataDir
     Exch $R9
     Push $0
     Push $1
 
     StrCpy $R2 ""
 
-    IfFileExists "$R9\.robindone\*.*" 0 +2
-      StrCpy $R2 "$R9\.robindone"
-    StrCmp $R2 "" 0 robindoneFindNestedDataDirDone
-    IfFileExists "$R9\.robindone" 0 robindoneFindNestedDataDirListChildren
-      StrCpy $R2 "$R9\.robindone"
-    StrCmp $R2 "" 0 robindoneFindNestedDataDirDone
+    IfFileExists "$R9\.stepvoke\*.*" 0 +2
+      StrCpy $R2 "$R9\.stepvoke"
+    StrCmp $R2 "" 0 stepvokeFindNestedDataDirDone
+    IfFileExists "$R9\.stepvoke" 0 stepvokeFindNestedDataDirListChildren
+      StrCpy $R2 "$R9\.stepvoke"
+    StrCmp $R2 "" 0 stepvokeFindNestedDataDirDone
 
-    robindoneFindNestedDataDirListChildren:
+    stepvokeFindNestedDataDirListChildren:
       FindFirst $0 $1 "$R9\*"
-      IfErrors robindoneFindNestedDataDirDone
+      IfErrors stepvokeFindNestedDataDirDone
 
-    robindoneFindNestedDataDirNext:
-      StrCmp $1 "" robindoneFindNestedDataDirClose
-      StrCmp $1 "." robindoneFindNestedDataDirContinue
-      StrCmp $1 ".." robindoneFindNestedDataDirContinue
-      IfFileExists "$R9\$1\*.*" 0 robindoneFindNestedDataDirContinue
+    stepvokeFindNestedDataDirNext:
+      StrCmp $1 "" stepvokeFindNestedDataDirClose
+      StrCmp $1 "." stepvokeFindNestedDataDirContinue
+      StrCmp $1 ".." stepvokeFindNestedDataDirContinue
+      IfFileExists "$R9\$1\*.*" 0 stepvokeFindNestedDataDirContinue
         Push "$R9\$1"
-        Call RobinDoneFindNestedDataDir
-        StrCmp $R2 "" robindoneFindNestedDataDirContinue robindoneFindNestedDataDirClose
+        Call StepvokeFindNestedDataDir
+        StrCmp $R2 "" stepvokeFindNestedDataDirContinue stepvokeFindNestedDataDirClose
 
-    robindoneFindNestedDataDirContinue:
+    stepvokeFindNestedDataDirContinue:
       FindNext $0 $1
-      IfErrors robindoneFindNestedDataDirClose
-      Goto robindoneFindNestedDataDirNext
+      IfErrors stepvokeFindNestedDataDirClose
+      Goto stepvokeFindNestedDataDirNext
 
-    robindoneFindNestedDataDirClose:
+    stepvokeFindNestedDataDirClose:
       FindClose $0
 
-    robindoneFindNestedDataDirDone:
+    stepvokeFindNestedDataDirDone:
       Pop $1
       Pop $0
       Pop $R9
   FunctionEnd
 
-  Function RobinDoneBlockInstallDirContainsData
-    Call RobinDoneDetectPreviousUninstallerCapabilities
-    StrCmp $RobinDonePreviousUninstallerSupportsManifest "1" robindoneInstallDirDataBlockSkip
+  Function StepvokeBlockInstallDirContainsData
+    Call StepvokeDetectPreviousUninstallerCapabilities
+    StrCmp $StepvokePreviousUninstallerSupportsManifest "1" stepvokeInstallDirDataBlockSkip
 
-    ; Bugfix: 用户可能把数据存储目录放进安装目录，Windows 更新覆盖安装目录时会清掉 .robindone。
+    ; Bugfix: 用户可能把数据存储目录放进安装目录，Windows 更新覆盖安装目录时会清掉 .stepvoke。
     ; assisted installer 会把不含应用名的选择目录补成 "$INSTDIR\${APP_FILENAME}"，所以这里按相同规则计算最终安装目录。
     ${StrContains} $R1 "${APP_FILENAME}" "$INSTDIR"
-    StrCmp $R1 "" 0 robindoneInstallDirDataBlockUseSelectedDir
+    StrCmp $R1 "" 0 stepvokeInstallDirDataBlockUseSelectedDir
     StrCpy $R0 "$INSTDIR\${APP_FILENAME}"
-    Goto robindoneInstallDirDataBlockCheckDir
+    Goto stepvokeInstallDirDataBlockCheckDir
 
-    robindoneInstallDirDataBlockUseSelectedDir:
+    stepvokeInstallDirDataBlockUseSelectedDir:
       StrCpy $R0 "$INSTDIR"
 
-    robindoneInstallDirDataBlockCheckDir:
-      ; 修复原因：旧阻断只检查最终安装目录直属的 .robindone，漏掉 data\.robindone 等子目录数据。
-      ; 安装器覆盖安装时会管理整个安装目录树，递归命中任意 .robindone 都必须阻断。
+    stepvokeInstallDirDataBlockCheckDir:
+      ; 修复原因：旧阻断只检查最终安装目录直属的 .stepvoke，漏掉 data\.stepvoke 等子目录数据。
+      ; 安装器覆盖安装时会管理整个安装目录树，递归命中任意 .stepvoke 都必须阻断。
       Push "$R0"
-      Call RobinDoneFindNestedDataDir
-      StrCmp $R2 "" robindoneInstallDirDataBlockSkip robindoneInstallDirDataBlockFound
+      Call StepvokeFindNestedDataDir
+      StrCmp $R2 "" stepvokeInstallDirDataBlockSkip stepvokeInstallDirDataBlockFound
 
-    robindoneInstallDirDataBlockFound:
-      IfSilent robindoneInstallDirDataBlockSilent
+    stepvokeInstallDirDataBlockFound:
+      IfSilent stepvokeInstallDirDataBlockSilent
 
-      !insertmacro MUI_HEADER_TEXT "需要修改安装目录" "当前安装目录或其子目录包含 RobinDone 数据目录"
+      !insertmacro MUI_HEADER_TEXT "需要修改安装目录" "当前安装目录或其子目录包含 Stepvoke 数据目录"
       nsDialogs::Create 1018
       Pop $0
-      StrCmp $0 error robindoneInstallDirDataBlockDialogFailed 0
+      StrCmp $0 error stepvokeInstallDirDataBlockDialogFailed 0
 
-      ${NSD_CreateLabel} 0u 0u 300u 44u "检测到该安装目录或其子目录中存在 .robindone 数据目录：$\r$\n$R2"
+      ${NSD_CreateLabel} 0u 0u 300u 44u "检测到该安装目录或其子目录中存在 .stepvoke 数据目录：$\r$\n$R2"
       Pop $1
       ${NSD_CreateLabel} 0u 54u 300u 70u "为避免历史会话和配置被安装器清理，请返回上一步选择其他安装目录。$\r$\n$\r$\n当前目录不能继续安装。"
       Pop $1
@@ -541,29 +541,29 @@
       GetDlgItem $1 $HWNDPARENT 3
       EnableWindow $1 1
       SendMessage $1 ${WM_SETTEXT} 0 "STR:重选目录"
-      Call RobinDoneResizeInstallDirBackButton
+      Call StepvokeResizeInstallDirBackButton
 
       nsDialogs::Show
       Return
 
-    robindoneInstallDirDataBlockDialogFailed:
-      MessageBox MB_OK|MB_ICONSTOP "检测到安装目录或其子目录中存在 .robindone 数据目录，安装已停止。请重新运行安装器并选择其他安装目录。"
+    stepvokeInstallDirDataBlockDialogFailed:
+      MessageBox MB_OK|MB_ICONSTOP "检测到安装目录或其子目录中存在 .stepvoke 数据目录，安装已停止。请重新运行安装器并选择其他安装目录。"
       SetErrorLevel 1
       Quit
 
-    robindoneInstallDirDataBlockSilent:
+    stepvokeInstallDirDataBlockSilent:
       SetErrorLevel 1
       Quit
 
-    robindoneInstallDirDataBlockSkip:
+    stepvokeInstallDirDataBlockSkip:
       Abort
   FunctionEnd
 
-  Function RobinDoneBlockInstallDirContainsDataLeave
+  Function StepvokeBlockInstallDirContainsDataLeave
     ; 修复原因：阻断页的下一步按钮已禁用，但自动化或系统快捷键仍可能触发下一页。
     ; leave 回调只处理继续前进的路径，这里强制留在当前页，确保用户只能返回修改安装目录。
     Abort
   FunctionEnd
 
-  Page custom RobinDoneBlockInstallDirContainsData RobinDoneBlockInstallDirContainsDataLeave
+  Page custom StepvokeBlockInstallDirContainsData StepvokeBlockInstallDirContainsDataLeave
 !macroend

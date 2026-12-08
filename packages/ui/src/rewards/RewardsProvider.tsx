@@ -7,10 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { buildRewardsUrl, resolveRewardsOrigin, ROBINDONE_ENV } from "@robindone/shared";
+import { buildRewardsUrl, resolveRewardsOrigin, STEPVOKE_ENV } from "@stepvoke/shared";
 import { usePlatform } from "@/hooks/usePlatform.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
-import { useRobinDoneStore } from "@/store/StoreProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeStore } from "@/store/StoreProvider.js";
 import { resolveTheme } from "@/useTheme.js";
 import { RewardsWebview } from "@/rewards/RewardsWebview.js";
 import { logger } from "@/logger.js";
@@ -20,11 +20,11 @@ export const useOpenRewards = () => useContext(RewardsContext);
 export function RewardsProvider({ children, desktop }: { children: ReactNode; desktop: boolean }) {
   const [opened, setOpened] = useState(false);
   const platform = usePlatform();
-  const { locale } = useRobinDoneIntl();
-  const theme = useRobinDoneStore((s) => s.theme);
-  const user = useRobinDoneStore((s) => s.user);
-  const loginAttempt = useRobinDoneStore((s) => s.loginEntryAttempt);
-  const requestLogin = useRobinDoneStore((s) => s.requestLoginEntry);
+  const { locale } = useStepvokeIntl();
+  const theme = useStepvokeStore((s) => s.theme);
+  const user = useStepvokeStore((s) => s.user);
+  const loginAttempt = useStepvokeStore((s) => s.loginEntryAttempt);
+  const requestLogin = useStepvokeStore((s) => s.requestLoginEntry);
   // 登录后营销实例会重建；续接意图由窗口级 Provider 持有，不能挂在旧 controller 上。
   const pendingLogin = useRef<number | null>(null);
   const openPage = useCallback(async () => {
@@ -32,7 +32,7 @@ export function RewardsProvider({ children, desktop }: { children: ReactNode; de
     else
       await platform.openExternal(
         buildRewardsUrl(
-          resolveRewardsOrigin({ env: ROBINDONE_ENV }),
+          resolveRewardsOrigin({ env: STEPVOKE_ENV }),
           locale,
           resolveTheme(theme) === "dark" ? "zai-dark" : "zai-light",
         ),

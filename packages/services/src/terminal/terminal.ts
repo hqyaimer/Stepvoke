@@ -1,5 +1,5 @@
-import type { Event } from "@robindone/rpc";
-import { ServiceChannels } from "@robindone/shared";
+import type { Event } from "@stepvoke/rpc";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 import type { TerminalFontFamilySource, TerminalThemeProfile } from "./terminalProfile.js";
 

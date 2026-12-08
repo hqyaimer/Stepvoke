@@ -1,103 +1,103 @@
 // 平台能力面收敛：设置页「插件管理」的薄服务接口。
 //
-// 背景：pluginManagementStore / usePluginUninstall 过去直接注入 IRobinDoneAgentService，
+// 背景：pluginManagementStore / usePluginUninstall 过去直接注入 IStepvokeAgentService，
 // UI 层因此散布 13 个 plugins/* 旧协议词的消费点。收敛为独立薄 service 后，UI 只依赖
 // 本接口；plugins/* 词表的 host 侧消费点收拢到 pluginManagementService 一处（插件的
-// 事实源在 robindone-cli 进程，服务实现仍经 agent 协议往返——plugins 词表的收口归属
+// 事实源在 stepvoke-cli 进程，服务实现仍经 agent 协议往返——plugins 词表的收口归属
 // 插件能力面自身的协议演进，不在会话 v4 词表范围内）。
 // 注意与既有 IPluginsService（已 retired 的 marketplace pluginStore 通道）区分：
 // 那套接口按 pluginName+marketplace 寻址且方法语义过时，不复用避免签名冲突。
-import type { Event } from "@robindone/rpc";
+import type { Event } from "@stepvoke/rpc";
 import type {
-  RobinDonePluginOperationProgressNotification,
-  RobinDonePluginsConfigureResult,
-  RobinDonePluginsCancelOperationResult,
-  RobinDonePluginsDescribeResult,
-  RobinDonePluginsInstallResult,
-  RobinDonePluginsListResult,
-  RobinDonePluginsMarketplaceMutationResult,
-  RobinDonePluginsOverviewResult,
-  RobinDonePluginsReferenceCatalogResult,
-  RobinDonePluginsRestoreBuiltinResult,
-  RobinDonePluginsSetEnabledResult,
-  RobinDonePluginsUninstallResult,
-  RobinDonePluginsValidateResult,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+  StepvokePluginOperationProgressNotification,
+  StepvokePluginsConfigureResult,
+  StepvokePluginsCancelOperationResult,
+  StepvokePluginsDescribeResult,
+  StepvokePluginsInstallResult,
+  StepvokePluginsListResult,
+  StepvokePluginsMarketplaceMutationResult,
+  StepvokePluginsOverviewResult,
+  StepvokePluginsReferenceCatalogResult,
+  StepvokePluginsRestoreBuiltinResult,
+  StepvokePluginsSetEnabledResult,
+  StepvokePluginsUninstallResult,
+  StepvokePluginsValidateResult,
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 import type {
-  RobinDoneAgentAddPluginMarketplaceParams,
-  RobinDoneAgentConfigurePluginParams,
-  RobinDoneAgentCancelPluginOperationParams,
-  RobinDoneAgentDescribePluginParams,
-  RobinDoneAgentInstallPluginParams,
-  RobinDoneAgentPluginReferenceCatalogParams,
-  RobinDoneAgentResolveSuggestedPluginReferenceParams,
-  RobinDoneAgentResetPluginConfigParams,
-  RobinDoneAgentPluginViewParams,
-  RobinDoneAgentRemovePluginMarketplaceParams,
-  RobinDoneAgentRestoreBuiltinPluginParams,
-  RobinDoneAgentSetPluginEnabledParams,
-  RobinDoneAgentUninstallPluginParams,
-  RobinDoneAgentUpdatePluginMarketplaceParams,
-  RobinDoneAgentUpdatePluginParams,
-  RobinDoneAgentValidatePluginParams,
-} from "../robindone-agent/robindoneAgentPluginParams.js";
+  StepvokeAgentAddPluginMarketplaceParams,
+  StepvokeAgentConfigurePluginParams,
+  StepvokeAgentCancelPluginOperationParams,
+  StepvokeAgentDescribePluginParams,
+  StepvokeAgentInstallPluginParams,
+  StepvokeAgentPluginReferenceCatalogParams,
+  StepvokeAgentResolveSuggestedPluginReferenceParams,
+  StepvokeAgentResetPluginConfigParams,
+  StepvokeAgentPluginViewParams,
+  StepvokeAgentRemovePluginMarketplaceParams,
+  StepvokeAgentRestoreBuiltinPluginParams,
+  StepvokeAgentSetPluginEnabledParams,
+  StepvokeAgentUninstallPluginParams,
+  StepvokeAgentUpdatePluginMarketplaceParams,
+  StepvokeAgentUpdatePluginParams,
+  StepvokeAgentValidatePluginParams,
+} from "../stepvoke-agent/stepvokeAgentPluginParams.js";
 
 export interface IPluginManagementService {
-  listPlugins(params: RobinDoneAgentPluginViewParams): Promise<RobinDonePluginsListResult>;
+  listPlugins(params: StepvokeAgentPluginViewParams): Promise<StepvokePluginsListResult>;
   /**
    * Plugin 对话引用 catalog：
    * 带 sessionId → session-owned 冻结 catalog；不带 → workspace 当前 catalog。
    * 实现路由到 workspace 级 agent client，不走插件管理独立进程。
    */
   getPluginReferenceCatalog(
-    params: RobinDoneAgentPluginReferenceCatalogParams,
-  ): Promise<RobinDonePluginsReferenceCatalogResult>;
+    params: StepvokeAgentPluginReferenceCatalogParams,
+  ): Promise<StepvokePluginsReferenceCatalogResult>;
   resolveSuggestedPluginReference(
-    params: RobinDoneAgentResolveSuggestedPluginReferenceParams,
-  ): Promise<import("@robindone/shared").RobinDonePluginsResolveSuggestedReferenceResult>;
+    params: StepvokeAgentResolveSuggestedPluginReferenceParams,
+  ): Promise<import("@stepvoke/shared").StepvokePluginsResolveSuggestedReferenceResult>;
   onDynamicPluginOperationProgress(
     operationId: string,
-  ): Event<RobinDonePluginOperationProgressNotification>;
+  ): Event<StepvokePluginOperationProgressNotification>;
   getPluginsOverview(
-    params: RobinDoneAgentPluginViewParams,
-  ): Promise<RobinDonePluginsOverviewResult>;
+    params: StepvokeAgentPluginViewParams,
+  ): Promise<StepvokePluginsOverviewResult>;
   addPluginMarketplace(
-    params: RobinDoneAgentAddPluginMarketplaceParams,
-  ): Promise<RobinDonePluginsMarketplaceMutationResult>;
+    params: StepvokeAgentAddPluginMarketplaceParams,
+  ): Promise<StepvokePluginsMarketplaceMutationResult>;
   removePluginMarketplace(
-    params: RobinDoneAgentRemovePluginMarketplaceParams,
-  ): Promise<RobinDonePluginsMarketplaceMutationResult>;
+    params: StepvokeAgentRemovePluginMarketplaceParams,
+  ): Promise<StepvokePluginsMarketplaceMutationResult>;
   updatePluginMarketplace(
-    params: RobinDoneAgentUpdatePluginMarketplaceParams,
-  ): Promise<RobinDonePluginsMarketplaceMutationResult>;
-  installPlugin(params: RobinDoneAgentInstallPluginParams): Promise<RobinDonePluginsInstallResult>;
+    params: StepvokeAgentUpdatePluginMarketplaceParams,
+  ): Promise<StepvokePluginsMarketplaceMutationResult>;
+  installPlugin(params: StepvokeAgentInstallPluginParams): Promise<StepvokePluginsInstallResult>;
   cancelPluginOperation(
-    params: RobinDoneAgentCancelPluginOperationParams,
-  ): Promise<RobinDonePluginsCancelOperationResult>;
+    params: StepvokeAgentCancelPluginOperationParams,
+  ): Promise<StepvokePluginsCancelOperationResult>;
   uninstallPlugin(
-    params: RobinDoneAgentUninstallPluginParams,
-  ): Promise<RobinDonePluginsUninstallResult>;
-  updatePlugin(params: RobinDoneAgentUpdatePluginParams): Promise<RobinDonePluginsInstallResult>;
+    params: StepvokeAgentUninstallPluginParams,
+  ): Promise<StepvokePluginsUninstallResult>;
+  updatePlugin(params: StepvokeAgentUpdatePluginParams): Promise<StepvokePluginsInstallResult>;
   restoreBuiltinPlugin(
-    params: RobinDoneAgentRestoreBuiltinPluginParams,
-  ): Promise<RobinDonePluginsRestoreBuiltinResult>;
+    params: StepvokeAgentRestoreBuiltinPluginParams,
+  ): Promise<StepvokePluginsRestoreBuiltinResult>;
   configurePlugin(
-    params: RobinDoneAgentConfigurePluginParams,
-  ): Promise<RobinDonePluginsConfigureResult>;
+    params: StepvokeAgentConfigurePluginParams,
+  ): Promise<StepvokePluginsConfigureResult>;
   resetPluginConfig(
-    params: RobinDoneAgentResetPluginConfigParams,
-  ): Promise<RobinDonePluginsConfigureResult>;
+    params: StepvokeAgentResetPluginConfigParams,
+  ): Promise<StepvokePluginsConfigureResult>;
   validatePlugin(
-    params: RobinDoneAgentValidatePluginParams,
-  ): Promise<RobinDonePluginsValidateResult>;
+    params: StepvokeAgentValidatePluginParams,
+  ): Promise<StepvokePluginsValidateResult>;
   describePlugin(
-    params: RobinDoneAgentDescribePluginParams,
-  ): Promise<RobinDonePluginsDescribeResult>;
+    params: StepvokeAgentDescribePluginParams,
+  ): Promise<StepvokePluginsDescribeResult>;
   setPluginEnabled(
-    params: RobinDoneAgentSetPluginEnabledParams,
-  ): Promise<RobinDonePluginsSetEnabledResult>;
+    params: StepvokeAgentSetPluginEnabledParams,
+  ): Promise<StepvokePluginsSetEnabledResult>;
 }
 
 export const IPluginManagementService = createServiceDescriptor<IPluginManagementService>(
@@ -107,7 +107,7 @@ export const IPluginManagementService = createServiceDescriptor<IPluginManagemen
 /** 入口只附加观测上下文；RPC 方法由 Proxy 动态提供，不能通过对象展开复制。 */
 export function withPluginTelemetry(
   service: IPluginManagementService,
-  telemetry: NonNullable<RobinDoneAgentInstallPluginParams["telemetry"]>,
+  telemetry: NonNullable<StepvokeAgentInstallPluginParams["telemetry"]>,
 ): IPluginManagementService {
   const mutations = new Set<PropertyKey>([
     "addPluginMarketplace",
@@ -126,7 +126,7 @@ export function withPluginTelemetry(
       const method = Reflect.get(target, property, target);
       if (typeof method !== "function") return method;
       if (!mutations.has(property)) return method.bind(target);
-      return (params: RobinDoneAgentInstallPluginParams) =>
+      return (params: StepvokeAgentInstallPluginParams) =>
         method.call(target, { ...params, telemetry });
     },
   });

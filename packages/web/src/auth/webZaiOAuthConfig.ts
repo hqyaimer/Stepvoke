@@ -1,9 +1,9 @@
 import type { WebZaiOAuthProviderConfig } from "./zaiWebOAuthProvider.js";
 import {
-  buildRobinDoneEndpointUrls,
-  DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
+  buildStepvokeEndpointUrls,
+  DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
   resolveBigModelApiOrigin,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 interface WebImportMetaEnv {
   VITE_DEV_ORIGIN?: string;
@@ -11,8 +11,8 @@ interface WebImportMetaEnv {
   VITE_ZAI_OAUTH_ORIGIN?: string;
   VITE_BIGMODEL_OAUTH_ORIGIN?: string;
   VITE_BIGMODEL_OAUTH_APP_ID?: string;
-  VITE_ROBINDONE_BASE_URL?: string;
-  VITE_ROBINDONE_ENDPOINT_ORIGIN?: string;
+  VITE_STEPVOKE_BASE_URL?: string;
+  VITE_STEPVOKE_ENDPOINT_ORIGIN?: string;
   VITE_WEB_REMOTE_ALLOW_DEV_RETURN_TO?: string;
 }
 
@@ -44,10 +44,10 @@ function buildBigModelAuthorizeUrl(origin: string | undefined): string {
 
 export function createWebZaiOAuthConfig(env: WebImportMetaEnv = {}): WebZaiOAuthConfig {
   const devOrigin = env.VITE_DEV_ORIGIN?.trim().replace(/\/$/, "");
-  const robindoneEndpointUrls = buildRobinDoneEndpointUrls(
-    env.VITE_ROBINDONE_BASE_URL?.trim() ||
-      env.VITE_ROBINDONE_ENDPOINT_ORIGIN?.trim() ||
-      DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
+  const stepvokeEndpointUrls = buildStepvokeEndpointUrls(
+    env.VITE_STEPVOKE_BASE_URL?.trim() ||
+      env.VITE_STEPVOKE_ENDPOINT_ORIGIN?.trim() ||
+      DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
   );
 
   return {
@@ -57,10 +57,10 @@ export function createWebZaiOAuthConfig(env: WebImportMetaEnv = {}): WebZaiOAuth
     // client_id 会出现在授权 URL 中，属于公开配置；这里允许 VITE_ 注入，但不能放 secret/token。
     clientId: env.VITE_ZAI_OAUTH_CLIENT_ID?.trim() || "client_P8X5CMWmlaRO9gyO-KSqtg",
     bigmodelAuthorizeUrl: buildBigModelAuthorizeUrl(env.VITE_BIGMODEL_OAUTH_ORIGIN),
-    // BigModel 用 appId 而不是 client_id，且默认值就是桌面端在用的 "robindone"。
-    bigmodelAppId: env.VITE_BIGMODEL_OAUTH_APP_ID?.trim() || "robindone",
-    redirectUri: robindoneEndpointUrls.webRemoteCallbackUrl,
-    shareRedirectUri: robindoneEndpointUrls.webShareCallbackUrl,
+    // BigModel 用 appId 而不是 client_id，且默认值就是桌面端在用的 "stepvoke"。
+    bigmodelAppId: env.VITE_BIGMODEL_OAUTH_APP_ID?.trim() || "stepvoke",
+    redirectUri: stepvokeEndpointUrls.webRemoteCallbackUrl,
+    shareRedirectUri: stepvokeEndpointUrls.webShareCallbackUrl,
     ...(devOrigin ? { devOrigin } : {}),
     allowDevReturnToRedirect: env.VITE_WEB_REMOTE_ALLOW_DEV_RETURN_TO === "true",
   };

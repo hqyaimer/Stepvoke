@@ -1,4 +1,4 @@
-import type { RobinDoneAutomationScheduleRule } from "@robindone/shared";
+import type { StepvokeAutomationScheduleRule } from "@stepvoke/shared";
 import {
   describeCron,
   describeCronBuilder,
@@ -6,7 +6,7 @@ import {
   type IntlLike,
 } from "@/settings/automationFormat.js";
 
-function scheduleRuleToBuilder(rule: RobinDoneAutomationScheduleRule): CronBuilderState {
+function scheduleRuleToBuilder(rule: StepvokeAutomationScheduleRule): CronBuilderState {
   return {
     frequency: "custom",
     hour: rule.hour,
@@ -27,7 +27,7 @@ function scheduleRuleToBuilder(rule: RobinDoneAutomationScheduleRule): CronBuild
 export function describeAutomationCardSchedule(
   automation: {
     cronExpr: string;
-    scheduleRule?: RobinDoneAutomationScheduleRule;
+    scheduleRule?: StepvokeAutomationScheduleRule;
     recurring?: boolean;
     maxRuns?: number;
   },

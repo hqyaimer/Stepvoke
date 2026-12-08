@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import {
   EMPTY_SCROLL_MASK_STATE,
   getVerticalScrollMaskStyle,
@@ -152,7 +152,7 @@ function CuaGroupChildren({
 }
 
 export function CuaGroupToolCallBlock(context: CuaGroupRenderProps) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const { toolCall, childToolCalls } = context.toolCallNode;
   const events: readonly ConversationCuaGroupEvent[] =
     context.events ??

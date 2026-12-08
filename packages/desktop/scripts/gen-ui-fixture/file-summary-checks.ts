@@ -45,7 +45,7 @@ export async function checkFileSummary(
       );
       assert.equal(
         await win.webContents.executeJavaScript(
-          "document.querySelectorAll('#file-preview-cards [data-robindone-stream-animate]').length",
+          "document.querySelectorAll('#file-preview-cards [data-stepvoke-stream-animate]').length",
         ),
         1,
       );

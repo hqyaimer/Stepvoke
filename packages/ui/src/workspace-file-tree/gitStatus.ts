@@ -1,4 +1,4 @@
-import type { IGitService } from "@robindone/services";
+import type { IGitService } from "@stepvoke/services";
 import {
   buildWorkspaceFileGitStatusByPath,
   isWorkspaceFileTreeGitStatusAvailable,

@@ -7,7 +7,7 @@ import type { ServiceLogger } from "../logger/serviceLogger.js";
 /**
  * workspace 文件搜索忽略的单一真相源。
  *
- * `.robindoneignore`（workspace root，gitignore 语法）是搜索索引的唯一规则文件：
+ * `.stepvokeignore`（workspace root，gitignore 语法）是搜索索引的唯一规则文件：
  * 自动创建暂时停用：文件不存在时仅在内存中使用 root `.gitignore` + 默认排除规则；
  * 之后 `.gitignore` 的变化不再影响搜索，用户通过设置页编辑或「从 .gitignore 重新同步」。
  *
@@ -16,7 +16,19 @@ import type { ServiceLogger } from "../logger/serviceLogger.js";
  * `**` 跨层、目录后缀 `/`、字符类与转义。禁止在本仓库手写 gitignore 解析。
  */
 
-export const WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME = ".robindoneignore";
+export const WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME = ".stepvokeignore";
+/**
+ * 改名读兼容（specs/rename-stepvoke-migration.md §4.4）：上一代版本在用户项目根写下的规则文件
+ * （更早一代是 `.robinrunignore`）。**冻结区**——历史值，不随改名 sweep 改动。
+ * 读路径「当前名优先、历史代由近及远回退」；写路径只写当前名（与 artifact URI 同规：读双认、
+ * 只写新值）。不回退的后果：用户定制过的搜索忽略规则被静默忽略，整仓扫描行为回到默认。
+ */
+const LEGACY_IGNORE_FILE_NAMES = [".robindoneignore", ".robinrunignore"];
+/** 全部规则文件名（含历史代），用于把规则文件自身排除出搜索索引。 */
+export const WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAMES: readonly string[] = [
+  WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME,
+  ...LEGACY_IGNORE_FILE_NAMES,
+];
 const GITIGNORE_FILE_NAME = ".gitignore";
 
 type WorkspaceFileIgnoreLogger = Pick<ServiceLogger, "info" | "warn">;
@@ -36,7 +48,7 @@ export interface WorkspaceFileSearchIgnoreRules {
 
 export interface WorkspaceFileSearchIgnoreContent {
   content: string;
-  /** file：.robindoneignore 已存在；template：尚未创建，content 是保存后将落盘的初始内容预览。 */
+  /** file：.stepvokeignore 已存在；template：尚未创建，content 是保存后将落盘的初始内容预览。 */
   source: "file" | "template";
 }
 
@@ -77,8 +89,8 @@ const BUILTIN_IGNORE_LINES = [
 ];
 
 const TEMPLATE_HEADER = [
-  "# RobinDone 工作区文件搜索忽略规则（.robindoneignore）",
-  "# 语法与 .gitignore 一致，只影响 RobinDone 的 @ 文件候选 / Command Center / 文件树搜索，",
+  "# Stepvoke 工作区文件搜索忽略规则（.stepvokeignore）",
+  "# 语法与 .gitignore 一致，只影响 Stepvoke 的 @ 文件候选 / Command Center / 文件树搜索，",
   "# 不影响文件树浏览、上传或 Agent 文件访问。",
   "# 修改 .gitignore 不会自动同步到本文件；可在设置页「从 .gitignore 同步」。",
   "",
@@ -93,7 +105,7 @@ const TEMPLATE_HEADER = [
 export const WORKSPACE_FILE_SEARCH_IGNORE_SYNC_MARKER =
   "# ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====";
 export const WORKSPACE_FILE_SEARCH_IGNORE_DEFAULTS_MARKER =
-  "# ----- ↑ 以上为 RobinDone 默认排除规则（自定义规则请写在本行下方，不会被同步/恢复改动）-----";
+  "# ----- ↑ 以上为 Stepvoke 默认排除规则（自定义规则请写在本行下方，不会被同步/恢复改动）-----";
 
 const CUSTOM_SECTION_HINT = "# 自定义规则写在下方（本行提示可删除）";
 
@@ -123,7 +135,7 @@ function buildBuiltinDefaultsSection(gitignoreContent: string | null): string {
 }
 
 /**
- * 构建 `.robindoneignore` 初始内容：.gitignore 规则拷贝 + 双标记分区（默认排除段 / 自定义区）。
+ * 构建 `.stepvokeignore` 初始内容：.gitignore 规则拷贝 + 双标记分区（默认排除段 / 自定义区）。
  * 附加默认段是行为兼容要求：.gitignore 未声明 node_modules 等目录的仓库若仅严格拷贝，
  * 依赖目录会被整棵放开扫描（再次出现全仓扫描的性能问题）；默认段随文件
  * 交给用户编辑，删除即放开，维持"单一真相源、无代码级并集"的承诺。
@@ -257,6 +269,26 @@ async function readOptionalFile(path: string): Promise<string | null> {
   }
 }
 
+/** 当前名优先、历史代由近及远回退；返回实际存在的规则文件路径（都不存在时为当前名路径）。 */
+export async function resolveWorkspaceFileSearchIgnoreFilePath(rootPath: string): Promise<string> {
+  for (const fileName of WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAMES) {
+    const path = resolve(rootPath, fileName);
+    if ((await readOptionalFile(path).catch(() => null)) !== null) return path;
+  }
+  return resolve(rootPath, WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME);
+}
+
+async function readWorkspaceFileSearchIgnoreFile(
+  rootPath: string,
+): Promise<{ path: string; content: string } | null> {
+  for (const fileName of WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAMES) {
+    const path = resolve(rootPath, fileName);
+    const content = await readOptionalFile(path);
+    if (content !== null) return { path, content };
+  }
+  return null;
+}
+
 /**
  * 原子写：目标目录内写临时文件（flush + close）后 rename 替换，参照
  * workspace-hook-mutation.ts 的模式，保证 Runtime/设置页不会观察到半截规则文件。
@@ -283,7 +315,7 @@ async function atomicWriteIgnoreFile(path: string, content: string): Promise<voi
 }
 
 /**
- * 扫描前加载 `.robindoneignore` 规则；自动创建暂时注释停用：
+ * 扫描前加载 `.stepvokeignore` 规则；自动创建暂时注释停用：
  * 文件不存在 → 内存使用 .gitignore + 默认排除规则，不落盘；
  * 读取失败（权限等）→ 内存使用 .gitignore 内容 → 再失败用内置默认规则。
  * 任何降级只 warn 一次，绝不让 @ 面板因规则文件不可用而扫描失败。
@@ -292,8 +324,6 @@ export async function loadWorkspaceFileSearchIgnoreRules(
   rootPath: string,
   logger?: WorkspaceFileIgnoreLogger,
 ): Promise<WorkspaceFileSearchIgnoreRules> {
-  const ignorePath = resolve(rootPath, WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME);
-
   const degradeToInMemory = async (
     reason: string,
     error: unknown,
@@ -320,14 +350,14 @@ export async function loadWorkspaceFileSearchIgnoreRules(
     };
   };
 
-  let existing: string | null;
+  let existing: { path: string; content: string } | null;
   try {
-    existing = await readOptionalFile(ignorePath);
+    existing = await readWorkspaceFileSearchIgnoreFile(rootPath);
   } catch (error) {
-    return degradeToInMemory(`读取 ${WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME} 失败`, error);
+    return degradeToInMemory("读取工作区搜索忽略规则文件失败", error);
   }
   if (existing !== null) {
-    return { matcher: buildIgnoreMatcher(existing), source: "file" };
+    return { matcher: buildIgnoreMatcher(existing.content), source: "file" };
   }
 
   const gitignoreContent = await readOptionalFile(resolve(rootPath, GITIGNORE_FILE_NAME)).catch(
@@ -382,14 +412,13 @@ export function isWorkspaceFileSearchPathIgnored(
     : rules.matcher.ignores(relativePath);
 }
 
-/** 设置页读取：文件不存在时返回初始内容预览（source: template），不落盘。 */
+/** 设置页读取：文件不存在时返回初始内容预览（source: template），不落盘。读路径含历史代回退。 */
 export async function readWorkspaceFileSearchIgnore(
   rootPath: string,
 ): Promise<WorkspaceFileSearchIgnoreContent> {
-  const ignorePath = resolve(rootPath, WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME);
-  const existing = await readOptionalFile(ignorePath);
+  const existing = await readWorkspaceFileSearchIgnoreFile(rootPath);
   if (existing !== null) {
-    return { content: existing, source: "file" };
+    return { content: existing.content, source: "file" };
   }
   const gitignoreContent = await readOptionalFile(resolve(rootPath, GITIGNORE_FILE_NAME)).catch(
     () => null,
@@ -411,8 +440,8 @@ export async function transformWorkspaceFileSearchIgnore(
   rootPath: string,
   transform: WorkspaceFileSearchIgnoreTransform,
 ): Promise<{ content: string }> {
-  const ignorePath = resolve(rootPath, WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME);
-  const existing = await readOptionalFile(ignorePath).catch(() => null);
+  // 读历史代规则文件（回退），但结果由调用方保存到当前名文件（见 writeWorkspaceFileSearchIgnore）。
+  const existing = (await readWorkspaceFileSearchIgnoreFile(rootPath).catch(() => null))?.content ?? null;
   const gitignoreContent = await readOptionalFile(resolve(rootPath, GITIGNORE_FILE_NAME)).catch(
     () => null,
   );
@@ -424,7 +453,7 @@ export async function transformWorkspaceFileSearchIgnore(
   return { content };
 }
 
-/** 设置页保存：原子写整个文件，下次扫描读取即为新内容。 */
+/** 设置页保存：原子写整个文件，下次扫描读取即为新内容。只写当前名（历史代文件原地保留、随即被当前名遮蔽）。 */
 export async function writeWorkspaceFileSearchIgnore(
   rootPath: string,
   content: string,

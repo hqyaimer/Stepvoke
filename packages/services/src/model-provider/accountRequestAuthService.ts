@@ -4,7 +4,7 @@ import type {
   AccountRequestAuthMaterial,
   AccountRequestAuthResolver,
 } from "./accountProviderRequestAuthService.js";
-import type { RobinDoneAccountAccess, RobinDoneProviderAccountAccess } from "@robindone/shared";
+import type { StepvokeAccountAccess, StepvokeProviderAccountAccess } from "@stepvoke/shared";
 
 /**
  * 请求期 Account 鉴权边界。
@@ -14,8 +14,8 @@ import type { RobinDoneAccountAccess, RobinDoneProviderAccountAccess } from "@ro
  */
 export interface IAccountRequestAuthService {
   resolveAccessCurrent(
-    access: RobinDoneProviderAccountAccess,
-  ): Promise<RobinDoneAccountAccess | null>;
+    access: StepvokeProviderAccountAccess,
+  ): Promise<StepvokeAccountAccess | null>;
   resolveCurrent(input: AccountRequestAuthInput): Promise<AccountRequestAuthMaterial>;
   assertCurrent(input: AccountAccessIdentityInput): Promise<void>;
 }

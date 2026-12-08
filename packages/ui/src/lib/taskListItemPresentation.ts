@@ -1,8 +1,8 @@
-import type { RobinDoneTaskMeta } from "@robindone/shared";
+import type { StepvokeTaskMeta } from "@stepvoke/shared";
 import type { TaskListRowActivity } from "@/v4/taskListRowActivity.js";
 
 export function deriveTaskLeadingIndicator(
-  task: RobinDoneTaskMeta,
+  task: StepvokeTaskMeta,
   activity: TaskListRowActivity | null,
 ): "error" | "unread" | "loading" | "none" {
   if (activity?.phase === "error") {

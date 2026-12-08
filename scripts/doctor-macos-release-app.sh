@@ -2,31 +2,31 @@
 
 set -euo pipefail
 
-APP_PATH="${1:-${ROBINDONE_MACOS_RELEASE_APP_PATH:-/Applications/RobinDone.app}}"
-ROBINDONE_HOME_DIR="${ROBINDONE_HOME:-${HOME:+$HOME/.robindone}}"
-CUA_HELPER_INSTALL_VARIANT="${ROBINDONE_CUA_HELPER_INSTALL_VARIANT:-}"
-# 安装包身份与后端环境分轴：ROBINDONE_PREVIEW_IDENTITY=1 让生产后端的构建仍是 RobinDone Preview。
-# 只认 "1"，与 CI workflow / release 门的精确比较同一套语义（其它拼写由 resolve_robindone_env 拒绝）。
+APP_PATH="${1:-${STEPVOKE_MACOS_RELEASE_APP_PATH:-/Applications/Stepvoke.app}}"
+STEPVOKE_HOME_DIR="${STEPVOKE_HOME:-${HOME:+$HOME/.stepvoke}}"
+CUA_HELPER_INSTALL_VARIANT="${STEPVOKE_CUA_HELPER_INSTALL_VARIANT:-}"
+# 安装包身份与后端环境分轴：STEPVOKE_PREVIEW_IDENTITY=1 让生产后端的构建仍是 Stepvoke Preview。
+# 只认 "1"，与 CI workflow / release 门的精确比较同一套语义（其它拼写由 resolve_stepvoke_env 拒绝）。
 is_preview_identity_requested() {
-  [[ "${ROBINDONE_PREVIEW_IDENTITY:-}" = "1" ]]
+  [[ "${STEPVOKE_PREVIEW_IDENTITY:-}" = "1" ]]
 }
-if [ -z "$CUA_HELPER_INSTALL_VARIANT" ] && { [ "${ROBINDONE_ENV:-production}" = "test" ] || is_preview_identity_requested; }; then
+if [ -z "$CUA_HELPER_INSTALL_VARIANT" ] && { [ "${STEPVOKE_ENV:-production}" = "test" ] || is_preview_identity_requested; }; then
   CUA_HELPER_INSTALL_VARIANT="preview"
 fi
 if [ -n "$CUA_HELPER_INSTALL_VARIANT" ] && [[ ! "$CUA_HELPER_INSTALL_VARIANT" =~ ^[A-Za-z0-9_-]+$ ]]; then
-  echo "[macos-release-doctor] invalid ROBINDONE_CUA_HELPER_INSTALL_VARIANT: $CUA_HELPER_INSTALL_VARIANT" >&2
+  echo "[macos-release-doctor] invalid STEPVOKE_CUA_HELPER_INSTALL_VARIANT: $CUA_HELPER_INSTALL_VARIANT" >&2
   exit 1
 fi
 CUA_HELPER_INSTALL_SUBDIR="${CUA_HELPER_INSTALL_VARIANT:+$CUA_HELPER_INSTALL_VARIANT/}"
 # Shell cannot import producer TS constants. macosReleaseAppDoctor.test.ts locks these literals to
-# @robindone/robindone-cua/broker/helperConstants so a future producer rename fails loudly.
-ROBINDONE_HOME_HELPER_APP_PATH="${ROBINDONE_HOME_DIR:+$ROBINDONE_HOME_DIR/computer-use/${CUA_HELPER_INSTALL_SUBDIR}RobinDone Computer Use.app}"
-HELPER_APP_PATH="${ROBINDONE_CUA_HELPER_APP_PATH:-$ROBINDONE_HOME_HELPER_APP_PATH}"
+# @stepvoke/stepvoke-cua/broker/helperConstants so a future producer rename fails loudly.
+STEPVOKE_HOME_HELPER_APP_PATH="${STEPVOKE_HOME_DIR:+$STEPVOKE_HOME_DIR/computer-use/${CUA_HELPER_INSTALL_SUBDIR}Stepvoke Computer Use.app}"
+HELPER_APP_PATH="${STEPVOKE_CUA_HELPER_APP_PATH:-$STEPVOKE_HOME_HELPER_APP_PATH}"
 APP_BUNDLE_NAME="$(basename "$APP_PATH")"
 APP_DISPLAY_NAME="${APP_BUNDLE_NAME%.app}"
-APP_EXECUTABLE_NAME="${ROBINDONE_APP_EXECUTABLE_NAME:-$APP_DISPLAY_NAME}"
-HELPER_EXECUTABLE_NAME="${ROBINDONE_CUA_HELPER_EXECUTABLE_NAME:-RobinDone Computer Use}"
-REQUIRE_CUA_HELPER="${ROBINDONE_CUA_REQUIRE_HELPER:-0}"
+APP_EXECUTABLE_NAME="${STEPVOKE_APP_EXECUTABLE_NAME:-$APP_DISPLAY_NAME}"
+HELPER_EXECUTABLE_NAME="${STEPVOKE_CUA_HELPER_EXECUTABLE_NAME:-Stepvoke Computer Use}"
+REQUIRE_CUA_HELPER="${STEPVOKE_CUA_REQUIRE_HELPER:-0}"
 REQUIRE_CUA_HELPER_STAPLE=0
 if [[ "$REQUIRE_CUA_HELPER" =~ ^(1|true|on)$ ]]; then
   REQUIRE_CUA_HELPER_STAPLE=1
@@ -35,25 +35,25 @@ fi
 if [ "${APP_PATH:-}" = "--help" ] || [ "${APP_PATH:-}" = "-h" ]; then
   cat <<'USAGE'
 Usage:
-  bash scripts/doctor-macos-release-app.sh /Applications/RobinDone.app
-  ROBINDONE_CUA_REQUIRE_HELPER=1 bash scripts/doctor-macos-release-app.sh /Applications/RobinDone.app
-  ROBINDONE_CUA_HELPER_APP_PATH=/path/to/RobinDone\ Computer\ Use.app ROBINDONE_CUA_REQUIRE_HELPER=1 bash scripts/doctor-macos-release-app.sh /Applications/RobinDone.app
-  ROBINDONE_MACOS_RELEASE_APP_PATH=/Applications/RobinDone.app pnpm run doctor:macos-release
+  bash scripts/doctor-macos-release-app.sh /Applications/Stepvoke.app
+  STEPVOKE_CUA_REQUIRE_HELPER=1 bash scripts/doctor-macos-release-app.sh /Applications/Stepvoke.app
+  STEPVOKE_CUA_HELPER_APP_PATH=/path/to/Stepvoke\ Computer\ Use.app STEPVOKE_CUA_REQUIRE_HELPER=1 bash scripts/doctor-macos-release-app.sh /Applications/Stepvoke.app
+  STEPVOKE_MACOS_RELEASE_APP_PATH=/Applications/Stepvoke.app pnpm run doctor:macos-release
 
 Always validates the installed macOS release app with:
   codesign --verify --deep --strict <app>
   spctl -a -vv -t exec <app>
 
-Set ROBINDONE_CUA_REQUIRE_HELPER=1 for CUA/Helper release gates. In that mode this
+Set STEPVOKE_CUA_REQUIRE_HELPER=1 for CUA/Helper release gates. In that mode this
 also validates the independently signed Helper bundle selected below with the
 same codesign/spctl checks and a local notarization staple check.
 
 Helper lookup order:
-  1. ROBINDONE_CUA_HELPER_APP_PATH (CI passes the Helper bundled inside RobinDone.app)
-  2. ${ROBINDONE_HOME:-$HOME/.robindone}/computer-use/<optional variant>/RobinDone Computer Use.app
+  1. STEPVOKE_CUA_HELPER_APP_PATH (CI passes the Helper bundled inside Stepvoke.app)
+  2. ${STEPVOKE_HOME:-$HOME/.stepvoke}/computer-use/<optional variant>/Stepvoke Computer Use.app
 
 CI release acceptance validates the copy actually shipped at
-RobinDone.app/Contents/Resources/cua-helper/RobinDone Computer Use.app. Post-install checks
+Stepvoke.app/Contents/Resources/cua-helper/Stepvoke Computer Use.app. Post-install checks
 may omit the override to validate the user-level installed copy. A missing selected
 Helper.app fails closed.
 USAGE
@@ -72,7 +72,7 @@ assert_bundle_dir() {
   local label="$1"
   local bundle_path="$2"
   if [ -z "$bundle_path" ]; then
-    echo "[macos-release-doctor] ${label} missing: <no product helper path; set ROBINDONE_HOME or HOME>" >&2
+    echo "[macos-release-doctor] ${label} missing: <no product helper path; set STEPVOKE_HOME or HOME>" >&2
     exit 1
   fi
   if [ ! -d "$bundle_path" ]; then
@@ -108,7 +108,7 @@ run_quiet_validation() {
   local label="$1"
   shift
   local output_file
-  output_file="$(mktemp "${TMPDIR:-/tmp}/robindone-macos-release-doctor.XXXXXX")"
+  output_file="$(mktemp "${TMPDIR:-/tmp}/stepvoke-macos-release-doctor.XXXXXX")"
   if "$@" >"$output_file" 2>&1; then
     rm -f "$output_file"
     return 0
@@ -143,7 +143,7 @@ require_command spctl
 # Bugfix: 过去 release/notarization 成功只说明 DMG 通过了 gate，不能证明安装后的主 app
 # 和 Computer Use Helper.app 都能被 Gatekeeper 以 exec 类型放行。这里先 fail-closed 检查 bundle
 # 结构，再分别跑 codesign/spctl，避免 helper 缺失或未独立签名时误报发布成功。
-# CI 显式传入最终 RobinDone.app 内的 Helper；安装后验收则默认检查用户级复制品。
+# CI 显式传入最终 Stepvoke.app 内的 Helper；安装后验收则默认检查用户级复制品。
 assert_bundle_dir "$APP_BUNDLE_NAME" "$APP_PATH"
 assert_executable "$APP_BUNDLE_NAME" "$APP_PATH/Contents/MacOS/$APP_EXECUTABLE_NAME"
 validate_release_bundle "$APP_BUNDLE_NAME" "$APP_PATH"
@@ -152,7 +152,7 @@ if [ "$REQUIRE_CUA_HELPER" != "1" ] && [ "$REQUIRE_CUA_HELPER" != "true" ] && [ 
   if [ -d "$HELPER_APP_PATH" ]; then
     echo "[macos-release-doctor] standalone Computer Use Helper.app present; validating optional helper: $HELPER_APP_PATH"
   else
-    echo "[macos-release-doctor] standalone Computer Use Helper.app not required; set ROBINDONE_CUA_REQUIRE_HELPER=1 for CUA release gates"
+    echo "[macos-release-doctor] standalone Computer Use Helper.app not required; set STEPVOKE_CUA_REQUIRE_HELPER=1 for CUA release gates"
     echo "[macos-release-doctor] done"
     exit 0
   fi

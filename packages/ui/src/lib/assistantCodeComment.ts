@@ -134,12 +134,12 @@ export function projectAssistantCodeComments(
     } else {
       const prefixStart = findAssistantDirectivePrefixStart(
         content,
-        [CODE_COMMENT_DIRECTIVE_NAME, "robindone-file-citation"],
+        [CODE_COMMENT_DIRECTIVE_NAME, "stepvoke-file-citation"],
         protectedRanges,
         {
-          minimumSingleColonPrefixLength: ":robindone".length,
-          singleColonDirectiveNames: ["robindone-file-citation"],
-          tripleColonDirectiveNames: ["robindone-file-citation"],
+          minimumSingleColonPrefixLength: ":stepvoke".length,
+          singleColonDirectiveNames: ["stepvoke-file-citation"],
+          tripleColonDirectiveNames: ["stepvoke-file-citation"],
         },
       );
       if (prefixStart !== null) {

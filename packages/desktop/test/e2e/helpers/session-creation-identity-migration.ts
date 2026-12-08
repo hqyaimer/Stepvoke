@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import {
   buildRemoteWorkspaceIdentity,
   buildServerRemoteWorkspaceIdentity,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   projectStorage,
   createProjectDataRepository,

@@ -1,6 +1,6 @@
-import { HostResponseTypes, type NetworkCaptureBatch } from "@robindone/shared";
-import { createNodeNetworkCapture } from "@robindone/shared/node";
-import { localRuntimeNetworkCapture } from "@robindone/services/node";
+import { HostResponseTypes, type NetworkCaptureBatch } from "@stepvoke/shared";
+import { createNodeNetworkCapture } from "@stepvoke/shared/node";
+import { localRuntimeNetworkCapture } from "@stepvoke/services/node";
 
 export function createHostNetworkCapture(
   port: { postMessage(message: unknown): void } | undefined,

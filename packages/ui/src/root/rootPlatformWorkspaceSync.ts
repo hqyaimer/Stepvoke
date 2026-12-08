@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { IPlatformService, WebRemoteControlWorkspaceTarget } from "@robindone/shared";
+import type { IPlatformService, WebRemoteControlWorkspaceTarget } from "@stepvoke/shared";
 import { isWorkspaceTab, type WindowTabState } from "@/store/tabStore.js";
 
 export function buildWebRemoteControlWorkspaceTargets({

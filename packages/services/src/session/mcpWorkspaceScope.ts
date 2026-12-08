@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { normalize } from "node:path";
-import type { RobinDoneAgentMcpServer } from "@robindone/shared";
+import type { StepvokeAgentMcpServer } from "@stepvoke/shared";
 
 function normalizePathForCompare(value: string): string {
   const normalized = normalize(value.trim()).replace(/[\\/]+$/, "");
@@ -8,8 +8,8 @@ function normalizePathForCompare(value: string): string {
 }
 
 function isFilesystemServer(
-  server: RobinDoneAgentMcpServer,
-): server is Extract<RobinDoneAgentMcpServer, { command: string }> {
+  server: StepvokeAgentMcpServer,
+): server is Extract<StepvokeAgentMcpServer, { command: string }> {
   return (
     "command" in server &&
     server.name === "filesystem" &&
@@ -18,9 +18,9 @@ function isFilesystemServer(
 }
 
 export function appendWorkspaceToFilesystemMcpServers(
-  mcpServers: RobinDoneAgentMcpServer[] | undefined,
+  mcpServers: StepvokeAgentMcpServer[] | undefined,
   workspacePath: string,
-): RobinDoneAgentMcpServer[] | undefined {
+): StepvokeAgentMcpServer[] | undefined {
   if (!mcpServers || mcpServers.length === 0) {
     return mcpServers;
   }

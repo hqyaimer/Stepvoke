@@ -1,5 +1,5 @@
 import { constants } from "node:os";
-import { Emitter, type Event } from "@robindone/rpc";
+import { Emitter, type Event } from "@stepvoke/rpc";
 
 interface CloseEventController {
   event: Event<number>;

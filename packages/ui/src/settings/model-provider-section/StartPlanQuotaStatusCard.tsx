@@ -1,4 +1,4 @@
-import type { UsageQuotaLimit } from "@robindone/shared";
+import type { UsageQuotaLimit } from "@stepvoke/shared";
 import { StartPlanBalanceCard } from "@/settings/model-provider-section/StartPlanBalanceCard.js";
 
 export function StartPlanQuotaStatusCard({

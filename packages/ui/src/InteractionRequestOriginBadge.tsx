@@ -1,16 +1,16 @@
-import type { RobinDoneInteractionRequestOrigin } from "@robindone/shared";
+import type { StepvokeInteractionRequestOrigin } from "@stepvoke/shared";
 import { cn } from "@/components/lib/utils.js";
 import { Badge } from "@/components/ui/badge.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function InteractionRequestOriginBadge({
   className,
   origin,
 }: {
   className?: string;
-  origin?: RobinDoneInteractionRequestOrigin;
+  origin?: StepvokeInteractionRequestOrigin;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   if (origin?.kind !== "subagent") {
     return null;
   }

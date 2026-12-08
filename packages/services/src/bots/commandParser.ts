@@ -1,4 +1,4 @@
-import type { BotCommand } from "@robindone/shared";
+import type { BotCommand } from "@stepvoke/shared";
 
 function splitCommand(text: string): { name: string; rest: string } | null {
   const trimmed = text.trim();

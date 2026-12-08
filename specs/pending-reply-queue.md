@@ -145,7 +145,7 @@
 | core 运行时 | `core/src/runtime/types.ts` + `agent-runtime.ts` + `tool/executor/{types,impl,call-runner}.ts` | `AgentRuntimeDeps.pendingReplyLedger` 注入链（照 agentSessionControlPort 同款三件套）；端口 options 传 ledger（submit 后 resolveByContact） |
 | core 提醒 | `core/src/runtime/methods/pending-reply-reminder.ts`（新）+ `runtime-command-queue.ts` | 空闲钟（仿 workflowBlockedReminder）+ 空闲沿挂接 |
 | core 上下文 | `core/src/context/{types,dynamic-sections,builder}.ts` + runtime config 组装 | `buildPendingReplySection` + `pendingReplyRecords` 配置项 + source 枚举 |
-| bootstrap | `bootstrap/src/robindone-protocol/agent-contact-dispatch-port.ts` + `app/types.ts` + `server-operations.ts` | agentContactState 扩 ledger（装配/持久化/恢复补记录/结算订阅挂接），随 registry/dispatch/control 注入 app |
+| bootstrap | `bootstrap/src/stepvoke-protocol/agent-contact-dispatch-port.ts` + `app/types.ts` + `server-operations.ts` | agentContactState 扩 ledger（装配/持久化/恢复补记录/结算订阅挂接），随 registry/dispatch/control 注入 app |
 
 被打断轮的"当前轮被打断"感知由既有 `appendInterruptMarker`（打断注记）+ 本机制提醒共同覆盖，不重复注入。
 

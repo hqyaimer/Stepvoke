@@ -4,7 +4,7 @@ import {
   type TopicWireAssemblyFault,
   type TopicFrameDeliveryKind,
   type TopicWireFrameCandidate,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import { logger } from "@/logger.js";
 
 export interface TopicWireDecoder {

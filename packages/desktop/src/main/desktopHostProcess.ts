@@ -1,7 +1,7 @@
-import type { HostRemoteConversationTelemetryResponse } from "@robindone/shared";
+import type { HostRemoteConversationTelemetryResponse } from "@stepvoke/shared";
 import { ingestToolExecResource } from "./desktopResourceTelemetry.js";
 import { ingestMcpResourceSamples } from "./processResourceMcpTelemetrySource.js";
-/* eslint-disable max-lines -- host process 统一处理 main↔host 生命周期、日志、RobinDone Agent，拆分前先保持跨进程消息收口。 */
+/* eslint-disable max-lines -- host process 统一处理 main↔host 生命周期、日志、Stepvoke Agent，拆分前先保持跨进程消息收口。 */
 import {
   type HostAgentProcessErrorResponse,
   type HostAgentProcessExceptionResponse,
@@ -16,21 +16,21 @@ import {
   type RemoteTarget,
   type TaskRealtimeHostDeliveryKind,
   type WorkspacePurpose,
-  formatRobinDoneHostProcessName,
+  formatStepvokeHostProcessName,
   HostMessageTypes,
   hostResponseMessageSchema,
   HostResponseTypes,
   InternalChannels,
   LAUNCH_MARKS_QUERY_KEY,
-  RUNTIME_ROBINDONE_DEBUG,
+  RUNTIME_STEPVOKE_DEBUG,
   serializeLaunchMarks,
-  ROBINDONE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV,
-} from "@robindone/shared";
+  STEPVOKE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV,
+} from "@stepvoke/shared";
 import type {
   PluginSandboxHandle,
   PluginSandboxRegisterRequestPayload,
   PluginSandboxRegisterResultPayload,
-} from "@robindone/shared/mcp-apps";
+} from "@stepvoke/shared/mcp-apps";
 import type { UtilityProcess as ElectronUtilityProcess, MessagePortMain } from "electron";
 import {
   app,
@@ -91,8 +91,8 @@ export interface HostInitMessage {
   }>;
   agentSpawnFallbackCwd?: string;
   remoteAssets?: RemoteAssetDirs;
-  /** Main 解析后的 RobinDone Built-in Provider Config 路径；Host/Services 不感知 Electron 安装布局。 */
-  robindoneBuiltinProviderConfigFilePath: string;
+  /** Main 解析后的 Stepvoke Built-in Provider Config 路径；Host/Services 不感知 Electron 安装布局。 */
+  stepvokeBuiltinProviderConfigFilePath: string;
   /** Main 提前异步采集并过滤的本机 runtime 环境；只允许传给 InitLocal。 */
   runtimeProcessEnvPatch?: Record<string, string>;
 }
@@ -258,26 +258,26 @@ export function spawnHostProcess(
   const hostId = randomUUID();
   const glmBinaryPath = resolveBundledGlmBinaryPath();
   const execArgv = [
-    ...(RUNTIME_ROBINDONE_DEBUG ? [`--inspect-brk=${RUNTIME_ROBINDONE_DEBUG}`] : []),
+    ...(RUNTIME_STEPVOKE_DEBUG ? [`--inspect-brk=${RUNTIME_STEPVOKE_DEBUG}`] : []),
     "--no-warnings",
   ];
   const child = electronUtilityProcess.fork(hostModulePath, [], {
-    serviceName: formatRobinDoneHostProcessName(label),
+    serviceName: formatStepvokeHostProcessName(label),
     execArgv,
     env: {
       ...buildHostProcessEnv(dependencies.hostProcessLocalEnv),
       ...buildHostE2ECoverageEnv(),
-      ROBINDONE_PROCESS_LABEL: label,
+      STEPVOKE_PROCESS_LABEL: label,
       // macOS-only: the Computer Use Helper launcher runs inside this forked host utilityProcess, whose
-      // code-signing identity is a nested Electron helper (NOT dev.robindone.app). Publish THIS (main
-      // Electron) process's pid — which IS dev.robindone.app — so helperLauncher passes it as
+      // code-signing identity is a nested Electron helper (NOT dev.stepvoke.app). Publish THIS (main
+      // Electron) process's pid — which IS dev.stepvoke.app — so helperLauncher passes it as
       // `--launcher-pid` and the Helper's signature/peer verification succeeds instead of
       // health-timing out. Env-name mirror of services' LAUNCHER_PID_ENV. Not set on
       // Windows/Linux (CUA is macOS-only; nothing reads it there) to keep the host env pristine.
-      ...(process.platform === "darwin" ? { ROBINDONE_CUA_LAUNCHER_PID: String(process.pid) } : {}),
+      ...(process.platform === "darwin" ? { STEPVOKE_CUA_LAUNCHER_PID: String(process.pid) } : {}),
       ...(dependencies.desktopContextPromptEnabled
         ? {
-            [ROBINDONE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV]:
+            [STEPVOKE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV]:
               dependencies.desktopContextPromptEnabled() ? "1" : "0",
           }
         : {}),
@@ -738,7 +738,7 @@ export function disposeHostProcess(
   }
 
   // host 收到 Dispose 后需要等待 agent 进程树的 SIGTERM/SIGKILL 兜底完成。
-  // 如果 main 仍按 150/300ms 强杀 host，host 会先退出，robindone-cli/app-server 子进程就可能被 init 接管成孤儿。
+  // 如果 main 仍按 150/300ms 强杀 host，host 会先退出，stepvoke-cli/app-server 子进程就可能被 init 接管成孤儿。
   const effectiveForceKillDelayMs = Math.max(forceKillDelayMs, 3_500);
   const killTimer = setTimeout(() => {
     disposingHostProcessTimers.delete(child);

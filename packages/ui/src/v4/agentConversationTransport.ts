@@ -1,13 +1,13 @@
-import type { SessionLifecycleSnapshot } from "@robindone/shared";
+import type { SessionLifecycleSnapshot } from "@stepvoke/shared";
 import { sendWithConversationDelayE2E } from "@/v4/conversationTransportDelayE2E.js";
 import { getLocalTtftObserver } from "@/v4/telemetry/local-ttft/contract.js";
 import { secureRandomId } from "@/lib/secureRandomId.js";
-import { calibrateLocalTtftClock, localTtftNow } from "@robindone/shared";
+import { calibrateLocalTtftClock, localTtftNow } from "@stepvoke/shared";
 /* oxlint-disable eslint(max-lines) -- transport 将上传、分块读取和 runtime 生命周期保持在同一 host 边界。 */
-// ConversationTransport 的 desktop/host 实现：桥到 IRobinDoneAgentService 的 v4 转发面
+// ConversationTransport 的 desktop/host 实现：桥到 IStepvokeAgentService 的 v4 转发面
 // （依赖注入原则——数据层不感知 host 细节，
 // web 直连 ws relay 时换一个实现即可）。
-import type { IRobinDoneAgentService } from "@robindone/services";
+import type { IStepvokeAgentService } from "@stepvoke/services";
 import {
   conversationTopicFrameSchema,
   PROTOCOL_V4_LIMITS,
@@ -34,7 +34,7 @@ import {
   type V4ConversationRowsRangeResult,
   type V4ConversationSubscribeResult,
   type V4ConversationResyncResult,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import type { ConversationTransport } from "@/v4/transport.js";
 import { ensureAgentV4ConnectionHandshake } from "@/v4/agentV4ConnectionHandshake.js";
 import { createWorkflowRunTransportMethods } from "@/v4/agentConversationTransportWorkflowRuns.js";
@@ -54,7 +54,7 @@ export interface AgentConversationTransportTarget {
 }
 
 type ConversationV4AgentService = Pick<
-  IRobinDoneAgentService,
+  IStepvokeAgentService,
   | "subscribeConversationV4"
   | "resyncConversationV4"
   | "helloConversationV4"
@@ -85,7 +85,7 @@ type ConversationV4AgentService = Pick<
   | "onDynamicLocalTtftFacts"
   | "onAgentRuntimeRestarted"
 > &
-  Partial<Pick<IRobinDoneAgentService, "onAgentRuntimeLifecycle">>;
+  Partial<Pick<IStepvokeAgentService, "onAgentRuntimeLifecycle">>;
 
 /**
  * 一条 host 连接（= 一个 workspace）上的 v4 conversation 传输面。

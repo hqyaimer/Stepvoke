@@ -20,7 +20,7 @@ export async function waitForToastContaining(
 
 export function getToastMessages() {
   return browser.execute(() => {
-    const host = document.querySelector("#robindone-toast-host");
+    const host = document.querySelector("#stepvoke-toast-host");
     if (!host) {
       return [];
     }

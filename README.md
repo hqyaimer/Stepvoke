@@ -1,15 +1,15 @@
-# RobinDone
+# Stepvoke
 
 <div align="center">
-  <img src="public/logo/icons/1024x1024.png" alt="RobinDone" width="128" height="128" />
+  <img src="public/logo/icons/1024x1024.png" alt="Stepvoke" width="128" height="128" />
 </div>
 <p align="center">
   简体中文 | <a href="README.en.md">English</a>
 </p>
 
-**RobinDone** 是一个**通用型常驻自动化 Harness**：以项目为单位组建多智能体团队，触发器驱动、全天候自动运转——智能体只在被触发时启动，状态沉淀在文件里，人随时可以插话和接管。
+**Stepvoke** 是一个**通用型常驻自动化 Harness**：以项目为单位组建多智能体团队，触发器驱动、全天候自动运转——智能体只在被触发时启动，状态沉淀在文件里，人随时可以插话和接管。
 
-## RobinDone 是什么
+## Stepvoke 是什么
 
 把一个长期运转的项目（监控、运营、开发协作……任何领域）交给一个智能体团队：
 
@@ -29,7 +29,7 @@
 
 ## 与常见 Agent Harness 的区别
 
-| | 常见单智能体 Harness | RobinDone |
+| | 常见单智能体 Harness | Stepvoke |
 | --- | --- | --- |
 | 组织形态 | 单智能体，一次处理一个会话 | 项目制 + 三层编制：master → 常驻 worker → 临时 subagent |
 | 驱动方式 | 以人发起对话为主 | 事件驱动：触发器自动唤醒对应智能体，人可随时介入 |
@@ -101,7 +101,7 @@
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/hqyaimer/RobinDone/releases) 下载对应平台的安装包（最新版本以 Releases 页为准）。当前安装包均未做代码签名，首次安装需要按各平台说明放行一次。
+从 [GitHub Releases](https://github.com/hqyaimer/Stepvoke/releases) 下载对应平台的安装包（最新版本以 Releases 页为准）。当前安装包均未做代码签名，首次安装需要按各平台说明放行一次。
 
 ### Windows 11（win-x64）
 
@@ -113,18 +113,18 @@
 
 ### macOS（Apple Silicon / Intel）
 
-1. 下载对应架构的 `.dmg`，打开后把 RobinDone 拖入「应用程序」；
+1. 下载对应架构的 `.dmg`，打开后把 Stepvoke 拖入「应用程序」；
 2. 当前 mac 包未签名公证，首次打开需在终端移除隔离属性后再启动：
 
 ```bash
-sudo xattr -rd com.apple.quarantine /Applications/RobinDone.app
+sudo xattr -rd com.apple.quarantine /Applications/Stepvoke.app
 ```
 
 > mac 版自动更新暂不可用，新版本请在 Releases 页手动下载。
 
 ### Linux（x64）
 
-- **AppImage**：`chmod +x RobinDone-*.AppImage` 后直接运行；
+- **AppImage**：`chmod +x Stepvoke-*.AppImage` 后直接运行；
 - **deb / rpm / pacman 包**：按发行版常规方式安装。
 
 ### 首次启动
@@ -133,7 +133,7 @@ sudo xattr -rd com.apple.quarantine /Applications/RobinDone.app
 2. 在设置中配置模型提供商（API 地址与 key）；
 3. 与主智能体对话，让它组建 worker 编制、配置触发器，项目开始运转。
 
-所有数据保存在本机 `~/.robindone` 目录。
+所有数据保存在本机 `~/.stepvoke` 目录。
 
 ## 从源码构建
 
@@ -150,7 +150,7 @@ pnpm lint          # 代码检查
 
 双许可：
 
-- **RobinDone 原创代码与文档**：[MIT](LICENSE-MIT)
+- **Stepvoke 原创代码与文档**：[MIT](LICENSE-MIT)
 - **衍生自上游开源项目的代码**：[Apache-2.0](LICENSE)（其法律授权不可更改）
 
 第三方组件声明见 [NOTICE.md](NOTICE.md) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

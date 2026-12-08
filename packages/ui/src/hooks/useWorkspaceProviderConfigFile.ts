@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeProvider } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import { shouldEnableWorkspaceRpc } from "@/lib/workspaceRpcAvailability.js";
-import { useRobinDoneTaskService } from "@/hooks/useRobinDoneTaskService.js";
+import { useStepvokeTaskService } from "@/hooks/useStepvokeTaskService.js";
 import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
 import { useResolvedRemoteWorkspaceSessionId } from "@/hooks/useResolvedRemoteWorkspaceSessionId.js";
-import type { IRobinDoneTaskService } from "@robindone/services";
+import type { IStepvokeTaskService } from "@stepvoke/services";
 
 interface WorkspaceProviderConfigFileState {
   path: string | null;
@@ -38,38 +38,38 @@ const INITIAL_STATE: WorkspaceProviderConfigFileState = {
 
 type WorkspaceProviderConfigServiceScope = "workspace" | "base";
 
-export function resolveWorkspaceProviderConfigRobinDoneService(params: {
+export function resolveWorkspaceProviderConfigStepvokeService(params: {
   configuredServiceScope: WorkspaceProviderConfigServiceScope;
-  workspaceRobinDoneService: IRobinDoneTaskService;
-  baseRobinDoneService: IRobinDoneTaskService | null;
+  workspaceStepvokeService: IStepvokeTaskService;
+  baseStepvokeService: IStepvokeTaskService | null;
   remoteSessionId: string | null;
-}): IRobinDoneTaskService | null {
+}): IStepvokeTaskService | null {
   if (params.configuredServiceScope === "workspace") {
-    return params.workspaceRobinDoneService;
+    return params.workspaceStepvokeService;
   }
 
-  if (params.baseRobinDoneService) {
-    return params.baseRobinDoneService;
+  if (params.baseStepvokeService) {
+    return params.baseStepvokeService;
   }
 
-  // Bugfix: 远程 workspace 下如果误回退到 workspaceRobinDoneService，
+  // Bugfix: 远程 workspace 下如果误回退到 workspaceStepvokeService，
   // “前往配置”会读到远端绝对路径（如 /root/...），本机无法正确打开。
-  // 这里在远程会话里严格要求 baseRobinDoneService，就绪前先等待，不再冒险走错误 fallback。
+  // 这里在远程会话里严格要求 baseStepvokeService，就绪前先等待，不再冒险走错误 fallback。
   if (params.remoteSessionId) {
     return null;
   }
 
-  return params.workspaceRobinDoneService;
+  return params.workspaceStepvokeService;
 }
 
 /**
  * 读取当前 workspace + provider 的主配置文件路径。
  *
- * 统一通过 robindoneTaskService 获取路径规则，避免 UI 层拼接 provider 配置路径。
+ * 统一通过 stepvokeTaskService 获取路径规则，避免 UI 层拼接 provider 配置路径。
  */
 export function useWorkspaceProviderConfigFile(
   workspacePath: string,
-  provider: RobinDoneProvider,
+  provider: StepvokeProvider,
   preferredRemoteSessionId?: string | null,
   workspaceIdentity?: string,
   options?: {
@@ -77,7 +77,7 @@ export function useWorkspaceProviderConfigFile(
     enabled?: boolean;
   },
 ) {
-  const workspaceRobinDoneService = useRobinDoneTaskService(
+  const workspaceStepvokeService = useStepvokeTaskService(
     workspacePath,
     preferredRemoteSessionId,
     workspaceIdentity,
@@ -89,23 +89,23 @@ export function useWorkspaceProviderConfigFile(
     preferredRemoteSessionId,
     workspaceIdentity,
   );
-  const baseRobinDoneService = useRemoteWorkspaceSessionStore(
-    (state) => state.baseServices?.robindoneTaskService ?? null,
+  const baseStepvokeService = useRemoteWorkspaceSessionStore(
+    (state) => state.baseServices?.stepvokeTaskService ?? null,
   );
   const workspaceRpcEnabled = shouldEnableWorkspaceRpc({
     workspaceIdentity,
     remoteSessionId,
   });
-  const robindoneTaskService = resolveWorkspaceProviderConfigRobinDoneService({
+  const stepvokeTaskService = resolveWorkspaceProviderConfigStepvokeService({
     configuredServiceScope,
-    workspaceRobinDoneService,
-    baseRobinDoneService,
+    workspaceStepvokeService,
+    baseStepvokeService,
     remoteSessionId,
   });
-  const robindoneServiceScope =
+  const stepvokeServiceScope =
     configuredServiceScope === "base"
       ? "base"
-      : remoteSessionId && workspaceRobinDoneService !== baseRobinDoneService
+      : remoteSessionId && workspaceStepvokeService !== baseStepvokeService
         ? "remote"
         : "base";
   const [state, setState] = useState<WorkspaceProviderConfigFileState>(INITIAL_STATE);
@@ -122,7 +122,7 @@ export function useWorkspaceProviderConfigFile(
     if (!workspacePath || !enabled || !workspaceRpcEnabled) {
       requestVersionRef.current += 1;
       // Bugfix: 恢复断连远端 workspace 时，provider 配置路径读取不能抢在 remote session
-      // 绑定前访问断连代理，否则会把 ROBINDONE_REMOTE_WORKSPACE_DISCONNECTED 记录成配置读取失败。
+      // 绑定前访问断连代理，否则会把 STEPVOKE_REMOTE_WORKSPACE_DISCONNECTED 记录成配置读取失败。
       setState({
         path: null,
         exists: false,
@@ -134,7 +134,7 @@ export function useWorkspaceProviderConfigFile(
       };
     }
 
-    if (!robindoneTaskService) {
+    if (!stepvokeTaskService) {
       requestVersionRef.current += 1;
       setState({
         path: null,
@@ -160,10 +160,10 @@ export function useWorkspaceProviderConfigFile(
     });
 
     logger.info(
-      `[useWorkspaceProviderConfigFile] 开始读取 provider 配置路径 workspace=${workspacePath} provider=${provider} scope=${robindoneServiceScope} session=${remoteSessionId ?? "none"}`,
+      `[useWorkspaceProviderConfigFile] 开始读取 provider 配置路径 workspace=${workspacePath} provider=${provider} scope=${stepvokeServiceScope} session=${remoteSessionId ?? "none"}`,
     );
 
-    void robindoneTaskService
+    void stepvokeTaskService
       .getWorkspaceProviderConfigFile({
         workspacePath,
         ...(workspaceIdentity ? { workspaceIdentity } : {}),
@@ -175,7 +175,7 @@ export function useWorkspaceProviderConfigFile(
         }
 
         logger.info(
-          `[useWorkspaceProviderConfigFile] 读取 provider 配置路径成功 workspace=${workspacePath} provider=${provider} scope=${robindoneServiceScope} session=${remoteSessionId ?? "none"} exists=${result.exists} path=${result.path}`,
+          `[useWorkspaceProviderConfigFile] 读取 provider 配置路径成功 workspace=${workspacePath} provider=${provider} scope=${stepvokeServiceScope} session=${remoteSessionId ?? "none"} exists=${result.exists} path=${result.path}`,
         );
 
         setState({
@@ -194,7 +194,7 @@ export function useWorkspaceProviderConfigFile(
         logger.warn("[useWorkspaceProviderConfigFile] 读取 provider 配置路径失败", {
           workspacePath,
           provider,
-          scope: robindoneServiceScope,
+          scope: stepvokeServiceScope,
           remoteSessionId,
           error: message,
         });
@@ -210,8 +210,8 @@ export function useWorkspaceProviderConfigFile(
       disposed = true;
     };
   }, [
-    robindoneTaskService,
-    robindoneServiceScope,
+    stepvokeTaskService,
+    stepvokeServiceScope,
     enabled,
     provider,
     refreshVersion,

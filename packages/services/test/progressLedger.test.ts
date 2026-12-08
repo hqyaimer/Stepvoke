@@ -33,7 +33,7 @@ interface Harness {
 async function buildHarness(dbPath?: string): Promise<Harness> {
   const resolvedDbPath =
     dbPath ??
-    join(await mkdtemp(join(tmpdir(), "robindone-progress-ledger-")), "tasks-index.sqlite");
+    join(await mkdtemp(join(tmpdir(), "stepvoke-progress-ledger-")), "tasks-index.sqlite");
   const repo = new OpsPanelRepo(resolvedDbPath);
   const notify = vi.fn();
   const service = new OpsPanelService({
@@ -208,7 +208,7 @@ describe("progress ledger service", () => {
 
   it("重启持久化（验收 #7）：重开库后现存条目不丢、软删不复活、锚不重播种", async () => {
     const dbPath = join(
-      await mkdtemp(join(tmpdir(), "robindone-progress-ledger-")),
+      await mkdtemp(join(tmpdir(), "stepvoke-progress-ledger-")),
       "tasks-index.sqlite",
     );
     cleanup.push(rm(dbPath, { recursive: true, force: true }).catch(() => {}));

@@ -1,23 +1,23 @@
 import {
-  IRobinDoneAgentService,
+  IStepvokeAgentService,
   type IBotsService,
   type ServiceCollection,
-} from "@robindone/services";
-import { createTopicResourceRelayChannel } from "@robindone/services/node";
+} from "@stepvoke/services";
+import { createTopicResourceRelayChannel } from "@stepvoke/services/node";
 import type {
   WindowHostAttachmentScope,
-  RobinDoneTopicResourceRelayRequest,
-} from "@robindone/shared";
+  StepvokeTopicResourceRelayRequest,
+} from "@stepvoke/shared";
 
 /** 反向请求必须属于发起它的物理连接，并仍绑定当前 logical session，不能只比较文件路径。 */
 export function createWindowTopicResourceRelay(deps: {
-  getPeerAgentService(): IRobinDoneAgentService | undefined;
+  getPeerAgentService(): IStepvokeAgentService | undefined;
   resolveServices(scope: WindowHostAttachmentScope): ServiceCollection;
   getBots(): IBotsService | undefined;
 }) {
   const resolve = (
     request: Pick<
-      RobinDoneTopicResourceRelayRequest,
+      StepvokeTopicResourceRelayRequest,
       "remoteSessionId" | "workspaceIdentity" | "workspacePath"
     >,
   ) => {
@@ -31,7 +31,7 @@ export function createWindowTopicResourceRelay(deps: {
           workspaceIdentity: request.workspaceIdentity,
           workspacePath: request.workspacePath,
         })
-        .get(IRobinDoneAgentService) !== peer
+        .get(IStepvokeAgentService) !== peer
     )
       throw new Error("Topic resource source connection mismatch");
     const bots = deps.getBots();

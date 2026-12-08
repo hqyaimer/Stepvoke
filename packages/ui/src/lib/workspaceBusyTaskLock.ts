@@ -1,14 +1,14 @@
-import type { RobinDoneProvider, RobinDoneTaskRuntimeStatus } from "@robindone/shared";
+import type { StepvokeProvider, StepvokeTaskRuntimeStatus } from "@stepvoke/shared";
 
-function isBusyTaskRuntimeStatus(status: RobinDoneTaskRuntimeStatus): boolean {
+function isBusyTaskRuntimeStatus(status: StepvokeTaskRuntimeStatus): boolean {
   return status === "creating" || status === "restoring" || status === "streaming";
 }
 
 function buildTaskProviderByTaskId(
-  optimisticTaskMetaByTaskId: Record<string, { provider?: RobinDoneProvider }>,
-  taskListCache?: Array<{ taskId: string; provider?: RobinDoneProvider }> | null,
-): Record<string, RobinDoneProvider | undefined> {
-  const providerByTaskId: Record<string, RobinDoneProvider | undefined> = {};
+  optimisticTaskMetaByTaskId: Record<string, { provider?: StepvokeProvider }>,
+  taskListCache?: Array<{ taskId: string; provider?: StepvokeProvider }> | null,
+): Record<string, StepvokeProvider | undefined> {
+  const providerByTaskId: Record<string, StepvokeProvider | undefined> = {};
 
   for (const task of taskListCache ?? []) {
     if (!task.provider) {
@@ -28,13 +28,13 @@ function buildTaskProviderByTaskId(
 }
 
 export function hasBusyTaskInWorkspaceProvider(
-  selectedProvider: RobinDoneProvider,
+  selectedProvider: StepvokeProvider,
   taskRuntimeByTaskId: Record<
     string,
-    { status: RobinDoneTaskRuntimeStatus; provider?: RobinDoneProvider }
+    { status: StepvokeTaskRuntimeStatus; provider?: StepvokeProvider }
   >,
-  optimisticTaskMetaByTaskId: Record<string, { provider?: RobinDoneProvider }>,
-  taskListCache?: Array<{ taskId: string; provider?: RobinDoneProvider }> | null,
+  optimisticTaskMetaByTaskId: Record<string, { provider?: StepvokeProvider }>,
+  taskListCache?: Array<{ taskId: string; provider?: StepvokeProvider }> | null,
   activeTaskId?: string | null,
 ): boolean {
   const providerByTaskId = buildTaskProviderByTaskId(optimisticTaskMetaByTaskId, taskListCache);

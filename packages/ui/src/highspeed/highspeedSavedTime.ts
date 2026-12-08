@@ -1,5 +1,5 @@
-import type { CodingPlanRegularTpsRequest } from "@robindone/shared";
-import type { IUsageStatsService } from "@robindone/services";
+import type { CodingPlanRegularTpsRequest } from "@stepvoke/shared";
+import type { IUsageStatsService } from "@stepvoke/services";
 
 export interface HighspeedTimingMetricsForSavedTime {
   outputTokens: number;

@@ -14,7 +14,7 @@ import {
   DesktopCommandIds,
   type BotProvider,
   type WebRemoteControlStatus,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   Bot as BotIcon,
   CopyIcon,
@@ -36,10 +36,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.js";
 import { toast } from "@/components/ui/toast.js";
-import { useRobinDoneStore } from "@/store/StoreProvider.js";
+import { useStepvokeStore } from "@/store/StoreProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useOAuth } from "@/hooks/useOAuth.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { getBotProviderRegionTagLabelId } from "@/botsUi.js";
 
@@ -55,9 +55,9 @@ const REMOTE_CONTROL_BOT_ENTRIES: Array<{
 ];
 
 function WebRemoteControlLoginButton({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
-  const { intl } = useRobinDoneIntl();
-  const hasUser = useRobinDoneStore((state) => Boolean(state.user));
-  const requestLoginEntry = useRobinDoneStore((state) => state.requestLoginEntry);
+  const { intl } = useStepvokeIntl();
+  const hasUser = useStepvokeStore((state) => Boolean(state.user));
+  const requestLoginEntry = useStepvokeStore((state) => state.requestLoginEntry);
   const { activeProvider, loadingProviders, refreshProviders } = useOAuth();
 
   return (
@@ -98,7 +98,7 @@ export const WebRemoteControlDialog = memo(function WebRemoteControlDialogCompon
   initialTaskId?: string;
 }) {
   const platform = usePlatform();
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [status, setStatus] = useState<WebRemoteControlStatus>({
     status: "idle",
   });

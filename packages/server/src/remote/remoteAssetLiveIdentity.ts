@@ -1,27 +1,27 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ROBINDONE_VERSION } from "@robindone/shared";
-import type { IRemoteBackend } from "@robindone/server/remote/backend.js";
-import type { RemoteEnvironment } from "@robindone/server/remote/backend.js";
+import { STEPVOKE_VERSION } from "@stepvoke/shared";
+import type { IRemoteBackend } from "@stepvoke/server/remote/backend.js";
+import type { RemoteEnvironment } from "@stepvoke/server/remote/backend.js";
 import {
   REMOTE_BASE,
   type DeployLoggers,
   waitForClose,
-} from "@robindone/server/remote/deployShared.js";
+} from "@stepvoke/server/remote/deployShared.js";
 import {
   buildWriteLiteralFileCommand,
   quotePosixPathArg,
-} from "@robindone/server/remote/posixShell.js";
+} from "@stepvoke/server/remote/posixShell.js";
 import {
   fetchRemoteAssetManifestRefFromCdn,
   type RemoteAssetManifest,
   type RemoteAssetManifestRef,
-} from "@robindone/server/remote/remoteAssetCache.js";
+} from "@stepvoke/server/remote/remoteAssetCache.js";
 import {
   buildReleaseBaseCandidates,
   resolveRemoteCdnBaseUrls,
-} from "@robindone/server/remote/remoteAssetCdn.js";
-import type { RemoteAssetNetworkPort } from "@robindone/server/remote/remoteAssetNetwork.js";
+} from "@stepvoke/server/remote/remoteAssetCdn.js";
+import type { RemoteAssetNetworkPort } from "@stepvoke/server/remote/remoteAssetNetwork.js";
 
 const REMOTE_ASSET_COMPONENT_META_DIR = `${REMOTE_BASE}/.asset-components`;
 
@@ -205,14 +205,14 @@ async function resolveFreshComponentManifest(
   if (options.mockCdnDir) {
     try {
       const content = await readFile(
-        join(options.mockCdnDir, "releases", ROBINDONE_VERSION, `manifest-${platformArch}.json`),
+        join(options.mockCdnDir, "releases", STEPVOKE_VERSION, `manifest-${platformArch}.json`),
         "utf8",
       );
       return {
         manifest: JSON.parse(content) as RemoteAssetManifest,
         releaseBaseCandidatesForComponents: buildReleaseBaseCandidates(
           resolveRemoteCdnBaseUrls(options),
-          ROBINDONE_VERSION,
+          STEPVOKE_VERSION,
         ),
       };
     } catch (error) {
@@ -229,7 +229,7 @@ async function resolveFreshComponentManifest(
         remoteCdnBaseUrl: options.remoteCdnBaseUrl,
         remoteCdnBaseUrls: options.remoteCdnBaseUrls,
         remoteCacheDir: options.remoteCacheDir,
-        version: ROBINDONE_VERSION,
+        version: STEPVOKE_VERSION,
         platformArch,
         manifestRequestTimeoutMs: options.manifestRequestTimeoutMs,
         remoteAssetNetwork: options.remoteAssetNetwork,

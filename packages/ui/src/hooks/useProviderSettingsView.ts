@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import type { IProviderSettingsService, ProviderSettingsView } from "@robindone/services";
+import type { IProviderSettingsService, ProviderSettingsView } from "@stepvoke/services";
 import { logger } from "@/logger.js";
 import {
   getProviderSettingsSnapshot,

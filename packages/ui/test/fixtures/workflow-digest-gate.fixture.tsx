@@ -1,10 +1,10 @@
 import "@/styles.css";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { IPlatformService } from "@robindone/shared";
-import type { ToolCallRow } from "@robindone/shared/robindone-protocol-v4";
+import type { IPlatformService } from "@stepvoke/shared";
+import type { ToolCallRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { PlatformProvider } from "@/hooks/usePlatform.js";
-import { RobinDoneIntlProvider } from "@/i18n/IntlProvider.js";
+import { StepvokeIntlProvider } from "@/i18n/IntlProvider.js";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
 import { ConversationTurnGroup } from "@/v4/ConversationTurnGroup.js";
@@ -45,7 +45,7 @@ function Fixture() {
     timelineOnly: false,
   };
   return (
-    <RobinDoneIntlProvider initialLocale="en-US">
+    <StepvokeIntlProvider initialLocale="en-US">
       <PlatformProvider platform={{} as IPlatformService}>
         <TooltipProvider>
           <button onClick={() => setJoined(true)}>Join run</button>
@@ -68,7 +68,7 @@ function Fixture() {
           />
         </TooltipProvider>
       </PlatformProvider>
-    </RobinDoneIntlProvider>
+    </StepvokeIntlProvider>
   );
 }
 createRoot(document.getElementById("root")!).render(<Fixture />);

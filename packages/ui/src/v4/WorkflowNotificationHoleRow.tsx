@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   WorkflowNotificationMeta,
   WorkflowRunHole,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import { ToolLayout } from "@/ToolCallBlocks/ToolLayout.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { workflowRunQuestionWaitedLabel } from "@/app-shell/workflowRunQuestions.js";
 
 /**
@@ -60,7 +60,7 @@ export function WorkflowNotificationHoleRow({
   onOpenRun?: () => void;
   forceOpen?: boolean;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const state = holeRowState(holes, notification.siteId);
 
   // 等待时长要在没有事件流时也照走（停驻的 run 恰恰不发事件），30 秒喂一次新的「现在」；只在等待时走。

@@ -1,12 +1,20 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { homedir, platform, userInfo } from "node:os";
-import { CREDENTIAL_DECRYPT_ERROR_CODE, CREDENTIAL_DECRYPT_ERROR_PREFIX } from "@robindone/shared";
+import {
+  CREDENTIAL_DECRYPT_ERROR_CODE,
+  CREDENTIAL_DECRYPT_ERROR_PREFIX,
+  buildCredentialFallbackSecret,
+  resolveConfiguredCredentialSecret,
+} from "@stepvoke/shared";
 
 const ENCRYPTED_VALUE_PREFIX = "enc:v1:";
 const CREDENTIAL_CIPHER_ALGORITHM = "aes-256-gcm";
 const CREDENTIAL_CIPHER_IV_BYTES = 12;
 const CREDENTIAL_CIPHER_AUTH_TAG_BYTES = 16;
-const CREDENTIAL_SECRET_ENV_KEY = "ROBINDONE_CREDENTIAL_SECRET";
+// 密钥来源（env 名、历史代 env 回退、兜底派生串）的单一事实源在
+// shared/credential-fallback-secret.ts：兜底派生串参与生成落盘密文（设置页配置的模型 API key、
+// LAN 配对码等），属冻结区，不得随改名 sweep 改动，也不得在这里另抄公式。
+// 本实现对 env 取值不做 trim（历来如此，保持不变）。
 
 export interface CredentialCipherProvider {
   encrypt(value: string): string;
@@ -22,7 +30,7 @@ function deriveCipherKey(secret: string): Buffer {
 }
 
 function defaultCredentialSecret(env: NodeJS.ProcessEnv): string {
-  const configuredSecret = env[CREDENTIAL_SECRET_ENV_KEY];
+  const configuredSecret = resolveConfiguredCredentialSecret(env, { trim: false });
   if (configuredSecret) {
     return configuredSecret;
   }
@@ -34,7 +42,7 @@ function defaultCredentialSecret(env: NodeJS.ProcessEnv): string {
     // 部分运行环境可能拿不到系统用户，失败时退回默认占位值。
   }
 
-  return `robindone-credential-fallback:${platform()}:${homedir()}:${username}`;
+  return buildCredentialFallbackSecret({ platform: platform(), homedir: homedir(), username });
 }
 
 function base64urlToBuffer(raw: string): Buffer {

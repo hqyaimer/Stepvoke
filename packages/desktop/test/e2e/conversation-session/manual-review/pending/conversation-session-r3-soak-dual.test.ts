@@ -8,7 +8,7 @@ import {
   TID_V4_COMPOSER_INPUT,
   TID_V4_COMPOSER_SEND,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { clearAppData } from "../../../helpers/desktop-app.js";
 import {
   getUpstreamRequestRecordCount,
@@ -34,7 +34,7 @@ import {
 
 const CASE_MARKER = "E2E_R3_SOAK_DUAL";
 const artifactDir = resolve(
-  process.env.ROBINDONE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/r3-soak-dual",
+  process.env.STEPVOKE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/r3-soak-dual",
 );
 // Linux e2e 服务器上没有 macOS 版 Chrome：用 R3_MOBILE_CHROME 指向该机 playwright 下载的
 // chromium（缺省仍回退开发机 macOS 路径），否则本 case 在服务器上直接起不了手机浏览器。
@@ -182,8 +182,8 @@ describe(`${CASE_MARKER}: Desktop continuous + Mobile replayable 同时运行的
       throw new Error(`${CASE_MARKER}: R3_SOAK2_MINUTES 必须是正数，不能跳过长稳循环`);
     }
     this.timeout((SOAK_MINUTES + 20) * 60_000);
-    const container = process.env.ROBINDONE_E2E_SSH_CONTAINER?.trim();
-    if (!container) throw new Error(`${CASE_MARKER}: 缺少 ROBINDONE_E2E_SSH_CONTAINER`);
+    const container = process.env.STEPVOKE_E2E_SSH_CONTAINER?.trim();
+    if (!container) throw new Error(`${CASE_MARKER}: 缺少 STEPVOKE_E2E_SSH_CONTAINER`);
     const prepared = await prepareSSHLifecycle(CASE_MARKER, {
       apiType: "anthropic-messages",
       tunnelUsername: "tunnel",
@@ -202,7 +202,7 @@ describe(`${CASE_MARKER}: Desktop continuous + Mobile replayable 同时运行的
         (
           await runSSHCommand(
             prepared.config,
-            'F=$(ls -t ~/.robindone/cli/log/*.jsonl | head -n1); stat -c %s "$F"',
+            'F=$(ls -t ~/.stepvoke/cli/log/*.jsonl | head -n1); stat -c %s "$F"',
           )
         ).stdout.trim() || "0",
         10,

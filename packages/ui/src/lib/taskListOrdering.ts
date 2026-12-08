@@ -1,4 +1,4 @@
-import type { RobinDoneTaskMeta } from "@robindone/shared";
+import type { StepvokeTaskMeta } from "@stepvoke/shared";
 import { isTaskListRowActive } from "@/v4/taskListRowActivity.js";
 
 export type TaskListTimeSortBy = "created" | "updated";
@@ -62,9 +62,9 @@ export function compareTaskListItemsWithRunningFirst<T extends TaskListSortableI
   return compareTaskListItemsByTime(left, right, sortBy);
 }
 
-export function compareRobinDoneTaskListItems(
-  left: RobinDoneTaskMeta,
-  right: RobinDoneTaskMeta,
+export function compareStepvokeTaskListItems(
+  left: StepvokeTaskMeta,
+  right: StepvokeTaskMeta,
   sortBy: TaskListTimeSortBy,
 ): number {
   return compareTaskListItemsWithRunningFirst(left, right, sortBy, isTaskListRowActive);

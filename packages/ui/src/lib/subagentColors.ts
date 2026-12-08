@@ -1,4 +1,4 @@
-import type { AgentColor } from "@robindone/shared";
+import type { AgentColor } from "@stepvoke/shared";
 
 export const SUBAGENT_COLORS: AgentColor[] = [
   "yellow",

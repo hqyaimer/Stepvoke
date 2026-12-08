@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Button } from "@robindone/ui/button";
+import { Button } from "@stepvoke/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@robindone/ui/dialog";
+} from "@stepvoke/ui/dialog";
 import type { WebRemoteControlScreenLocale } from "#src/web-remote-control/domain/webRemoteControlScreenCopy.js";
 
 const copyByLocale = {

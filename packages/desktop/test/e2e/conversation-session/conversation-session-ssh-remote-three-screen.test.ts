@@ -5,7 +5,7 @@ import {
   TID_TASK_SETTINGS_BUTTON,
   TID_SETTINGS_SECTION_NAV,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -26,7 +26,7 @@ import {
 const MARKER = "E2E_SSH_THREE_SCREEN";
 const alias = "rdux10-first-connect";
 const artifactDir = resolve(
-  process.env.ROBINDONE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/three-screen",
+  process.env.STEPVOKE_E2E_ARTIFACT_DIR ?? ".e2e-artifacts/three-screen",
 );
 
 async function clickButton(text: string) {
@@ -145,7 +145,7 @@ describe(`${MARKER}: 设置分类添加与连接反馈`, () => {
       ).version;
       expect(await $('[data-testid="remote-install-version"]').getText()).toBe(releaseVersion);
       expect(await $('[data-testid="remote-install-path"]').getText()).toBe(
-        `/home/${config.username}/.robindone/server`,
+        `/home/${config.username}/.stepvoke/server`,
       );
       expect(
         await browser.execute(() =>

@@ -24,19 +24,19 @@
 运行方式：
 
 ```bash
-ROBINDONE_E2E_MANUAL_REVIEW=1 pnpm --filter @robindone/desktop test:e2e
+STEPVOKE_E2E_MANUAL_REVIEW=1 pnpm --filter @stepvoke/desktop test:e2e
 ```
 
 指定单条：
 
 ```bash
-ROBINDONE_E2E_MANUAL_REVIEW=1 pnpm --filter @robindone/desktop test:e2e -- --spec './test/e2e/conversation-session/manual-review/pending/<case>.test.ts'
+STEPVOKE_E2E_MANUAL_REVIEW=1 pnpm --filter @stepvoke/desktop test:e2e -- --spec './test/e2e/conversation-session/manual-review/pending/<case>.test.ts'
 ```
 
 已有 case-local fixture 的 pending spec 可以在转正前执行合同检查：
 
 ```bash
-pnpm --filter @robindone/desktop e2e:fixture:check -- --spec \
+pnpm --filter @stepvoke/desktop e2e:fixture:check -- --spec \
   './test/e2e/conversation-session/manual-review/pending/<case>.test.ts'
 ```
 

@@ -3,7 +3,7 @@ import {
   providerProvisioningTriggerSchema,
   type ProviderProvisioningResult,
   type ProviderProvisioningTrigger,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface ProvisioningSyncEvent {
   kind: "completed" | "warning";

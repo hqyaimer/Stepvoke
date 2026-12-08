@@ -1,16 +1,16 @@
 import {
-  buildRobinDoneEndpointUrls,
-  buildRobinDoneSourceHeadersFromContext,
-  ROBINDONE_ENV,
-  ROBINDONE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV,
-} from "@robindone/shared";
+  buildStepvokeEndpointUrls,
+  buildStepvokeSourceHeadersFromContext,
+  STEPVOKE_ENV,
+  STEPVOKE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV,
+} from "@stepvoke/shared";
 import {
   createSingleFeatureRollout,
   type SingleFeatureRollout,
   type SingleFeatureRolloutLogger,
 } from "./singleFeatureRollout.js";
 
-export { ROBINDONE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV };
+export { STEPVOKE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV };
 
 export type DesktopContextPromptRolloutLogger = SingleFeatureRolloutLogger;
 export const DESKTOP_CONTEXT_PROMPT_REQUEST_TIMEOUT_MS = 3_000;
@@ -91,7 +91,7 @@ export function createElectronDesktopContextPromptConfigFetcher(options: {
     const { net } = await import("electron");
     const endpointOrigin = await options.resolveEndpointOrigin();
     const url = new URL(
-      `${buildRobinDoneEndpointUrls(endpointOrigin).origin}/api/v1/client/configs`,
+      `${buildStepvokeEndpointUrls(endpointOrigin).origin}/api/v1/client/configs`,
     );
     url.searchParams.set("app_version", options.appVersion);
     url.searchParams.set("platform", `${process.platform}-${process.arch}`);
@@ -117,14 +117,14 @@ export function createElectronDesktopContextPromptConfigFetcher(options: {
       };
       signal.addEventListener("abort", onAbort, { once: true });
 
-      const sourceHeaders = buildRobinDoneSourceHeadersFromContext({
+      const sourceHeaders = buildStepvokeSourceHeadersFromContext({
         appVersion: options.appVersion,
         arch: process.arch,
         clientLanguage: options.getClientLanguage(),
         deviceMid: options.deviceMid,
         endpointOrigin,
         platform: process.platform,
-        releaseChannel: ROBINDONE_ENV,
+        releaseChannel: STEPVOKE_ENV,
         sourceTitle: "electron",
       });
       for (const [name, value] of Object.entries(sourceHeaders)) {

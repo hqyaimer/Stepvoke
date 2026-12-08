@@ -1,18 +1,18 @@
 import type {
   McpServerStatus,
-  RobinDoneMcpServer,
-  RobinDoneMcpServerStatusSnapshot,
-} from "@robindone/shared";
+  StepvokeMcpServer,
+  StepvokeMcpServerStatusSnapshot,
+} from "@stepvoke/shared";
 
 type MappedMcpServerStatus = {
-  authorization?: RobinDoneMcpServerStatusSnapshot["authorization"];
+  authorization?: StepvokeMcpServerStatusSnapshot["authorization"];
   error?: string;
-  failureKind?: RobinDoneMcpServerStatusSnapshot["failureKind"];
+  failureKind?: StepvokeMcpServerStatusSnapshot["failureKind"];
   serverRequestId?: string;
   status: McpServerStatus;
 };
 
-function mapRuntimeStatusToUi(snapshot: RobinDoneMcpServerStatusSnapshot): MappedMcpServerStatus {
+function mapRuntimeStatusToUi(snapshot: StepvokeMcpServerStatusSnapshot): MappedMcpServerStatus {
   switch (snapshot.status) {
     case "connected":
     case "connecting":
@@ -44,13 +44,13 @@ function mapRuntimeStatusToUi(snapshot: RobinDoneMcpServerStatusSnapshot): Mappe
 }
 
 export function mergeMcpServerStatusSnapshots(
-  servers: RobinDoneMcpServer[],
-  statuses: Record<string, RobinDoneMcpServerStatusSnapshot>,
+  servers: StepvokeMcpServer[],
+  statuses: Record<string, StepvokeMcpServerStatusSnapshot>,
   options: { markMissingConnectingAsError?: boolean } = {},
-): RobinDoneMcpServer[] {
+): StepvokeMcpServer[] {
   const markMissingConnectingAsError = options.markMissingConnectingAsError ?? true;
   return servers.map((server) => {
-    if (server.source !== "robindoneagentmcp") {
+    if (server.source !== "stepvokeagentmcp") {
       return server;
     }
     const snapshot = statuses[server.name];

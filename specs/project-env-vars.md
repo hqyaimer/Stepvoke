@@ -8,7 +8,7 @@
 
 ## 1. 背景与定位
 
-现状：脚本触发器进程的 env 只有宿主继承 + 引擎注入的 `ROBINDONE_*` 变量（`script-supervisor.ts` `buildSpawnPlan`），任何 API key、账号、URL 只能写死在脚本代码里——既做不到"改配置不重写脚本"，也做不到"脚本可安全分发"。
+现状：脚本触发器进程的 env 只有宿主继承 + 引擎注入的 `STEPVOKE_*` 变量（`script-supervisor.ts` `buildSpawnPlan`），任何 API key、账号、URL 只能写死在脚本代码里——既做不到"改配置不重写脚本"，也做不到"脚本可安全分发"。
 
 本功能引入**项目级环境变量表**：每个项目一张 key-value 表（中央 SQLite 落库、机密值字段级加密），触发器脚本经**依赖声明**（`envKeys`）消费变量；值变更只重启声明了该依赖的常驻脚本；依赖无效时触发器进入派生态「不可用」。首个也是当前唯一的消费方是**触发器脚本进程**。
 
@@ -69,7 +69,7 @@ envKeys?: string[];   // 依赖的项目环境变量名；缺席 = 不消费环�
 - `envKeys` 只存在于 script 型 config（webhook/纯定时来源无脚本进程，不消费 env）。
 - 注入时按 `envKeys` 取该项目 `enabled=1` 的行：命中的 key → 值（isSecret 解密）注入进程 env；**未声明的 key 一律不注入**（最小授权——机密只进声明了它的脚本）。
 - **依赖有效** = 行存在 ∧ `enabled` ∧ `value ≠ ""`；无效情形（缺行 / 空值 / 停用）进入 `missingKeys`。
-- 变量 key 与引擎托管变量空间（`ROBINDONE_*`、`PYTHONPATH` 等）经禁用名单（§9）互斥，叠加进 `plan.env` 无覆盖冲突。
+- 变量 key 与引擎托管变量空间（`STEPVOKE_*`、`PYTHONPATH` 等）经禁用名单（§9）互斥，叠加进 `plan.env` 无覆盖冲突。
 
 ### 4.2 「不可用」派生态
 
@@ -145,13 +145,13 @@ projectEnvService 写成功（set/delete/启停，UI 或工具面）
   - `set { key, value, isSecret?, description?, enabled? }` → 首次 set 建行；已存在则合并（缺席可选字段保持原值）；`isSecret` 翻转时服务端按新标志重写值列（明文↔密文，值不变）；
   - `delete { key }` → 不存在报 not_found。
 - 可用面：任意 agent（worker 建触发器同样要声明/写变量），跟随 ManageTriggers 的注册门控。
-- Port 链（同构 ops-panel-port 五件套）：contracts `interfaces/project-env.port.ts`（请求带 sessionId+actor，actor 落 `updated_by`）→ shared `robindone-protocol` 三方法（`projectEnv/list|set|delete`）+ Params/Result schemas → bootstrap `robindone-protocol/project-env-port.ts`（requireSession → workspace 信封 → requestClient）→ `server-operations.ts` 装配 → core `tool/handlers/manage-project-env.ts`（类型槽注入）+ `handlers/index.ts` 注册 → `node.ts` executor switch → projectEnvService（workspacePath→projectId 在服务侧解析）。
+- Port 链（同构 ops-panel-port 五件套）：contracts `interfaces/project-env.port.ts`（请求带 sessionId+actor，actor 落 `updated_by`）→ shared `stepvoke-protocol` 三方法（`projectEnv/list|set|delete`）+ Params/Result schemas → bootstrap `stepvoke-protocol/project-env-port.ts`（requireSession → workspace 信封 → requestClient）→ `server-operations.ts` 装配 → core `tool/handlers/manage-project-env.ts`（类型槽注入）+ `handlers/index.ts` 注册 → `node.ts` executor switch → projectEnvService（workspacePath→projectId 在服务侧解析）。
 - 提示词契约（工具 description 内）：脚本使用了项目环境变量必须在触发器 `envKeys` 声明；缺配期间触发器呈「不可用」，先声明后让用户填值是标准流。
 
 ## 9. 校验、加密与安全边界
 
 - **key 规则**：写入前 trim + 大写归一，须匹配 `^[A-Z_][A-Z0-9_]*$`，不合直接报错（不静默容错）。
-- **禁用名**：`ROBINDONE_` 前缀；引擎托管名（`PYTHONPATH` / `VIRTUAL_ENV` / `PYTHONUNBUFFERED` / `PYTHONUTF8` / `ELECTRON_RUN_AS_NODE`）；系统关键名（`PATH` / `HOME` / `TEMP` / `TMP` / `USER` / `USERNAME` / `SYSTEMROOT` / `LD_PRELOAD`）。
+- **禁用名**：`STEPVOKE_` 前缀；引擎托管名（`PYTHONPATH` / `VIRTUAL_ENV` / `PYTHONUNBUFFERED` / `PYTHONUTF8` / `ELECTRON_RUN_AS_NODE`）；系统关键名（`PATH` / `HOME` / `TEMP` / `TMP` / `USER` / `USERNAME` / `SYSTEMROOT` / `LD_PRELOAD`）。
 - **限额**：单值 ≤ 8KB（UTF-8 字节数）；单项目 ≤ 100 行；单触发器声明 ≤ 32 个 key。
 - **加密**：isSecret 值经 `createCredentialCipherProvider()` 字段级加密落列；已知局限与 credentials.json 相同（回退密钥为本机混淆级），未来切 safeStorage 自动受益，不在本批范围。
 - **日志红线**：变量值（明文或密文）不得进任何日志 / 审计 / 广播 payload / 快照投影；审计与快照只携带 key 名。变更留痕 = 表内 `updated_by/updated_at` + 引擎侧重启/跳过走既有 `appendAudit`（不另建 env 独立审计文件）。
@@ -186,7 +186,7 @@ projectEnvService 写成功（set/delete/启停，UI 或工具面）
 | 引擎 | `script-supervisor.ts`（callbacks 声明、reconcile 双门、startProcess 注入）、`engine.ts`（options 透传、notifyProjectEnvChanged、scheduled 门、getSnapshot 投影）、`trigger-engine/contract.ts`（`missingEnvKeys`） | §4/§5/§6 |
 | host 装配 | `packages/services/src/node.ts` | resolveProjectEnv 组装、onChanged 桥接引擎 + `state:triggers` 广播、projectEnv executor、UI 服务面暴露 |
 | purge | `project-storage`（`project-repository.ts` / `project-data.ts` deleteProjectData） | 项目删除清变量行 |
-| CLI 工具 | contracts `manage-project-env.ts` + `interfaces/project-env.port.ts`、shared robindone-protocol、bootstrap `project-env-port.ts` + `server-operations.ts`、core `handlers/manage-project-env.ts` + 类型槽 + `handlers/index.ts` | §8 |
+| CLI 工具 | contracts `manage-project-env.ts` + `interfaces/project-env.port.ts`、shared stepvoke-protocol、bootstrap `project-env-port.ts` + `server-operations.ts`、core `handlers/manage-project-env.ts` + 类型槽 + `handlers/index.ts` | §8 |
 | contracts 触发器 | `manage-triggers.ts` InputSchema + core `manage-triggers-support.ts` normalizeConfig | `envKeys` 透传与归一化 |
 | UI | `ProjectSidebarNavigation.tsx`、`project-sidebar/contract.ts`、`WorkspaceShellLayout.tsx`、`ProjectEnvVarsPage.tsx`（整页表格视图；导航链五件套：app-shell/types.ts `WorkspaceMainView`、taskNavigationHistory、store 切片、useWorkspaceTaskNavigation、App.tsx）、`agent-trigger-section.tsx`（徽章）、i18n 双语 | §7 |
 | 测试 | projectEnv repo/service 单测（加密往返、resolve/missing、归一化与禁用名、限额）、trigger-registry schema 用例（envKeys）、manage-project-env 工具用例 | 登记 `scripts/engineering-test-files.json` |
@@ -195,6 +195,6 @@ projectEnvService 写成功（set/delete/启停，UI 或工具面）
 ## 13. 与既有机制的边界
 
 - 不改 `status` 状态机与熔断自愈语义；「不可用」是叠加的派生投影，error-paused 照既有条件发生，两徽章并存。
-- 不动 webhook / 纯定时（无脚本）型触发的既有字段与行为；`buildSpawnPlan` 既有 `ROBINDONE_*` 注入与浏览器托管链零改动（env 叠加在其后，禁用名单防覆盖）。
+- 不动 webhook / 纯定时（无脚本）型触发的既有字段与行为；`buildSpawnPlan` 既有 `STEPVOKE_*` 注入与浏览器托管链零改动（env 叠加在其后，禁用名单防覆盖）。
 - 不升 `TRIGGER_REGISTRY_VERSION`；0013 迁移只追加不回改（checksum 纪律）。
 - 不引入服务注册式 purge 机制——扩展现有 `deleteProjectData` 流程（现状就没有通用注册机制，不新发明）。

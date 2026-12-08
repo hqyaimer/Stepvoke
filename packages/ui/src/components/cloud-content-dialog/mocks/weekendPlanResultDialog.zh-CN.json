@@ -7,7 +7,7 @@
   "dialog": {
     "hero": {
       "type": "interactive_bundle",
-      "runtime": "robindone-hero-sandbox-v1",
+      "runtime": "stepvoke-hero-sandbox-v1",
       "viewport": {
         "aspectRatio": "4:3"
       },

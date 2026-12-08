@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
   WindowHostControllerTaskListItem,
-  RobinDoneTaskListQuery,
-  RobinDoneTaskListWorkspaceScope,
-} from "@robindone/services";
+  StepvokeTaskListQuery,
+  StepvokeTaskListWorkspaceScope,
+} from "@stepvoke/services";
 import { logger } from "@/logger.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import type { WorkspaceTabState } from "@/store/tabStore.js";
 import {
-  selectWorkspaceRobinDoneState,
-  useRobinDoneSessionStore,
-} from "@/store/robindoneSessionStore.js";
+  selectWorkspaceStepvokeState,
+  useStepvokeSessionStore,
+} from "@/store/stepvokeSessionStore.js";
 import { attachTaskListRowActivity } from "@/v4/taskListRowActivity.js";
 import { stabilizeTaskListItems } from "@/v4/taskListItemStabilization.js";
 import { getWindowControllerTaskListRegistry } from "@/v4/windowControllerTaskListRegistry.js";
@@ -23,8 +23,8 @@ const zeroRevision = () => 0;
 
 function buildWorkspaceScopes(
   workspaceTabs: WorkspaceTabState[],
-): RobinDoneTaskListWorkspaceScope[] {
-  const scopes = new Map<string, RobinDoneTaskListWorkspaceScope>();
+): StepvokeTaskListWorkspaceScope[] {
+  const scopes = new Map<string, StepvokeTaskListWorkspaceScope>();
   for (const tab of workspaceTabs) {
     const scope = {
       workspacePath: tab.workspacePath,
@@ -39,7 +39,7 @@ function buildWorkspaceScopes(
 }
 
 export function useGlobalTaskList(params: {
-  kind: RobinDoneTaskListQuery["kind"];
+  kind: StepvokeTaskListQuery["kind"];
   scope?: "host";
   enabled?: boolean;
   workspaceTabs: WorkspaceTabState[];
@@ -97,11 +97,11 @@ export function useGlobalTaskList(params: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [workspaceSignature, params.scope],
   );
-  const taskListVersionSignature = useRobinDoneSessionStore((state) =>
+  const taskListVersionSignature = useStepvokeSessionStore((state) =>
     JSON.stringify(
       params.workspaceTabs
         .map((tab) => {
-          const workspace = selectWorkspaceRobinDoneState(
+          const workspace = selectWorkspaceStepvokeState(
             state,
             tab.workspacePath,
             tab.workspaceIdentity,

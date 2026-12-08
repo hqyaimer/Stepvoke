@@ -1,4 +1,4 @@
-import type { WorkspaceFileEntry } from "@robindone/shared";
+import type { WorkspaceFileEntry } from "@stepvoke/shared";
 
 /**
  * Safety-net cap for virtualized display. Large enough to never feel

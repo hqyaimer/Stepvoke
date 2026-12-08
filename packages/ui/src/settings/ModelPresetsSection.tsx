@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from "react";
 import { Check, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   MODEL_PRESET_CATEGORIES,
-  ROBINDONE_AGENT_PROVIDER,
+  STEPVOKE_AGENT_PROVIDER,
   createModelPresetId,
   modelPresetSchema,
   type ModelPreset,
   type ModelPresetCategory,
   type ModelSelection,
-} from "@robindone/shared";
-import { completeNewModelSelection, type ModelSelectionView } from "@robindone/provider";
+} from "@stepvoke/shared";
+import { completeNewModelSelection, type ModelSelectionView } from "@stepvoke/provider";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import {
@@ -22,8 +22,8 @@ import {
 import { useOptionalServices } from "@/hooks/useServices.js";
 import { useModelSelectionServiceView } from "@/hooks/useModelSelectionView.js";
 import { buildRegistryModelSelectGroups } from "@/lib/modelSelectionGroups.js";
-import { decodeCustomModelValue } from "@/lib/robindoneCustomModelValue.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { decodeCustomModelValue } from "@/lib/stepvokeCustomModelValue.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
@@ -85,7 +85,7 @@ function findGroupsItemForSelection(
 
 /** 档位值 → 展示词（查全局思考档位词表，"max"→「最高」等；表外值原样显示）。 */
 function formatThoughtLevelLabel(
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"],
+  intl: ReturnType<typeof useStepvokeIntl>["intl"],
   value: string,
 ): string {
   const labelId = thoughtLevelLabelId(value);
@@ -111,7 +111,7 @@ function PresetSlotPicker({
   onReasoningChange: (level: string | undefined) => void;
   onClear: (() => void) | undefined;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const optional = category !== "general";
   // 空串身份（新建草稿种子 / 预填不可用）必须按「未设置」处理，否则触发器会渲染成 "/"。
   const hasIdentity = Boolean(slot?.providerId && slot.modelId);
@@ -229,7 +229,7 @@ export function ModelPresetsSection({
   onPresetsChange: (next: ModelPreset[]) => Promise<void>;
   onActiveModelPresetIdChange: (next: string | undefined) => Promise<void>;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const services = useOptionalServices();
   // 方案是全局用户级事实；模型候选取当前上下文 Host 的 Selection View（与 composer 同源）。
   const modelSelectionRead = useModelSelectionServiceView(
@@ -241,7 +241,7 @@ export function ModelPresetsSection({
     modelSelectionRead.state.status === "ready" ? modelSelectionRead.state.view : null;
   const modelGroups = useMemo(() => {
     if (!modelSelectionView) return [];
-    return buildRegistryModelSelectGroups(ROBINDONE_AGENT_PROVIDER, modelSelectionView, {
+    return buildRegistryModelSelectGroups(STEPVOKE_AGENT_PROVIDER, modelSelectionView, {
       startPlanBadgeLabel: intl.formatMessage({
         id: "settings.modelProvider.connectionMode.startPlanBadge",
       }),

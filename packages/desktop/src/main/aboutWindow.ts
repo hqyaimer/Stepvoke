@@ -98,7 +98,7 @@ export function createCustomAboutDialogHtml(input: CustomAboutDialogHtmlInput): 
         justify-content: center;
         overflow: hidden;
         /* 2026-11-26 品牌替换：黑底白 Z 字标改为白底圆角瓦片 + 知更鸟 app 图标，
-         * 与启动徽章（RobinDoneStartupLogoBadge）同款视觉。 */
+         * 与启动徽章（StepvokeStartupLogoBadge）同款视觉。 */
         border: 1px solid rgba(0, 0, 0, 0.1);
         border-radius: 12px;
         background: #ffffff;

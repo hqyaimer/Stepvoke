@@ -1,15 +1,15 @@
-# RobinDone
+# Stepvoke
 
 <div align="center">
-  <img src="public/logo/icons/1024x1024.png" alt="RobinDone" width="128" height="128" />
+  <img src="public/logo/icons/1024x1024.png" alt="Stepvoke" width="128" height="128" />
 </div>
 <p align="center">
   <a href="README.md">简体中文</a> | English
 </p>
 
-**RobinDone** is a **general-purpose always-on automation harness**: assemble a multi-agent team per project, driven by triggers and running around the clock — agents only start when triggered, state lives in files, and you can step in anytime.
+**Stepvoke** is a **general-purpose always-on automation harness**: assemble a multi-agent team per project, driven by triggers and running around the clock — agents only start when triggered, state lives in files, and you can step in anytime.
 
-## What is RobinDone
+## What is Stepvoke
 
 Hand a long-running project (monitoring, operations, development collaboration — any domain) to a team of agents:
 
@@ -29,7 +29,7 @@ Hand a long-running project (monitoring, operations, development collaboration �
 
 ## How It Differs from Typical Agent Harnesses
 
-| | Typical single-agent harness | RobinDone |
+| | Typical single-agent harness | Stepvoke |
 | --- | --- | --- |
 | Organization | One agent, one conversation at a time | Project-based, three-tier roster: master → resident workers → ephemeral subagents |
 | Driving force | Mostly human-initiated chats | Event-driven: triggers wake the right agent; humans step in anytime |
@@ -101,7 +101,7 @@ Sessions carry the process only — **files are the single source of truth acros
 
 ## Installation
 
-Download the installer for your platform from [GitHub Releases](https://github.com/hqyaimer/RobinDone/releases) (the latest version is whatever the Releases page shows). The builds are not code-signed yet, so each platform needs a one-time allow step described below.
+Download the installer for your platform from [GitHub Releases](https://github.com/hqyaimer/Stepvoke/releases) (the latest version is whatever the Releases page shows). The builds are not code-signed yet, so each platform needs a one-time allow step described below.
 
 ### Windows 11 (win-x64)
 
@@ -113,18 +113,18 @@ Download the installer for your platform from [GitHub Releases](https://github.c
 
 ### macOS (Apple Silicon / Intel)
 
-1. Download the `.dmg` for your architecture, open it, and drag RobinDone into Applications;
+1. Download the `.dmg` for your architecture, open it, and drag Stepvoke into Applications;
 2. The mac build is not signed/notarized yet, so remove the quarantine attribute in a terminal before first launch:
 
 ```bash
-sudo xattr -rd com.apple.quarantine /Applications/RobinDone.app
+sudo xattr -rd com.apple.quarantine /Applications/Stepvoke.app
 ```
 
 > Auto-update is unavailable on macOS for now; download new versions manually from the Releases page.
 
 ### Linux (x64)
 
-- **AppImage**: `chmod +x RobinDone-*.AppImage`, then run it;
+- **AppImage**: `chmod +x Stepvoke-*.AppImage`, then run it;
 - **deb / rpm / pacman packages**: install the usual way for your distribution.
 
 ### First Launch
@@ -133,7 +133,7 @@ sudo xattr -rd com.apple.quarantine /Applications/RobinDone.app
 2. Configure your model provider (API endpoint and key) in settings;
 3. Chat with the main agent: have it staff your worker roster and set up triggers, and the project starts running.
 
-All data is stored locally under `~/.robindone`.
+All data is stored locally under `~/.stepvoke`.
 
 ## Building from Source
 
@@ -150,7 +150,7 @@ pnpm lint          # lint
 
 Dual licensing:
 
-- **RobinDone's original code and docs**: [MIT](LICENSE-MIT)
+- **Stepvoke's original code and docs**: [MIT](LICENSE-MIT)
 - **Code derived from upstream open-source projects**: [Apache-2.0](LICENSE) (its legal grant cannot be changed)
 
 Third-party notices: [NOTICE.md](NOTICE.md) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

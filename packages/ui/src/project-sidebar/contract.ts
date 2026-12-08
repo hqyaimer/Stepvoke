@@ -1,4 +1,4 @@
-import type { Locale, RemoteTarget, UserInfo } from "@robindone/shared";
+import type { Locale, RemoteTarget, UserInfo } from "@stepvoke/shared";
 import type { LucideIcon } from "lucide-react";
 import type {
   AppProps,
@@ -7,8 +7,8 @@ import type {
 } from "@/app-shell/types.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { Theme } from "@/useTheme.js";
-export { LEGACY_SINGLE_ROOT_PROJECT_PREFIX } from "@robindone/services";
-export type { WebRemoteControlMobileTaskView, WebRemoteControlStatus } from "@robindone/shared";
+export { LEGACY_SINGLE_ROOT_PROJECT_PREFIX } from "@stepvoke/services";
+export type { WebRemoteControlMobileTaskView, WebRemoteControlStatus } from "@stepvoke/shared";
 export interface ProjectDevice {
   id: string;
   label: string;
@@ -32,11 +32,11 @@ export {
   buildRemoteWorkspaceIdentity,
   buildServerRemoteWorkspaceIdentity,
   remoteHostIdFromWorkspaceIdentity,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 export type {
   WindowHostTaskAddress,
   WindowHostControllerTaskActivity,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 export type {
   TaskGroup,
   TaskGroupColor,
@@ -51,7 +51,7 @@ export type {
   SaveProjectInput,
   IProjectService,
   IWindowControllerService,
-  IRobinDoneTaskService,
+  IStepvokeTaskService,
   WindowHostControllerMutation,
   WindowHostControllerFrame,
   WindowHostTaskUnreadSignal,
@@ -59,7 +59,7 @@ export type {
   RemoteProjectDirectory,
   RemoteProjectEntry,
   RemoteProjectHost,
-} from "@robindone/services";
+} from "@stepvoke/services";
 export interface ProjectAvailability {
   entryId?: string;
   /** 仅首次升级入口用于替换旧排序键，不改变项目身份。 */
@@ -103,7 +103,7 @@ export interface ProjectSidebarProps {
   onCreateConversationTaskOnSource?: (sourceServerId: string) => void;
   onOpenFolderFromWorkspaceMenu: () => void;
   /**
-   * RobinDone 项目列表导航：项目行点击 → 打开/激活该项目工作区（Root 的 handleSelectProject）。
+   * Stepvoke 项目列表导航：项目行点击 → 打开/激活该项目工作区（Root 的 handleSelectProject）。
    * 第二参数 project 供手机 Web 远控走 switchWorkspace 的 project 意图（可打开未打开的项目）；
    * 桌面 handler 只收第一参，类型天然兼容。
    */

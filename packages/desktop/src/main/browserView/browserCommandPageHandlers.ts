@@ -1,5 +1,5 @@
-import type { BrowserCommand, BrowserCommandResult } from "@robindone/shared";
-import { browserSnapshotSchema } from "@robindone/shared";
+import type { BrowserCommand, BrowserCommandResult } from "@stepvoke/shared";
+import { browserSnapshotSchema } from "@stepvoke/shared";
 import { EVALUATE_SCRIPT, SNAPSHOT_SCRIPT, VIEWPORT_SCRIPT } from "./browserCommandScripts.js";
 import {
   DEFAULT_NAVIGATE_SETTLE_MS,

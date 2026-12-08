@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, type RefObject } from "react";
-import type { RobinDoneModelTrajectoryRecord } from "@robindone/services";
+import type { StepvokeModelTrajectoryRecord } from "@stepvoke/services";
 import {
   type TrajectorySearchMatch,
   type TrajectorySearchTimelineItem,
@@ -141,7 +141,7 @@ export function ModelTrajectoryTimeline({
   );
 }
 
-export function resolveTrajectoryTimelineItems(records: RobinDoneModelTrajectoryRecord[]) {
+export function resolveTrajectoryTimelineItems(records: StepvokeModelTrajectoryRecord[]) {
   let previousConversationMessageCount = 0;
 
   return records.map((record, index) => {
@@ -165,11 +165,11 @@ export function resolveTrajectoryInputMessages({
   index,
   previousConversationMessageCount,
 }: {
-  record: RobinDoneModelTrajectoryRecord;
+  record: StepvokeModelTrajectoryRecord;
   index: number;
   previousConversationMessageCount: number;
 }): {
-  inputMessages: RobinDoneModelTrajectoryRecord["request"]["messages"];
+  inputMessages: StepvokeModelTrajectoryRecord["request"]["messages"];
   nextConversationMessageCount: number;
 } {
   const messages = record.request.messages;
@@ -192,16 +192,16 @@ export function resolveTrajectoryInputMessages({
   };
 }
 
-function shouldUseConversationDelta(record: RobinDoneModelTrajectoryRecord): boolean {
+function shouldUseConversationDelta(record: StepvokeModelTrajectoryRecord): boolean {
   const kind = record.callSource?.kind;
   return kind === undefined || kind === "main" || kind === "subagent";
 }
 
 function computeDeltaMessages(
-  messages: RobinDoneModelTrajectoryRecord["request"]["messages"],
+  messages: StepvokeModelTrajectoryRecord["request"]["messages"],
   previousMessageCount: number,
   index: number,
-): RobinDoneModelTrajectoryRecord["request"]["messages"] {
+): StepvokeModelTrajectoryRecord["request"]["messages"] {
   if (index === 0) return messages;
   if (messages.length > previousMessageCount) return messages.slice(previousMessageCount);
   if (messages.length < previousMessageCount) return messages;

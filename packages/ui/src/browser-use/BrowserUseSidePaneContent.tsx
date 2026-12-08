@@ -1,4 +1,4 @@
-import type { BrowserViewScreenshotSurfacePreparePayload } from "@robindone/shared";
+import type { BrowserViewScreenshotSurfacePreparePayload } from "@stepvoke/shared";
 import type { CSSProperties } from "react";
 import { UnifiedBrowserView } from "@/browser-use/UnifiedBrowserView.js";
 import { cn } from "@/components/lib/utils.js";

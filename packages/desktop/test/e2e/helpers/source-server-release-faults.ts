@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { rename, rm, writeFile } from "node:fs/promises";
-import type { SourceServerReleaseArchive, SourceServerReleaseDescriptor } from "@robindone/shared";
+import type { SourceServerReleaseArchive, SourceServerReleaseDescriptor } from "@stepvoke/shared";
 import {
   normalizeRemoteArch,
   normalizeRemotePlatform,
-} from "@robindone/server/remote/detectEnv.js";
+} from "@stepvoke/server/remote/detectEnv.js";
 
 export function selectSourceServerReleaseArchive(
   descriptor: SourceServerReleaseDescriptor,

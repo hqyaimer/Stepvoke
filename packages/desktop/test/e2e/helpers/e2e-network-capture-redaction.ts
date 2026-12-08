@@ -1,4 +1,4 @@
-import { requestSecuritySensitiveHeaders } from "@robindone/shared";
+import { requestSecuritySensitiveHeaders } from "@stepvoke/shared";
 export const E2E_NETWORK_CAPTURE_REDACTION_VALUE = "[redacted]";
 
 const REDACTED_HEADER_NAMES = new Set([

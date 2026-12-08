@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import type {
-  RobinDoneImportSessionsResult,
-  RobinDoneImportableSessionCandidate,
-} from "@robindone/shared";
+  StepvokeImportSessionsResult,
+  StepvokeImportableSessionCandidate,
+} from "@stepvoke/shared";
 import { logger } from "@/logger.js";
-import { useRobinDoneTaskService } from "@/hooks/useRobinDoneTaskService.js";
+import { useStepvokeTaskService } from "@/hooks/useStepvokeTaskService.js";
 import { useTabStoreApi } from "@/store/TabStoreProvider.js";
 import { invalidateTaskQueryCacheByScopes } from "@/store/taskQueryCacheStore.js";
 
@@ -63,7 +63,7 @@ export function useClaudeSessionMigration(params: {
   workspaceIdentity?: string;
   isDesktop?: boolean;
 }) {
-  const robindoneTaskService = useRobinDoneTaskService(
+  const stepvokeTaskService = useStepvokeTaskService(
     params.workspacePath ?? undefined,
     undefined,
     params.workspaceIdentity,
@@ -73,11 +73,11 @@ export function useClaudeSessionMigration(params: {
     useState<ClaudeMigrationWorkspaceFilterMode>("all");
   const [range, setRange] = useState<ClaudeMigrationRange>("30d");
   const [limitInput, setLimitInput] = useState(String(DEFAULT_LIMIT));
-  const [candidates, setCandidates] = useState<RobinDoneImportableSessionCandidate[]>([]);
+  const [candidates, setCandidates] = useState<StepvokeImportableSessionCandidate[]>([]);
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
-  const [lastImportResult, setLastImportResult] = useState<RobinDoneImportSessionsResult | null>(
+  const [lastImportResult, setLastImportResult] = useState<StepvokeImportSessionsResult | null>(
     null,
   );
   const [isScanning, setIsScanning] = useState(false);
@@ -152,7 +152,7 @@ export function useClaudeSessionMigration(params: {
       logger.info(
         `[Migration] 开始扫描 Claude 原生历史 workspaceFilter=${effectiveWorkspacePath ?? "all"} range=${range} limit=${scanLimit ?? "unlimited"}`,
       );
-      const nextCandidates = await robindoneTaskService.scanImportableClaudeSessions({
+      const nextCandidates = await stepvokeTaskService.scanImportableClaudeSessions({
         workspacePath: effectiveWorkspacePath,
         ...(effectiveWorkspaceIdentity ? { workspaceIdentity: effectiveWorkspaceIdentity } : {}),
         modifiedSince: resolveModifiedSince(range),
@@ -177,7 +177,7 @@ export function useClaudeSessionMigration(params: {
       setIsScanning(false);
     }
   }, [
-    robindoneTaskService,
+    stepvokeTaskService,
     effectiveWorkspaceIdentity,
     effectiveWorkspacePath,
     range,
@@ -198,7 +198,7 @@ export function useClaudeSessionMigration(params: {
         logger.info(
           `[Migration] 开始导入 Claude 原生历史 workspaceFilter=${effectiveWorkspacePath ?? "all"} selected=${sessionIds.length}`,
         );
-        const result = await robindoneTaskService.importClaudeSessions({
+        const result = await stepvokeTaskService.importClaudeSessions({
           workspacePath: effectiveWorkspacePath,
           ...(effectiveWorkspaceIdentity ? { workspaceIdentity: effectiveWorkspaceIdentity } : {}),
           sessionIds,
@@ -239,7 +239,7 @@ export function useClaudeSessionMigration(params: {
       }
     },
     [
-      robindoneTaskService,
+      stepvokeTaskService,
       effectiveWorkspaceIdentity,
       effectiveWorkspacePath,
       supportState.supported,

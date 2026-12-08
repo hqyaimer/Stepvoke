@@ -26,7 +26,7 @@ describe("validateProjectEnvKey", () => {
   });
 
   it("rejects the engine namespace prefix and reserved names", () => {
-    expect(validateProjectEnvKey("ROBINDONE_TRIGGER_ID").ok).toBe(false);
+    expect(validateProjectEnvKey("STEPVOKE_TRIGGER_ID").ok).toBe(false);
     for (const reserved of ["PATH", "HOME", "PYTHONPATH", "VIRTUAL_ENV", "ELECTRON_RUN_AS_NODE"]) {
       expect(validateProjectEnvKey(reserved).ok).toBe(false);
     }

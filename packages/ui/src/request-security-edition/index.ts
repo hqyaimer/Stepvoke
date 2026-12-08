@@ -1,4 +1,4 @@
-import type { IPlatformService } from "@robindone/shared";
+import type { IPlatformService } from "@stepvoke/shared";
 import type { RequestSecurityWorkspaceTab } from "@/request-security.js";
 export function RequestSecurityHost() {
   return null;

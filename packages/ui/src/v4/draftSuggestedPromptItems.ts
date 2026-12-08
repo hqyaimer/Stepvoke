@@ -1,4 +1,4 @@
-import type { ClientSceneConfig, ClientSceneItem } from "@robindone/services";
+import type { ClientSceneConfig, ClientSceneItem } from "@stepvoke/services";
 
 export interface DraftSuggestedPromptLocalizedText {
   cn?: string;

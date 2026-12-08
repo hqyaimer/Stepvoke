@@ -1,4 +1,4 @@
-import type { UsageEntitlementSnapshot, UsageQuotaLimit } from "@robindone/shared";
+import type { UsageEntitlementSnapshot, UsageQuotaLimit } from "@stepvoke/shared";
 
 export type CodingPlanQuotaResetFormat = "date" | "dateTime" | "adaptive";
 

@@ -4,33 +4,33 @@
  * 拆出原因：useWorkspacePrepare.ts 只保留可单测的轻量判定入口；
  * 这里只读取 workspace presentation（mode/slash commands）；模型选择事实由目标 Host View 提供。
  */
-import type { IRobinDoneSessionService } from "@robindone/services";
-import { type RobinDoneProvider, type RobinDoneWorkspacePrepareResult } from "@robindone/shared";
+import type { IStepvokeSessionService } from "@stepvoke/services";
+import { type StepvokeProvider, type StepvokeWorkspacePrepareResult } from "@stepvoke/shared";
 import { getChatErrorMessage } from "@/lib/chatPrepareError.js";
 import { logger } from "@/logger.js";
-import { robindoneWorkspacePresentationToConfigOptions } from "@/lib/robindoneSessionProjection.js";
+import { stepvokeWorkspacePresentationToConfigOptions } from "@/lib/stepvokeSessionProjection.js";
 
-export async function prepareWorkspaceWithRobinDoneSessionService(params: {
+export async function prepareWorkspaceWithStepvokeSessionService(params: {
   workspacePath: string;
   workspaceIdentity?: string;
-  provider: RobinDoneProvider;
-  robindoneSessionService: Pick<IRobinDoneSessionService, "readWorkspacePresentation">;
-}): Promise<RobinDoneWorkspacePrepareResult> {
+  provider: StepvokeProvider;
+  stepvokeSessionService: Pick<IStepvokeSessionService, "readWorkspacePresentation">;
+}): Promise<StepvokeWorkspacePrepareResult> {
   const startedAt = Date.now();
-  logger.info("[robindone-workspace-presentation] workspace prepare start", {
+  logger.info("[stepvoke-workspace-presentation] workspace prepare start", {
     workspacePath: params.workspacePath,
     workspaceIdentity: params.workspaceIdentity ?? null,
     provider: params.provider,
   });
 
-  let presentation: Awaited<ReturnType<IRobinDoneSessionService["readWorkspacePresentation"]>>;
+  let presentation: Awaited<ReturnType<IStepvokeSessionService["readWorkspacePresentation"]>>;
   try {
-    presentation = await params.robindoneSessionService.readWorkspacePresentation({
+    presentation = await params.stepvokeSessionService.readWorkspacePresentation({
       workspacePath: params.workspacePath,
       workspaceIdentity: params.workspaceIdentity,
     });
   } catch (error) {
-    logger.warn("[robindone-workspace-presentation] readWorkspacePresentation failed", {
+    logger.warn("[stepvoke-workspace-presentation] readWorkspacePresentation failed", {
       workspacePath: params.workspacePath,
       workspaceIdentity: params.workspaceIdentity ?? null,
       provider: params.provider,
@@ -41,9 +41,9 @@ export async function prepareWorkspaceWithRobinDoneSessionService(params: {
   }
 
   const readPresentationDurationMs = Date.now() - startedAt;
-  const configOptions = robindoneWorkspacePresentationToConfigOptions(presentation.mode);
+  const configOptions = stepvokeWorkspacePresentationToConfigOptions(presentation.mode);
   const totalDurationMs = Date.now() - startedAt;
-  logger.info("[robindone-workspace-presentation] readWorkspacePresentation done", {
+  logger.info("[stepvoke-workspace-presentation] readWorkspacePresentation done", {
     workspacePath: params.workspacePath,
     workspaceIdentity: params.workspaceIdentity ?? null,
     provider: params.provider,
@@ -56,7 +56,7 @@ export async function prepareWorkspaceWithRobinDoneSessionService(params: {
   return {
     workspacePath: params.workspacePath,
     preparedSessionId: "",
-    version: "RobinDone Protocol/1",
+    version: "Stepvoke Protocol/1",
     provider: params.provider,
     configOptions,
     slashCommands: presentation.slashCommands,

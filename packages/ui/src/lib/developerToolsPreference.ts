@@ -1,6 +1,6 @@
 export const DEVELOPER_TOOLS_STORAGE_KEYS = [
-  "robindone:developer-tools:enabled",
-  "robindone:token-debug:enabled",
+  "stepvoke:developer-tools:enabled",
+  "stepvoke:token-debug:enabled",
 ] as const;
 
 const DISABLED_VALUES = new Set(["0", "false", "off", "no"]);

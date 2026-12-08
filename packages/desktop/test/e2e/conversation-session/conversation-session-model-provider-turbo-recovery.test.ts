@@ -1,6 +1,6 @@
 import { skipOccupationOnboardingIfPresent } from "../helpers/occupation-onboarding.js";
-import { ModelConfig, ProviderConfig } from "@robindone/provider";
-import { NodePersonalProviderConfigRepository } from "@robindone/provider-node";
+import { ModelConfig, ProviderConfig } from "@stepvoke/provider";
+import { NodePersonalProviderConfigRepository } from "@stepvoke/provider-node";
 import { clearAppData, getE2EAppDataPaths } from "../helpers/desktop-app.js";
 import { refreshSeededOpenAIProvidersThroughSettings } from "../helpers/custom-openai-provider.js";
 import {

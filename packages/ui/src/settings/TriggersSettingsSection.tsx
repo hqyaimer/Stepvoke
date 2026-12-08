@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 import {
   useTriggerPythonRuntimeStatus,
@@ -24,7 +24,7 @@ function formatMegabytes(bytes: number) {
 
 /** python 运行时供给状态文案（纯展示，不含操作；下载进度按字节实时刷新）。 */
 function PythonRuntimeStatusControl({ status }: { status: TriggerPythonRuntimeStatus }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   let text: string;
   switch (status.kind) {
     case "unknown":
@@ -88,7 +88,7 @@ function QuotaNumberInput({
   testId: string;
   onCommit: (next: number) => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [draft, setDraft] = useState(String(value));
 
   // 外部值变化（如另一端修改）同步进草稿；仅在无编辑中草稿差异时覆盖，避免打断输入。
@@ -133,7 +133,7 @@ export function TriggersSettingsSection({
   onResidentPerWorkspaceChange: (next: number) => Promise<void>;
   onResidentGlobalMaxChange: (next: number) => Promise<void>;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const pythonRuntimeStatus = useTriggerPythonRuntimeStatus();
   return (
     <SettingsGroupCard>

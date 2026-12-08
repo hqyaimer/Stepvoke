@@ -10,10 +10,10 @@ import {
   RemoteServiceAccess,
   connectViaProtocol,
   createAcknowledgedWebRemoteControlRelayProtocol,
-} from "@robindone/client";
-import { ServiceChannels } from "@robindone/shared";
-import { V4_WIRE_PROTOCOL_VERSION } from "@robindone/shared/robindone-protocol-v4";
-import { TID_V4_COMPOSER_INPUT, TID_V4_COMPOSER_SEND } from "@robindone/shared/test-ids";
+} from "@stepvoke/client";
+import { ServiceChannels } from "@stepvoke/shared";
+import { V4_WIRE_PROTOCOL_VERSION } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { TID_V4_COMPOSER_INPUT, TID_V4_COMPOSER_SEND } from "@stepvoke/shared/test-ids";
 import { createDeviceSwitchDesktopBridge } from "./remote-device-switch.helpers.mjs";
 import { taskSnapshotFrame } from "./remote-task-open.fixture.mjs";
 import { setup, assertEventually } from "./remote-login-v2.helpers.mjs";
@@ -256,7 +256,7 @@ async function scenario({ width, theme, locale, remote }) {
       currentBridge = bridge;
       const frames = new Emitter();
       send(socket, {
-        robindone_type: "workspace-bridge-ready",
+        stepvoke_type: "workspace-bridge-ready",
         requestId: request.requestId,
         bridgeSessionId: bridge.bridgeSessionId,
         bridgeGeneration: bridge.bridgeGeneration,
@@ -268,7 +268,7 @@ async function scenario({ width, theme, locale, remote }) {
           locale,
           theme,
           events: {
-            [`${ServiceChannels.RobinDoneAgent}:onDynamicConversationFrame`]: frames.event,
+            [`${ServiceChannels.StepvokeAgent}:onDynamicConversationFrame`]: frames.event,
           },
           responses: {
             [`${ServiceChannels.OnboardingRecord}:shouldOnboard`]: false,
@@ -287,8 +287,8 @@ async function scenario({ width, theme, locale, remote }) {
               projectId: project.id,
               workspacePath,
             },
-            [`${ServiceChannels.RobinDoneTask}:getTaskMeta`]: task,
-            [`${ServiceChannels.RobinDoneAgent}:helloConversationV4`]: {
+            [`${ServiceChannels.StepvokeTask}:getTaskMeta`]: task,
+            [`${ServiceChannels.StepvokeAgent}:helloConversationV4`]: {
               kind: "hello",
               protocolVersion: V4_WIRE_PROTOCOL_VERSION,
               connectionId: bridge.bridgeSessionId,
@@ -303,8 +303,8 @@ async function scenario({ width, theme, locale, remote }) {
                 compression: "none",
               },
             },
-            [`${ServiceChannels.RobinDoneAgent}:initializeConversationV4`]: null,
-            [`${ServiceChannels.RobinDoneAgent}:subscribeConversationV4`]: () => {
+            [`${ServiceChannels.StepvokeAgent}:initializeConversationV4`]: null,
+            [`${ServiceChannels.StepvokeAgent}:subscribeConversationV4`]: () => {
               const subscriptionId = `sub-${bridge.bridgeSessionId}`;
               snapshots.set(bridge.bridgeSessionId, () => {
                 const frame = taskSnapshotFrame(taskId, subscriptionId);
@@ -320,11 +320,11 @@ async function scenario({ width, theme, locale, remote }) {
               });
               return { ack: { subscriptionId, mode: "snapshot", logEpoch: "e2e" } };
             },
-            [`${ServiceChannels.RobinDoneAgent}:unsubscribeConversationV4`]: null,
-            [`${ServiceChannels.RobinDoneAgent}:conversationWorkflowRunsV4`]: { runs: [] },
-            [`${ServiceChannels.RobinDoneAgent}:conversationPlansV4`]: { plans: [] },
-            [`${ServiceChannels.RobinDoneAgent}:queryConversationCommandsV4`]: { results: [] },
-            [`${ServiceChannels.RobinDoneAgent}:sendConversationCommandV4`]: ({ envelope }) => {
+            [`${ServiceChannels.StepvokeAgent}:unsubscribeConversationV4`]: null,
+            [`${ServiceChannels.StepvokeAgent}:conversationWorkflowRunsV4`]: { runs: [] },
+            [`${ServiceChannels.StepvokeAgent}:conversationPlansV4`]: { plans: [] },
+            [`${ServiceChannels.StepvokeAgent}:queryConversationCommandsV4`]: { results: [] },
+            [`${ServiceChannels.StepvokeAgent}:sendConversationCommandV4`]: ({ envelope }) => {
               traffic.commands.push(envelope);
               return {
                 commandId: envelope.commandId,
@@ -391,7 +391,7 @@ async function scenario({ width, theme, locale, remote }) {
         socket.send(JSON.stringify({ type: "pair_status_ack", pair_status: "matched" }));
       const p = m.payload;
       if (!p) return;
-      if (p.robindone_type === "rpc-frame" || p.robindone_type === "rpc-frame-ack") {
+      if (p.stepvoke_type === "rpc-frame" || p.stepvoke_type === "rpc-frame-ack") {
         bridges.get(p.bridgeSessionId)?.acceptPayload(p);
         return;
       }
@@ -401,16 +401,16 @@ async function scenario({ width, theme, locale, remote }) {
         workspaces: [workspace],
         initialViewState: { activeWorkspaceKey: workspaceKey, activeTaskId: taskId, updatedAt: 1 },
       };
-      if (p.robindone_type === "bootstrap-request" || p.robindone_type === "workspace-list-request")
+      if (p.stepvoke_type === "bootstrap-request" || p.stepvoke_type === "workspace-list-request")
         send(socket, {
-          robindone_type: p.robindone_type.replace("request", "response"),
+          stepvoke_type: p.stepvoke_type.replace("request", "response"),
           requestId: p.requestId,
           success: true,
           result,
         });
-      if (p.robindone_type === "mobile-view-state-update")
-        send(socket, { robindone_type: "mobile-view-state-updated", requestId: p.requestId });
-      if (p.robindone_type === "workspace-bridge-open") {
+      if (p.stepvoke_type === "mobile-view-state-update")
+        send(socket, { stepvoke_type: "mobile-view-state-updated", requestId: p.requestId });
+      if (p.stepvoke_type === "workspace-bridge-open") {
         traffic.opens.push(p);
         ready(p);
       }
@@ -463,7 +463,7 @@ async function scenario({ width, theme, locale, remote }) {
     await assertEventually(() => Boolean(heldRead));
     const oldBridge = currentBridge;
     send(socketRef, {
-      robindone_type: "bridge-degraded",
+      stepvoke_type: "bridge-degraded",
       bridgeSessionId: oldBridge.bridgeSessionId,
       reason: "rpc-transport-fault",
     });

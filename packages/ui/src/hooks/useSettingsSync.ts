@@ -5,11 +5,11 @@ import type {
   SettingsSyncDiscoveryResult,
   SettingsSyncImportResult,
   SettingsSyncSelection,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import { useServices } from "@/hooks/useServices.js";
-import { useRobinDoneSessionService } from "@/hooks/useRobinDoneSessionService.js";
-import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/robindoneDraftSkillInvalidation.js";
+import { useStepvokeSessionService } from "@/hooks/useStepvokeSessionService.js";
+import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/stepvokeDraftSkillInvalidation.js";
 import type { SettingsSyncUiState, SettingsSyncUiTask } from "@/settings-sync/types.js";
 
 const IMPORTING_TASK_DELAY_MS = 320;
@@ -201,7 +201,7 @@ function applyTaskResults(
 
 export function useSettingsSync(params: { workspacePath?: string; workspaceIdentity?: string }) {
   const { settingsSyncService } = useServices();
-  const robindoneSessionService = useRobinDoneSessionService(
+  const stepvokeSessionService = useStepvokeSessionService(
     params.workspacePath,
     undefined,
     params.workspaceIdentity,
@@ -595,7 +595,7 @@ export function useSettingsSync(params: { workspacePath?: string; workspaceIdent
       params.workspaceIdentity,
       params.workspacePath,
       settingsSyncService,
-      robindoneSessionService,
+      stepvokeSessionService,
       state.discovery,
       state.selectedKeys,
     ],

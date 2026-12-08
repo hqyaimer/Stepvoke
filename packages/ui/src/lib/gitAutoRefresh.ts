@@ -1,4 +1,4 @@
-import type { GitRepositorySummary, SystemInfo } from "@robindone/shared";
+import type { GitRepositorySummary, SystemInfo } from "@stepvoke/shared";
 
 export interface GitAutoRefreshWatchPath {
   path: string;

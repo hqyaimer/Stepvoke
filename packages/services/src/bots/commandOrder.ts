@@ -1,4 +1,4 @@
-import type { BotCommandPolicy } from "@robindone/shared";
+import type { BotCommandPolicy } from "@stepvoke/shared";
 const BOT_POLICY_COMMAND_ORDER = [
   "status",
   "new",

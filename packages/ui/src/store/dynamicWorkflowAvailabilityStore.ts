@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import type { DynamicWorkflowClientConfig } from "@robindone/shared";
-import type { ICodingPlanSubscriptionService } from "@robindone/services";
+import type { DynamicWorkflowClientConfig } from "@stepvoke/shared";
+import type { ICodingPlanSubscriptionService } from "@stepvoke/services";
 import { logger } from "@/logger.js";
 
 // ============================================================

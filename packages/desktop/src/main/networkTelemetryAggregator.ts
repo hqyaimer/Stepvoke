@@ -1,5 +1,5 @@
 import { computeAggregateStats, type AggregateStats } from "./resourceMetricsStats.js";
-import type { NetworkObservation, NetworkTransportKind } from "@robindone/rpc";
+import type { NetworkObservation, NetworkTransportKind } from "@stepvoke/rpc";
 
 export type NetworkErrorKind =
   | "timeout"
@@ -125,7 +125,7 @@ const STATIC_HTTP_PATH_SEGMENTS = new Set([
   "v4",
   "windows",
   "workspace-bridge",
-  "robindone-plan",
+  "stepvoke-plan",
 ]);
 
 function normalizeErrorKind(value: string | undefined): NetworkErrorKind {

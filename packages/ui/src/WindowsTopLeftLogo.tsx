@@ -1,5 +1,5 @@
 import { cn } from "@/components/lib/utils.js";
-import { RobinDoneStartupLogoBadge } from "@/root/RootStartupLoading.js";
+import { StepvokeStartupLogoBadge } from "@/root/RootStartupLoading.js";
 
 export function WindowsTopLeftLogo({
   className,
@@ -18,14 +18,14 @@ export function WindowsTopLeftLogo({
     >
       <span
         role="img"
-        aria-label="RobinDone"
+        aria-label="Stepvoke"
         data-testid="settings-logo"
         className={cn(
           "pointer-events-none flex size-5 items-center justify-center select-none",
           imageClassName,
         )}
       >
-        <RobinDoneStartupLogoBadge size="titlebar" animated={false} />
+        <StepvokeStartupLogoBadge size="titlebar" animated={false} />
       </span>
     </div>
   );

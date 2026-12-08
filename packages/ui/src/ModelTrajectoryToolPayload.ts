@@ -1,18 +1,18 @@
-import type { RobinDoneModelTrajectoryMessage } from "@robindone/services";
+import type { StepvokeModelTrajectoryMessage } from "@stepvoke/services";
 
-export function trajectoryToolOutputs(message: RobinDoneModelTrajectoryMessage): string[] {
+export function trajectoryToolOutputs(message: StepvokeModelTrajectoryMessage): string[] {
   return message.parts.flatMap((part) =>
     part.kind === "tool-result" ? [formatTrajectoryToolPayload(part.output)] : [],
   );
 }
 
-export function trajectoryToolCallInputs(message: RobinDoneModelTrajectoryMessage): string[] {
+export function trajectoryToolCallInputs(message: StepvokeModelTrajectoryMessage): string[] {
   return message.parts.flatMap((part) =>
     part.kind === "tool-call" ? [formatTrajectoryToolPayload(part.input)] : [],
   );
 }
 
-export function trajectoryToolHasError(message: RobinDoneModelTrajectoryMessage): boolean {
+export function trajectoryToolHasError(message: StepvokeModelTrajectoryMessage): boolean {
   return message.parts.some(
     (part) =>
       (part.kind === "tool-result" && isErrorTextObject(part.output)) ||
@@ -20,7 +20,7 @@ export function trajectoryToolHasError(message: RobinDoneModelTrajectoryMessage)
   );
 }
 
-export function trajectoryToolMetadata(message: RobinDoneModelTrajectoryMessage): {
+export function trajectoryToolMetadata(message: StepvokeModelTrajectoryMessage): {
   names: string;
   ids: string;
 } {

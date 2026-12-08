@@ -1,4 +1,4 @@
-import type { RobinDoneTaskRuntimeStatus } from "@robindone/shared";
+import type { StepvokeTaskRuntimeStatus } from "@stepvoke/shared";
 
 type ChatPlaceholderMessageKey =
   | "chat.placeholder.newTask"
@@ -24,7 +24,7 @@ export function resolveChatPlaceholderKey(options: {
 
 export function shouldDeferChatPlaceholder(options: {
   hasBoundTask: boolean;
-  taskStatus: RobinDoneTaskRuntimeStatus;
+  taskStatus: StepvokeTaskRuntimeStatus;
 }): boolean {
   const { hasBoundTask, taskStatus } = options;
 

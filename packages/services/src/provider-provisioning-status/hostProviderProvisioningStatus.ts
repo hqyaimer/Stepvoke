@@ -2,7 +2,7 @@ import {
   HostMessageTypes,
   HostResponseTypes,
   type ProviderProvisioningLaneStatus,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { IProviderProvisioningStatusService } from "./contract.js";
 
 type LaneAction = "read" | "wait" | "retry";

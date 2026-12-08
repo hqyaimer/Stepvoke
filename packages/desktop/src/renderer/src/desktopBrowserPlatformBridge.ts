@@ -1,4 +1,4 @@
-import type { IPlatformService } from "@robindone/shared";
+import type { IPlatformService } from "@stepvoke/shared";
 
 type DesktopBrowserPlatformBridge = Pick<
   IPlatformService,
@@ -29,47 +29,47 @@ type DesktopBrowserPlatformBridge = Pick<
 // Rebase 集成：browser bridge 若继续内联在 renderer 入口，会让入口越过 max-lines 门禁。
 // 独立对象只做 preload 委托与旧 bridge 兼容兜底，不持有 Browser 业务状态。
 export const desktopBrowserPlatformBridge = {
-  getPathForFile: (file) => window.robindone.getPathForFile?.(file) ?? null,
+  getPathForFile: (file) => window.stepvoke.getPathForFile?.(file) ?? null,
   saveFile: (payload) =>
-    window.robindone.saveFile?.(payload) ??
+    window.stepvoke.saveFile?.(payload) ??
     Promise.resolve({ success: false, error: "not_supported" }),
   // 条件定义而非兜底返回失败：UI 靠方法是否存在做能力检测，旧 preload 下必须保持 undefined
-  printPageToPdf: window.robindone.printPageToPdf
-    ? () => window.robindone.printPageToPdf!()
+  printPageToPdf: window.stepvoke.printPageToPdf
+    ? () => window.stepvoke.printPageToPdf!()
     : undefined,
   onBrowserViewDownloadStarted: (handler) =>
-    window.robindone.onBrowserViewDownloadStarted?.(handler) ?? (() => {}),
-  onBrowserViewReady: (handler) => window.robindone.onBrowserViewReady?.(handler) ?? (() => {}),
+    window.stepvoke.onBrowserViewDownloadStarted?.(handler) ?? (() => {}),
+  onBrowserViewReady: (handler) => window.stepvoke.onBrowserViewReady?.(handler) ?? (() => {}),
   onBrowserViewOperation: (handler) =>
-    window.robindone.onBrowserViewOperation?.(handler) ?? (() => {}),
+    window.stepvoke.onBrowserViewOperation?.(handler) ?? (() => {}),
   onBrowserViewViewportChanged: (handler) =>
-    window.robindone.onBrowserViewViewportChanged?.(handler) ?? (() => {}),
+    window.stepvoke.onBrowserViewViewportChanged?.(handler) ?? (() => {}),
   onBrowserViewVisibility: (handler) =>
-    window.robindone.onBrowserViewVisibility?.(handler) ?? (() => {}),
+    window.stepvoke.onBrowserViewVisibility?.(handler) ?? (() => {}),
   onBrowserViewCloseTab: (handler) =>
-    window.robindone.onBrowserViewCloseTab?.(handler) ?? (() => {}),
-  onBrowserViewSuspend: (handler) => window.robindone.onBrowserViewSuspend?.(handler) ?? (() => {}),
-  onBrowserViewRestore: (handler) => window.robindone.onBrowserViewRestore?.(handler) ?? (() => {}),
-  browserViewLoadUrl: (payload) => window.robindone.browserViewLoadUrl!(payload),
+    window.stepvoke.onBrowserViewCloseTab?.(handler) ?? (() => {}),
+  onBrowserViewSuspend: (handler) => window.stepvoke.onBrowserViewSuspend?.(handler) ?? (() => {}),
+  onBrowserViewRestore: (handler) => window.stepvoke.onBrowserViewRestore?.(handler) ?? (() => {}),
+  browserViewLoadUrl: (payload) => window.stepvoke.browserViewLoadUrl!(payload),
   browserViewAttachGuest: (payload) =>
-    window.robindone.browserViewAttachGuest?.(payload) ??
+    window.stepvoke.browserViewAttachGuest?.(payload) ??
     Promise.resolve({ ok: false, reason: "not-found", recoveryRequested: false }),
   browserViewDetachGuest: (payload) =>
-    window.robindone.browserViewDetachGuest?.(payload) ?? Promise.resolve(false),
+    window.stepvoke.browserViewDetachGuest?.(payload) ?? Promise.resolve(false),
   browserViewCloseTab: (payload) =>
-    window.robindone.browserViewCloseTab?.(payload) ?? Promise.resolve(),
+    window.stepvoke.browserViewCloseTab?.(payload) ?? Promise.resolve(),
   browserViewReportResidency: (payload) =>
-    window.robindone.browserViewReportResidency?.(payload) ?? Promise.resolve(),
+    window.stepvoke.browserViewReportResidency?.(payload) ?? Promise.resolve(),
   browserViewSuspendReady: (payload) =>
-    window.robindone.browserViewSuspendReady?.(payload) ?? Promise.resolve(),
+    window.stepvoke.browserViewSuspendReady?.(payload) ?? Promise.resolve(),
   browserViewEnsureResident: (payload) =>
-    window.robindone.browserViewEnsureResident?.(payload) ?? Promise.resolve(),
+    window.stepvoke.browserViewEnsureResident?.(payload) ?? Promise.resolve(),
   browserViewRestoreTabs: (payload) =>
-    window.robindone.browserViewRestoreTabs?.(payload) ?? Promise.resolve([]),
+    window.stepvoke.browserViewRestoreTabs?.(payload) ?? Promise.resolve([]),
   browserViewUpdateViewport: (payload) =>
-    window.robindone.browserViewUpdateViewport?.(payload) ?? Promise.resolve(),
+    window.stepvoke.browserViewUpdateViewport?.(payload) ?? Promise.resolve(),
   importChromeBrowserData: (options) =>
-    window.robindone.importChromeBrowserData?.(options) ??
+    window.stepvoke.importChromeBrowserData?.(options) ??
     Promise.resolve({
       success: false,
       cookies: { imported: 0, skipped: 0, failed: 0 },
@@ -82,6 +82,6 @@ export const desktopBrowserPlatformBridge = {
       error: "unsupported",
     }),
   clearEmbeddedBrowserData: (mode) =>
-    window.robindone.clearEmbeddedBrowserData?.(mode) ??
+    window.stepvoke.clearEmbeddedBrowserData?.(mode) ??
     Promise.resolve({ success: false, error: "unsupported" }),
 } satisfies DesktopBrowserPlatformBridge;

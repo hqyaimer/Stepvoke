@@ -7,7 +7,7 @@ import {
   channelContentPartsSchema,
   channelContentText,
   botGroupCardSchema,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   isFeishuBotSender,
   isGroupControlCard,
@@ -17,7 +17,7 @@ import {
   readGroupMentionText,
 } from "#src/bots/providers/feishuGroupMessages.js";
 /* eslint-disable max-lines -- Feishu provider 集中承载鉴权、消息解析、卡片发送和 reaction typing 适配，后续按能力拆分。 */
-import { botTopicMessageSchema } from "@robindone/shared";
+import { botTopicMessageSchema } from "@stepvoke/shared";
 import { readTopicHistory, TopicHistoryPermissionError } from "#src/bots/topicHistory.js";
 import type {
   BotInboundAttachment,
@@ -26,7 +26,7 @@ import type {
   BotOutboundMessage,
   BotProvider,
   SelectionPrompt,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type {
   BotProviderAdapter,
   BotStreamingReplyCardHandle,
@@ -292,7 +292,7 @@ function buildFeishuElicitationForm(
         type: "callback",
         value: {
           command: buildFeishuElicitationFormCommand(selection.token),
-          robindoneCardText: message.text,
+          stepvokeCardText: message.text,
         },
       },
     ],
@@ -549,7 +549,7 @@ function getFeishuDomainProvider(bot: Pick<BotConfig, "provider">): "feishu" | "
 }
 
 function readFeishuPayloadProvider(payload: Record<string, unknown>): BotProvider {
-  return readString(payload, "robindoneProvider") === "lark" ? "lark" : "feishu";
+  return readString(payload, "stepvokeProvider") === "lark" ? "lark" : "feishu";
 }
 
 function getFeishuBaseUrl(bot: Pick<BotConfig, "provider">): string {
@@ -732,13 +732,13 @@ function readFeishuTextMessage(
   const message = isRecord(event?.message) ? event.message : null;
   const sender = isRecord(event?.sender) ? event.sender : null;
   const senderId = isRecord(sender?.sender_id) ? sender.sender_id : null;
-  const content = isRecord(payload.robindoneNativeCardContent)
-    ? payload.robindoneNativeCardContent
+  const content = isRecord(payload.stepvokeNativeCardContent)
+    ? payload.stepvokeNativeCardContent
     : parseJsonRecord(message?.content);
   const msgType = readString(message, "message_type") || readString(message, "msg_type");
   // 交互卡及其机器人确认回复属于控制流程，过去提取卡片文字会误触发另一机器人。
   if (
-    payload.robindoneIgnoreInteractionMessage === true ||
+    payload.stepvokeIgnoreInteractionMessage === true ||
     (isFeishuBotSender(readString(sender, "sender_type")) &&
       msgType === "interactive" &&
       isGroupControlCard(content))
@@ -746,8 +746,8 @@ function readFeishuTextMessage(
     return null;
   const attachment = readFeishuAttachment(msgType, content);
   const attachments: BotInboundAttachment[] = attachment ? [attachment] : [];
-  if (isRecord(payload.robindoneReferencedAttachment)) {
-    const ref = payload.robindoneReferencedAttachment;
+  if (isRecord(payload.stepvokeReferencedAttachment)) {
+    const ref = payload.stepvokeReferencedAttachment;
     if (
       (ref.kind === "image" || ref.kind === "file") &&
       typeof ref.providerFileId === "string" &&
@@ -767,8 +767,8 @@ function readFeishuTextMessage(
         });
     }
   }
-  if (Array.isArray(payload.robindoneReferencedInlineImages)) {
-    for (const image of payload.robindoneReferencedInlineImages) {
+  if (Array.isArray(payload.stepvokeReferencedInlineImages)) {
+    for (const image of payload.stepvokeReferencedInlineImages) {
       if (
         isRecord(image) &&
         typeof image.imageKey === "string" &&
@@ -806,7 +806,7 @@ function readFeishuTextMessage(
     readString(content, "text") ||
     readFeishuPostText(
       content,
-      readString(payload, "robindoneBotOpenId") || undefined,
+      readString(payload, "stepvokeBotOpenId") || undefined,
       message?.mentions,
     ) ||
     readString(event, "text_without_at_bot") ||
@@ -818,7 +818,7 @@ function readFeishuTextMessage(
       ? readGroupMessage(
           rawText,
           message?.mentions,
-          readString(payload, "robindoneBotOpenId"),
+          readString(payload, "stepvokeBotOpenId"),
           readString(sender, "sender_type"),
           readString(senderId, "open_id"),
         )
@@ -862,7 +862,7 @@ function readFeishuTextMessage(
           ...(isFeishuBotSender(readString(sender, "sender_type"))
             ? { senderType: "app" as const }
             : {}),
-          botOpenId: readString(payload, "robindoneBotOpenId") || undefined,
+          botOpenId: readString(payload, "stepvokeBotOpenId") || undefined,
           mentionedBot: groupMessage.mentionedBot,
           commandText: groupMessage.commandText,
           ...(groupMessage.contentParts
@@ -878,17 +878,17 @@ function readFeishuTextMessage(
                 ),
               }
             : {}),
-          topicRootIsCurrentBot: payload.robindoneTopicRootIsCurrentBot === true,
+          topicRootIsCurrentBot: payload.stepvokeTopicRootIsCurrentBot === true,
         }
       : {}),
-    ...(isRecord(payload.robindoneReferencedMessage) &&
-    typeof payload.robindoneReferencedMessage.messageId === "string" &&
-    typeof payload.robindoneReferencedMessage.text === "string"
+    ...(isRecord(payload.stepvokeReferencedMessage) &&
+    typeof payload.stepvokeReferencedMessage.messageId === "string" &&
+    typeof payload.stepvokeReferencedMessage.text === "string"
       ? {
           referencedMessage: {
-            ...payload.robindoneReferencedMessage,
-            messageId: payload.robindoneReferencedMessage.messageId,
-            text: payload.robindoneReferencedMessage.text,
+            ...payload.stepvokeReferencedMessage,
+            messageId: payload.stepvokeReferencedMessage.messageId,
+            text: payload.stepvokeReferencedMessage.text,
           },
         }
       : {}),
@@ -963,7 +963,7 @@ function readFeishuCardAction(
   }
   // Bugfix: 飞书卡片回调的 context.open_chat_id 在私聊按钮里也可能存在。
   // 之前用 chatId 是否存在判断群聊，会把私聊里的卡片按钮误拒成“只支持私聊”。
-  const chatType = readFeishuChatType(readString(payload, "robindoneChatType") || contextChatType);
+  const chatType = readFeishuChatType(readString(payload, "stepvokeChatType") || contextChatType);
   const groupCard = botGroupCardSchema.safeParse(value?.groupCard ?? behaviorValue?.groupCard);
   return {
     botId,
@@ -1035,9 +1035,9 @@ function readFeishuCardOriginalText(payload: unknown): string | null {
   const behavior = Array.isArray(action?.behaviors) ? action.behaviors.find(isRecord) : null;
   const behaviorValue = isRecord(behavior?.value) ? behavior.value : null;
   return (
-    readString(value, "robindoneCardText") ||
+    readString(value, "stepvokeCardText") ||
     readString(value, "cardText") ||
-    readString(behaviorValue, "robindoneCardText") ||
+    readString(behaviorValue, "stepvokeCardText") ||
     readString(behaviorValue, "cardText") ||
     null
   );
@@ -1091,7 +1091,7 @@ function buildFeishuButtonElement(params: {
         type: "callback",
         value: {
           command: params.command,
-          robindoneCardText: params.originalText,
+          stepvokeCardText: params.originalText,
         },
       },
     ],
@@ -1760,15 +1760,15 @@ export function createFeishuWebSocketEventHandlers(params: {
       await onPayload({
         ...(isRecord(payload) ? payload : { payload }),
         botId: bot.id,
-        robindoneProvider: bot.provider,
+        stepvokeProvider: bot.provider,
       });
     },
     "im.chat.member.bot.deleted_v1": async (payload: unknown) => {
       await onPayload({
         ...(isRecord(payload) ? payload : {}),
         botId: bot.id,
-        robindoneProvider: bot.provider,
-        robindoneBotRemoved: true,
+        stepvokeProvider: bot.provider,
+        stepvokeBotRemoved: true,
       });
     },
     // Bugfix: 我们用 Typing reaction 模拟输入中状态，飞书会把自己创建的 reaction 再推回长连接。
@@ -1778,13 +1778,13 @@ export function createFeishuWebSocketEventHandlers(params: {
       const responseState = { deferred: false };
       const callbackPayload = {
         ...(isRecord(payload) ? payload : { payload }),
-        robindoneFeishuCardResponseState: responseState,
+        stepvokeFeishuCardResponseState: responseState,
         botId: bot.id,
-        robindoneProvider: bot.provider,
-        robindoneFeishuSynchronousCardAction: true,
+        stepvokeProvider: bot.provider,
+        stepvokeFeishuSynchronousCardAction: true,
       };
       // 修复原因：飞书点击后的同步响应才是客户端可靠采用的卡片状态。传输层不能再从
-      // robindoneCardText 拼简化卡，也不能返回 undefined 后依赖旁路 PATCH；它必须消费业务层
+      // stepvokeCardText 拼简化卡，也不能返回 undefined 后依赖旁路 PATCH；它必须消费业务层
       // 已推进完成的完整 outbound，并用同一份 elicitation 状态生成下一题卡片。
       // 飞书要求三秒内响应。超时只切换卡片投递方式，业务请求仍执行一次。
       let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -2469,7 +2469,7 @@ export function createFeishuBotProvider(deps: FeishuProviderDeps): BotProviderAd
             readString(isRecord(sender?.sender_id) ? sender.sender_id : null, "open_id") !==
               openId)) &&
         !(
-          payload.robindoneTopicHasAcceptedInput === true &&
+          payload.stepvokeTopicHasAcceptedInput === true &&
           parentId === rootId &&
           !isFeishuBotSender(readString(sender, "sender_type"))
         ) &&
@@ -2533,7 +2533,7 @@ export function createFeishuBotProvider(deps: FeishuProviderDeps): BotProviderAd
             isFeishuBotSender(referenced.sender?.sender_type ?? "") &&
             isGroupControlCard(parseJsonRecord(referenced.body?.content))
           )
-            return { ...payload, robindoneIgnoreInteractionMessage: true };
+            return { ...payload, stepvokeIgnoreInteractionMessage: true };
           const text = readGroupCardText(parseJsonRecord(referenced.body?.content));
           if (!text) throw new Error("Referenced message has no readable text");
           referencedMessage = { messageId: parentId, text };
@@ -2606,12 +2606,12 @@ export function createFeishuBotProvider(deps: FeishuProviderDeps): BotProviderAd
       }
       return {
         ...payload,
-        robindoneBotOpenId: openId,
-        ...(nativeCardContent ? { robindoneNativeCardContent: nativeCardContent } : {}),
-        robindoneTopicRootIsCurrentBot: topicRootIsCurrentBot,
-        robindoneReferencedAttachment: referencedAttachment,
-        robindoneReferencedMessage: referencedMessage,
-        robindoneReferencedInlineImages: referencedInlineImages,
+        stepvokeBotOpenId: openId,
+        ...(nativeCardContent ? { stepvokeNativeCardContent: nativeCardContent } : {}),
+        stepvokeTopicRootIsCurrentBot: topicRootIsCurrentBot,
+        stepvokeReferencedAttachment: referencedAttachment,
+        stepvokeReferencedMessage: referencedMessage,
+        stepvokeReferencedInlineImages: referencedInlineImages,
       };
     },
     splitStreamingReplyCardStates: splitFeishuStreamingCardStates,

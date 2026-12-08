@@ -26,7 +26,7 @@ export interface ProjectTaskRef {
   workspaceIdentity?: string;
   taskId: string;
 }
-export type ProjectTask = import("@robindone/shared").RobinDoneTaskMeta & {
+export type ProjectTask = import("@stepvoke/shared").StepvokeTaskMeta & {
   projectId: string | null;
   hostId: string;
   pinned: boolean;

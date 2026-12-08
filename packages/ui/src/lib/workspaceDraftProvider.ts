@@ -1,11 +1,11 @@
-import type { RobinDoneProvider } from "@robindone/shared";
-import type { WorkspaceRobinDoneUIState } from "@/store/robindoneSessionStore.js";
+import type { StepvokeProvider } from "@stepvoke/shared";
+import type { WorkspaceStepvokeUIState } from "@/store/stepvokeSessionStore.js";
 
 interface ResolveWorkspaceSwitchDraftProviderOptions {
-  currentSelectedProvider: RobinDoneProvider;
+  currentSelectedProvider: StepvokeProvider;
   targetWorkspacePath: string;
   targetWorkspaceIdentity?: string;
-  workspaces: Record<string, WorkspaceRobinDoneUIState | undefined>;
+  workspaces: Record<string, WorkspaceStepvokeUIState | undefined>;
 }
 
 export function resolveWorkspaceSwitchDraftProvider({
@@ -13,7 +13,7 @@ export function resolveWorkspaceSwitchDraftProvider({
   targetWorkspacePath,
   targetWorkspaceIdentity,
   workspaces,
-}: ResolveWorkspaceSwitchDraftProviderOptions): RobinDoneProvider {
+}: ResolveWorkspaceSwitchDraftProviderOptions): StepvokeProvider {
   const workspaceKey = targetWorkspaceIdentity?.trim() || targetWorkspacePath;
   const targetWorkspaceState = workspaces[workspaceKey] ?? workspaces[targetWorkspacePath];
 

@@ -1,4 +1,4 @@
-import type { SessionRealtimePort } from "@robindone/services";
+import type { SessionRealtimePort } from "@stepvoke/services";
 import {
   type TaskRealtimeHostDeliveryKind,
   createUuid,
@@ -10,7 +10,7 @@ import {
   HostMessageTypes,
   HostResponseTypes,
   hostIncomingMessageSchema,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 interface ParentPortLike {
   postMessage(message: unknown): void;

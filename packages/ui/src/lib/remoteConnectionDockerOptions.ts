@@ -1,4 +1,4 @@
-import type { DockerContainerInfo, IPlatformService } from "@robindone/shared";
+import type { DockerContainerInfo, IPlatformService } from "@stepvoke/shared";
 
 type DockerOptionsPlatform = Pick<IPlatformService, "isDockerAvailable" | "listDockerContainers">;
 

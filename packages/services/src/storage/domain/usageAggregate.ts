@@ -12,7 +12,7 @@ import {
   type StorageRootSpec,
   type StorageRootUsage,
   type StorageVolume,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface StorageScanEntry {
   relativePath: string;

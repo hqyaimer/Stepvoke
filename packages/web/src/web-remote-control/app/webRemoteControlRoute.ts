@@ -1,4 +1,4 @@
-import { resolveWebRemoteControlRoutePathFromBaseUrl } from "@robindone/shared";
+import { resolveWebRemoteControlRoutePathFromBaseUrl } from "@stepvoke/shared";
 
 interface WebRemoteControlRouteEnv {
   readonly VITE_WEB_REMOTE_CONTROL_ROUTE_PATH?: string;

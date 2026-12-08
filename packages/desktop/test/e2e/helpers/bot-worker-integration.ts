@@ -7,20 +7,20 @@ import {
   ModelPropertiesConfig,
   ProviderApiConfig,
   ProviderConfig,
-} from "@robindone/provider";
+} from "@stepvoke/provider";
 import {
   NodePersonalProviderConfigRepository,
   NodeProviderRegistryRuntime,
   createNodeModelSelectionFacade,
-} from "@robindone/provider-node";
+} from "@stepvoke/provider-node";
 import {
-  createRobinDoneAgentService,
-  createRobinDoneTaskServiceAdapter,
+  createStepvokeAgentService,
+  createStepvokeTaskServiceAdapter,
   getDataBaseDir,
   setDataBaseDir,
-} from "@robindone/services/node";
+} from "@stepvoke/services/node";
 import { TaskIndexRepo } from "../../../../services/src/session/taskIndexRepo.js";
-import { createRobinDoneTaskIndexSyncer } from "../../../../services/src/robindone-agent/robindoneTaskIndexSyncer.js";
+import { createStepvokeTaskIndexSyncer } from "../../../../services/src/stepvoke-agent/stepvokeTaskIndexSyncer.js";
 import { getE2EAppDataPaths } from "./desktop-app.js";
 import {
   createBotsServiceHarness,
@@ -47,7 +47,7 @@ export async function createBotWorkerIntegration(baseUrl: string, dropTextContai
     if (errors.length) throw new AggregateError(errors, "Bot worker fixture cleanup failed");
   };
   try {
-    const personalFilePath = join(home, ".robindone/v2/provider_config.json");
+    const personalFilePath = join(home, ".stepvoke/v2/provider_config.json");
     const modelSelection = {
       providerId: "e2e-bot-worker",
       modelId: "e2e-bot-model",
@@ -86,10 +86,10 @@ export async function createBotWorkerIntegration(baseUrl: string, dropTextContai
       ),
     }));
     personal.dispose();
-    const builtin = resolve("../../config/provider/robindone-builtin.json");
+    const builtin = resolve("../../config/provider/stepvoke-builtin.json");
     const runtime = new NodeProviderRegistryRuntime({
       personalFilePath,
-      robindoneBuiltinFilePath: builtin,
+      stepvokeBuiltinFilePath: builtin,
       watch: false,
       personalPollingIntervalMs: false,
     });
@@ -138,7 +138,7 @@ export async function createBotWorkerIntegration(baseUrl: string, dropTextContai
     });
     const reverseReplies: unknown[] = [];
     const reverseResources: unknown[] = [];
-    const agent = createRobinDoneAgentService({
+    const agent = createStepvokeAgentService({
       // 项目化创建要求先预留 task 归属；旧夹具漏接此 Host 端口，在调用 CLI 前即失败。
       prepareSessionCreation: async (target) => {
         const prepared = projects.reserveCreatedTask({
@@ -155,17 +155,17 @@ export async function createBotWorkerIntegration(baseUrl: string, dropTextContai
       commandResolver: () => ({
         command: process.execPath,
         args: [
-          resolve("../../apps/robindone-cli/packages/cli/dist/robindone.cjs"),
+          resolve("../../apps/stepvoke-cli/packages/cli/dist/stepvoke.cjs"),
           "app-server",
           "--stdio",
         ],
         env: {
           HOME: home,
           USERPROFILE: home,
-          ROBINDONE_DATA_BASE_DIR: home,
-          ROBINDONE_RUNTIME_ENV: "development",
-          ROBINDONE_BUILTIN_PROVIDER_CONFIG_FILE: builtin,
-          ROBINDONE_PERSONAL_PROVIDER_CONFIG_FILE: personalFilePath,
+          STEPVOKE_DATA_BASE_DIR: home,
+          STEPVOKE_RUNTIME_ENV: "development",
+          STEPVOKE_BUILTIN_PROVIDER_CONFIG_FILE: builtin,
+          STEPVOKE_PERSONAL_PROVIDER_CONFIG_FILE: personalFilePath,
         },
       }),
       modelSelectionReadinessSource: modelSelectionService,
@@ -216,15 +216,15 @@ export async function createBotWorkerIntegration(baseUrl: string, dropTextContai
             ...rest,
           );
     }
-    const syncer = createRobinDoneTaskIndexSyncer({ agentService: agent, taskIndexRepo: repo });
+    const syncer = createStepvokeTaskIndexSyncer({ agentService: agent, taskIndexRepo: repo });
     cleanup.push(() => syncer.disposeAll());
     cleanup.push(() => bot.service.disposeAllAndWait());
-    const task = createRobinDoneTaskServiceAdapter({
-      robindoneAgentService: agent,
+    const task = createStepvokeTaskServiceAdapter({
+      stepvokeAgentService: agent,
       taskIndexRepo: repo,
       taskIndexSyncer: syncer,
     });
-    Object.assign(bot.robindoneTaskService, task);
+    Object.assign(bot.stepvokeTaskService, task);
     return {
       home,
       workspacePath,

@@ -18,7 +18,7 @@ describe("mobile log sink", () => {
   const logger = { info: vi.fn(), warn: vi.fn() };
 
   beforeEach(async () => {
-    rootDir = await mkdtemp(join(tmpdir(), "robindone-mobile-log-"));
+    rootDir = await mkdtemp(join(tmpdir(), "stepvoke-mobile-log-"));
     logger.info.mockClear();
     logger.warn.mockClear();
   });

@@ -6,7 +6,7 @@
  */
 export const projectEnvModule = {
   id: "project-env",
-  requires: ["shared", "services", "session", "robindone-cli", "ui"],
+  requires: ["shared", "services", "session", "stepvoke-cli", "ui"],
   provides: ["project-env"],
   publicEntrypoints: ["index.ts"],
 } as const;

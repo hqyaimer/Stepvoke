@@ -6,10 +6,10 @@ import type {
   ConversationSharePreview,
   ConversationShareRecord,
   Locale,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
-import { Event as RpcEvent, type Event } from "@robindone/rpc";
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { Event as RpcEvent, type Event } from "@stepvoke/rpc";
 
 import { createServiceDescriptor } from "../descriptors.js";
 import type { ConversationShareClientErrorKind } from "./conversationShareHttpClient.js";

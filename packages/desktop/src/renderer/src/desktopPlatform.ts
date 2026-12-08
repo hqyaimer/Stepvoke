@@ -1,10 +1,10 @@
-import { recordArmsCustomEventForE2E } from "@robindone/ui";
+import { recordArmsCustomEventForE2E } from "@stepvoke/ui";
 import {
   DesktopCommandIds,
   buildLocalMediaPreviewUrl,
   unwrapRemoteWorkspaceBindResult,
   type IPlatformService,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 import { desktopBrowserPlatformBridge } from "./desktopBrowserPlatformBridge.js";
 import { createDesktopPluginSandboxPlatform } from "./plugin-sandbox/desktopPluginSandboxPlatform.js";
@@ -18,215 +18,215 @@ export function createDesktopPlatform(options: {
     pluginSandbox: createDesktopPluginSandboxPlatform(),
     createLocalMediaPreviewUrl: buildLocalMediaPreviewUrl,
     isLocalDevelopmentRuntime: options.isLocalDevelopmentRuntime,
-    selectDirectory: () => window.robindone.selectDirectory(),
-    selectDirectories: () => window.robindone.selectDirectories(),
-    selectFile: () => window.robindone.selectFile(),
-    selectFiles: () => window.robindone.selectFiles?.() ?? Promise.resolve([]),
-    createTempTextAttachment: (payload) => window.robindone.createTempTextAttachment(payload),
+    selectDirectory: () => window.stepvoke.selectDirectory(),
+    selectDirectories: () => window.stepvoke.selectDirectories(),
+    selectFile: () => window.stepvoke.selectFile(),
+    selectFiles: () => window.stepvoke.selectFiles?.() ?? Promise.resolve([]),
+    createTempTextAttachment: (payload) => window.stepvoke.createTempTextAttachment(payload),
     materializeWorkflowArtifactFile: (payload) =>
-      window.robindone.materializeWorkflowArtifactFile(payload),
-    onRemoteConnectionLog: (handler) => window.robindone.onRemoteConnectionLog(handler),
-    onRemoteSessionClosed: (handler) => window.robindone.onRemoteSessionClosed(handler),
+      window.stepvoke.materializeWorkflowArtifactFile(payload),
+    onRemoteConnectionLog: (handler) => window.stepvoke.onRemoteConnectionLog(handler),
+    onRemoteSessionClosed: (handler) => window.stepvoke.onRemoteSessionClosed(handler),
     // Source 自动重连会替换 logical session；统一由 preload bridge 转发换代事件。
     onRemoteSessionReconnected: (handler) =>
-      window.robindone.onRemoteSessionReconnected?.(handler) ?? (() => {}),
+      window.stepvoke.onRemoteSessionReconnected?.(handler) ?? (() => {}),
     activateOrSetWorkspace: (path) =>
-      window.robindone.activateOrSetWorkspace?.(path) ?? Promise.resolve({ activated: false }),
+      window.stepvoke.activateOrSetWorkspace?.(path) ?? Promise.resolve({ activated: false }),
     connectRemote: (remoteOptions, requestId, context) =>
-      window.robindone.connectRemote(remoteOptions, requestId, context),
+      window.stepvoke.connectRemote(remoteOptions, requestId, context),
     requestSourceSettingsAttachment: (sourceServerId) =>
-      window.robindone.requestSourceSettingsAttachment?.(sourceServerId) ??
+      window.stepvoke.requestSourceSettingsAttachment?.(sourceServerId) ??
       Promise.reject(new Error("Source settings attachment bridge unavailable")),
     cancelPendingRemoteConnection: (requestId) =>
-      window.robindone.cancelPendingRemoteConnection?.(requestId) ?? Promise.resolve(),
+      window.stepvoke.cancelPendingRemoteConnection?.(requestId) ?? Promise.resolve(),
     bindRemoteWorkspaceSessionContext: async (context) => {
-      if (!window.robindone.bindRemoteWorkspaceSessionContext) {
+      if (!window.stepvoke.bindRemoteWorkspaceSessionContext) {
         throw new Error("Desktop bindRemoteWorkspaceSessionContext bridge unavailable");
       }
       // preload 返回结构化结果，在页面一侧还原错误才能保留 code/retryable。
       return unwrapRemoteWorkspaceBindResult(
-        await window.robindone.bindRemoteWorkspaceSessionContext(context),
+        await window.stepvoke.bindRemoteWorkspaceSessionContext(context),
       );
     },
-    startWebRemoteControl: (context) => window.robindone.startWebRemoteControl(context),
-    stopWebRemoteControl: () => window.robindone.stopWebRemoteControl(),
-    getWebRemoteControlStatus: () => window.robindone.getWebRemoteControlStatus(),
+    startWebRemoteControl: (context) => window.stepvoke.startWebRemoteControl(context),
+    stopWebRemoteControl: () => window.stepvoke.stopWebRemoteControl(),
+    getWebRemoteControlStatus: () => window.stepvoke.getWebRemoteControlStatus(),
     onWebRemoteControlStatusChanged: (handler) =>
-      window.robindone.onWebRemoteControlStatusChanged?.(handler) ?? (() => {}),
-    disposeRemoteSession: (sessionId) => window.robindone.disposeRemoteSession(sessionId),
-    isDockerAvailable: () => window.robindone.isDockerAvailable(),
-    listWSLDistros: () => window.robindone.listWSLDistros(),
-    listDockerContainers: () => window.robindone.listDockerContainers(),
-    listSSHConfigAliases: () => window.robindone.listSSHConfigAliases(),
-    loadMcpFromUserDirectory: (payload) => window.robindone.loadMcpFromUserDirectory(payload),
-    saveMcpToUserDirectory: (payload) => window.robindone.saveMcpToUserDirectory(payload),
-    migrateLegacyCommonMcp: (payload) => window.robindone.migrateLegacyCommonMcp(payload),
-    openExternal: (url) => window.robindone.openExternal(url),
-    openFeedback: () => window.robindone.executeDesktopCommand(DesktopCommandIds.OpenFeedback),
-    openCommunity: () => window.robindone.executeDesktopCommand(DesktopCommandIds.OpenCommunity),
-    canOpenCommunity: (locale) => window.robindone.canOpenCommunity(locale),
-    openInFileManager: (path) => window.robindone.openInFileManager(path),
-    openExternalFile: (path) => window.robindone.openExternalFile(path),
-    openCuaPermissionOnboarding: window.robindone.openCuaPermissionOnboarding
+      window.stepvoke.onWebRemoteControlStatusChanged?.(handler) ?? (() => {}),
+    disposeRemoteSession: (sessionId) => window.stepvoke.disposeRemoteSession(sessionId),
+    isDockerAvailable: () => window.stepvoke.isDockerAvailable(),
+    listWSLDistros: () => window.stepvoke.listWSLDistros(),
+    listDockerContainers: () => window.stepvoke.listDockerContainers(),
+    listSSHConfigAliases: () => window.stepvoke.listSSHConfigAliases(),
+    loadMcpFromUserDirectory: (payload) => window.stepvoke.loadMcpFromUserDirectory(payload),
+    saveMcpToUserDirectory: (payload) => window.stepvoke.saveMcpToUserDirectory(payload),
+    migrateLegacyCommonMcp: (payload) => window.stepvoke.migrateLegacyCommonMcp(payload),
+    openExternal: (url) => window.stepvoke.openExternal(url),
+    openFeedback: () => window.stepvoke.executeDesktopCommand(DesktopCommandIds.OpenFeedback),
+    openCommunity: () => window.stepvoke.executeDesktopCommand(DesktopCommandIds.OpenCommunity),
+    canOpenCommunity: (locale) => window.stepvoke.canOpenCommunity(locale),
+    openInFileManager: (path) => window.stepvoke.openInFileManager(path),
+    openExternalFile: (path) => window.stepvoke.openExternalFile(path),
+    openCuaPermissionOnboarding: window.stepvoke.openCuaPermissionOnboarding
       ? (permissionOptions) =>
-          window.robindone.openCuaPermissionOnboarding?.(permissionOptions) ??
+          window.stepvoke.openCuaPermissionOnboarding?.(permissionOptions) ??
           Promise.resolve({ success: false, error: "not_supported" })
       : undefined,
-    prepareCuaHelperPermissionDrag: window.robindone.prepareCuaHelperPermissionDrag
+    prepareCuaHelperPermissionDrag: window.stepvoke.prepareCuaHelperPermissionDrag
       ? () =>
-          window.robindone.prepareCuaHelperPermissionDrag?.() ??
+          window.stepvoke.prepareCuaHelperPermissionDrag?.() ??
           Promise.resolve({ success: false, error: "not_supported" })
       : undefined,
-    startCuaHelperPermissionDrag: window.robindone.startCuaHelperPermissionDrag
-      ? () => window.robindone.startCuaHelperPermissionDrag?.()
+    startCuaHelperPermissionDrag: window.stepvoke.startCuaHelperPermissionDrag
+      ? () => window.stepvoke.startCuaHelperPermissionDrag?.()
       : undefined,
     notifyWebRemoteControlAuthStateChanged: (change) =>
-      window.robindone.notifyWebRemoteControlAuthStateChanged(change),
-    registerOAuthState: (payload) => window.robindone.registerOAuthState(payload),
-    onOAuthCallback: (callback) => window.robindone.onOAuthCallback(callback),
-    onPaymentCallback: (callback) => window.robindone.onPaymentCallback(callback),
-    onShareImport: (callback) => window.robindone.onShareImport?.(callback) ?? (() => {}),
-    notifyRendererReady: () => window.robindone.notifyRendererReady(),
-    syncTelemetryContext: (context) => window.robindone.syncTelemetryContext(context),
-    reportTelemetryEvent: (payload) => window.robindone.reportTelemetryEvent(payload),
+      window.stepvoke.notifyWebRemoteControlAuthStateChanged(change),
+    registerOAuthState: (payload) => window.stepvoke.registerOAuthState(payload),
+    onOAuthCallback: (callback) => window.stepvoke.onOAuthCallback(callback),
+    onPaymentCallback: (callback) => window.stepvoke.onPaymentCallback(callback),
+    onShareImport: (callback) => window.stepvoke.onShareImport?.(callback) ?? (() => {}),
+    notifyRendererReady: () => window.stepvoke.notifyRendererReady(),
+    syncTelemetryContext: (context) => window.stepvoke.syncTelemetryContext(context),
+    reportTelemetryEvent: (payload) => window.stepvoke.reportTelemetryEvent(payload),
     reportArmsCustomEvent: (payload) => {
       recordArmsCustomEventForE2E(payload);
-      return window.robindone.reportArmsCustomEvent(payload);
+      return window.stepvoke.reportArmsCustomEvent(payload);
     },
-    getRendererActionTraceConfig: window.robindone.getRendererActionTraceConfig
-      ? () => window.robindone.getRendererActionTraceConfig!()
+    getRendererActionTraceConfig: window.stepvoke.getRendererActionTraceConfig
+      ? () => window.stepvoke.getRendererActionTraceConfig!()
       : undefined,
-    onRendererActionTraceConfigChanged: window.robindone.onRendererActionTraceConfigChanged
-      ? (callback) => window.robindone.onRendererActionTraceConfigChanged!(callback)
+    onRendererActionTraceConfigChanged: window.stepvoke.onRendererActionTraceConfigChanged
+      ? (callback) => window.stepvoke.onRendererActionTraceConfigChanged!(callback)
       : undefined,
-    reportLocalTtftBatch: (batch) => window.robindone.reportLocalTtftBatch(batch),
-    reportRendererActionTraceBatch: window.robindone.reportRendererActionTraceBatch
-      ? (batch) => window.robindone.reportRendererActionTraceBatch!(batch)
+    reportLocalTtftBatch: (batch) => window.stepvoke.reportLocalTtftBatch(batch),
+    reportRendererActionTraceBatch: window.stepvoke.reportRendererActionTraceBatch
+      ? (batch) => window.stepvoke.reportRendererActionTraceBatch!(batch)
       : undefined,
-    reportRendererHeapSample: window.robindone.reportRendererHeapSample
-      ? (sample) => window.robindone.reportRendererHeapSample!(sample)
+    reportRendererHeapSample: window.stepvoke.reportRendererHeapSample
+      ? (sample) => window.stepvoke.reportRendererHeapSample!(sample)
       : undefined,
-    showTaskNotification: (payload) => window.robindone.showTaskNotification(payload),
-    syncWindowTabs: (paths) => window.robindone.syncWindowTabs(paths),
+    showTaskNotification: (payload) => window.stepvoke.showTaskNotification(payload),
+    syncWindowTabs: (paths) => window.stepvoke.syncWindowTabs(paths),
     syncWebRemoteControlWorkspaces: (workspaces) =>
-      window.robindone.syncWebRemoteControlWorkspaces?.(workspaces),
+      window.stepvoke.syncWebRemoteControlWorkspaces?.(workspaces),
     // LAN 局域网远控（正身 docs/web-remote-control/lan-remote-control.md）：旧 preload 缺桥时按缺省处理。
-    getLanRemoteControlStatus: window.robindone.getLanRemoteControlStatus
-      ? () => window.robindone.getLanRemoteControlStatus!()
+    getLanRemoteControlStatus: window.stepvoke.getLanRemoteControlStatus
+      ? () => window.stepvoke.getLanRemoteControlStatus!()
       : undefined,
-    rotateLanRemoteControlPairingCode: window.robindone.rotateLanRemoteControlPairingCode
-      ? () => window.robindone.rotateLanRemoteControlPairingCode!()
+    rotateLanRemoteControlPairingCode: window.stepvoke.rotateLanRemoteControlPairingCode
+      ? () => window.stepvoke.rotateLanRemoteControlPairingCode!()
       : undefined,
     onWebRemoteControlReconnectWorkspace: (handler) =>
-      window.robindone.onWebRemoteControlReconnectWorkspace?.(handler) ?? (() => {}),
+      window.stepvoke.onWebRemoteControlReconnectWorkspace?.(handler) ?? (() => {}),
     onWebRemoteControlRendererAction: (handler) =>
-      window.robindone.onWebRemoteControlRendererAction?.(handler) ?? (() => {}),
-    syncWindowUnreadCount: (count) => window.robindone.syncWindowUnreadCount(count),
-    syncActiveTaskSession: (sessionId) => window.robindone.syncActiveTaskSession(sessionId),
-    syncAppSettings: (patch) => window.robindone.syncAppSettings?.(patch),
+      window.stepvoke.onWebRemoteControlRendererAction?.(handler) ?? (() => {}),
+    syncWindowUnreadCount: (count) => window.stepvoke.syncWindowUnreadCount(count),
+    syncActiveTaskSession: (sessionId) => window.stepvoke.syncActiveTaskSession(sessionId),
+    syncAppSettings: (patch) => window.stepvoke.syncAppSettings?.(patch),
     // 桥缺失（旧 preload 升级窗口）时按 supported 兜底，与 Windows 现状一致，设置开关可用。
     getCloseToTrayCapability: () =>
-      window.robindone.getCloseToTrayCapability?.() ??
+      window.stepvoke.getCloseToTrayCapability?.() ??
       Promise.resolve({ supported: true, gnomeLikeWithoutTray: false }),
-    setShortcutRecordingActive: (active) => window.robindone.setShortcutRecordingActive?.(active),
-    onFocusTab: (handler) => window.robindone.onFocusTab(handler),
-    onNewTab: (handler) => window.robindone.onNewTab(handler),
+    setShortcutRecordingActive: (active) => window.stepvoke.setShortcutRecordingActive?.(active),
+    onFocusTab: (handler) => window.stepvoke.onFocusTab(handler),
+    onNewTab: (handler) => window.stepvoke.onNewTab(handler),
     onCloseActiveContextRequest: (handler) =>
-      window.robindone.onCloseActiveContextRequest?.(handler) ?? (() => {}),
-    onOpenBrowserUrl: (handler) => window.robindone.onOpenBrowserUrl?.(handler) ?? (() => {}),
+      window.stepvoke.onCloseActiveContextRequest?.(handler) ?? (() => {}),
+    onOpenBrowserUrl: (handler) => window.stepvoke.onOpenBrowserUrl?.(handler) ?? (() => {}),
     onEmbeddedBrowserPermissionPrompt: (handler) =>
-      window.robindone.onEmbeddedBrowserPermissionPrompt?.(handler) ?? (() => {}),
+      window.stepvoke.onEmbeddedBrowserPermissionPrompt?.(handler) ?? (() => {}),
     resolveEmbeddedBrowserPermissionPrompt: (request) =>
-      window.robindone.resolveEmbeddedBrowserPermissionPrompt?.(request),
+      window.stepvoke.resolveEmbeddedBrowserPermissionPrompt?.(request),
     getEmbeddedBrowserSitePermissions: () =>
-      window.robindone.getEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
+      window.stepvoke.getEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
     setEmbeddedBrowserSitePermission: (request) =>
-      window.robindone.setEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
+      window.stepvoke.setEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
     clearEmbeddedBrowserSitePermissions: () =>
-      window.robindone.clearEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
+      window.stepvoke.clearEmbeddedBrowserSitePermissions?.() ?? Promise.resolve({}),
     resetEmbeddedBrowserSitePermission: (request) =>
-      window.robindone.resetEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
+      window.stepvoke.resetEmbeddedBrowserSitePermission?.(request) ?? Promise.resolve({}),
     onBrowserViewScreenshotSurfacePrepare: (handler) =>
-      window.robindone.onBrowserViewScreenshotSurfacePrepare?.(handler) ?? (() => {}),
+      window.stepvoke.onBrowserViewScreenshotSurfacePrepare?.(handler) ?? (() => {}),
     onBrowserViewScreenshotSurfaceRelease: (handler) =>
-      window.robindone.onBrowserViewScreenshotSurfaceRelease?.(handler) ?? (() => {}),
+      window.stepvoke.onBrowserViewScreenshotSurfaceRelease?.(handler) ?? (() => {}),
     browserViewScreenshotSurfaceReady: (payload) =>
-      window.robindone.browserViewScreenshotSurfaceReady?.(payload),
+      window.stepvoke.browserViewScreenshotSurfaceReady?.(payload),
     ...desktopBrowserPlatformBridge,
-    onNewTask: (handler) => window.robindone.onNewTask(handler),
+    onNewTask: (handler) => window.stepvoke.onNewTask(handler),
     onOpenWorkspace: (handler) => {
       // 开发态或升级后的旧窗口可能仍运行未暴露 onOpenWorkspace 的 preload，
       // renderer 直接调用会在启动时崩溃。这里和 activateOrSetWorkspace 一样做兼容兜底，
       // 缺少该 bridge 时只禁用原生菜单回调，不影响应用继续打开。
-      return window.robindone.onOpenWorkspace?.(handler) ?? (() => {});
+      return window.stepvoke.onOpenWorkspace?.(handler) ?? (() => {});
     },
-    onOpenWorkspacePath: (handler) => window.robindone.onOpenWorkspacePath?.(handler) ?? (() => {}),
+    onOpenWorkspacePath: (handler) => window.stepvoke.onOpenWorkspacePath?.(handler) ?? (() => {}),
     onOpenFeedbackDialog: (handler) =>
-      window.robindone.onOpenFeedbackDialog?.(handler) ?? (() => {}),
-    onOpenTicketsPanel: (handler) => window.robindone.onOpenTicketsPanel?.(handler) ?? (() => {}),
-    onWindowFullscreenChanged: (handler) => window.robindone.onWindowFullscreenChanged(handler),
-    getDesktopWindowChromeState: window.robindone.getDesktopWindowChromeState
-      ? () => window.robindone.getDesktopWindowChromeState!()
+      window.stepvoke.onOpenFeedbackDialog?.(handler) ?? (() => {}),
+    onOpenTicketsPanel: (handler) => window.stepvoke.onOpenTicketsPanel?.(handler) ?? (() => {}),
+    onWindowFullscreenChanged: (handler) => window.stepvoke.onWindowFullscreenChanged(handler),
+    getDesktopWindowChromeState: window.stepvoke.getDesktopWindowChromeState
+      ? () => window.stepvoke.getDesktopWindowChromeState!()
       : undefined,
-    onDesktopWindowChromeStateChanged: window.robindone.onDesktopWindowChromeStateChanged
-      ? (handler) => window.robindone.onDesktopWindowChromeStateChanged!(handler)
+    onDesktopWindowChromeStateChanged: window.stepvoke.onDesktopWindowChromeStateChanged
+      ? (handler) => window.stepvoke.onDesktopWindowChromeStateChanged!(handler)
       : undefined,
     getWindowControlsOverlayMetrics: () =>
-      window.robindone.getWindowControlsOverlayMetrics?.() ?? null,
+      window.stepvoke.getWindowControlsOverlayMetrics?.() ?? null,
     onWindowControlsOverlayChanged: (handler) =>
-      window.robindone.onWindowControlsOverlayChanged?.(handler) ?? (() => {}),
+      window.stepvoke.onWindowControlsOverlayChanged?.(handler) ?? (() => {}),
     getDesktopZoomLevel: () =>
-      window.robindone.getDesktopZoomLevel?.() ?? Promise.resolve({ zoomLevel: 0 }),
+      window.stepvoke.getDesktopZoomLevel?.() ?? Promise.resolve({ zoomLevel: 0 }),
     onDesktopZoomLevelChanged: (handler) =>
-      window.robindone.onDesktopZoomLevelChanged?.(handler) ?? (() => {}),
-    onTaskNotificationClick: (handler) => window.robindone.onTaskNotificationClick(handler),
-    exportLogs: () => window.robindone.exportLogs(),
+      window.stepvoke.onDesktopZoomLevelChanged?.(handler) ?? (() => {}),
+    onTaskNotificationClick: (handler) => window.stepvoke.onTaskNotificationClick(handler),
+    exportLogs: () => window.stepvoke.exportLogs(),
     captureWindowScreenshot: () =>
-      window.robindone.captureWindowScreenshot?.() ?? Promise.resolve(null),
-    onUpdateReady: (callback) => window.robindone.onUpdateReady(callback),
-    onUpdateCheckResult: (callback) => window.robindone.onUpdateCheckResult(callback),
+      window.stepvoke.captureWindowScreenshot?.() ?? Promise.resolve(null),
+    onUpdateReady: (callback) => window.stepvoke.onUpdateReady(callback),
+    onUpdateCheckResult: (callback) => window.stepvoke.onUpdateCheckResult(callback),
     onUpdateStateChanged: (callback) =>
-      window.robindone.onUpdateStateChanged?.(callback) ?? (() => {}),
+      window.stepvoke.onUpdateStateChanged?.(callback) ?? (() => {}),
     getUpdateState: () =>
-      window.robindone.getUpdateState?.() ?? Promise.resolve({ kind: "idle", enabled: true }),
-    downloadUpdate: () => window.robindone.downloadUpdate?.() ?? Promise.resolve(),
-    cancelUpdateDownload: () => window.robindone.cancelUpdateDownload?.() ?? Promise.resolve(),
-    openUpdateStatusWindow: () => window.robindone.openUpdateStatusWindow?.() ?? Promise.resolve(),
+      window.stepvoke.getUpdateState?.() ?? Promise.resolve({ kind: "idle", enabled: true }),
+    downloadUpdate: () => window.stepvoke.downloadUpdate?.() ?? Promise.resolve(),
+    cancelUpdateDownload: () => window.stepvoke.cancelUpdateDownload?.() ?? Promise.resolve(),
+    openUpdateStatusWindow: () => window.stepvoke.openUpdateStatusWindow?.() ?? Promise.resolve(),
     getAutoUpdatePreferences: () =>
-      window.robindone.getAutoUpdatePreferences?.() ??
+      window.stepvoke.getAutoUpdatePreferences?.() ??
       Promise.resolve({ autoDownloadAndInstallUpdates: false }),
     setAutoDownloadAndInstallUpdates: (enabled) =>
-      window.robindone.setAutoDownloadAndInstallUpdates?.(enabled) ?? Promise.resolve(),
+      window.stepvoke.setAutoDownloadAndInstallUpdates?.(enabled) ?? Promise.resolve(),
     getDesktopSessionActivity: () =>
-      window.robindone.getDesktopSessionActivity?.() ??
+      window.stepvoke.getDesktopSessionActivity?.() ??
       Promise.resolve({ runningAgentSessionCount: 0 }),
-    getRobinDoneStdioTapDevState: () =>
-      window.robindone.getRobinDoneStdioTapDevState?.() ??
+    getStepvokeStdioTapDevState: () =>
+      window.stepvoke.getStepvokeStdioTapDevState?.() ??
       Promise.resolve({ enabled: false, visible: false, logDir: "", statePath: "" }),
-    onSettingsChanged: (callback) => window.robindone.onSettingsChanged?.(callback) ?? (() => {}),
+    onSettingsChanged: (callback) => window.stepvoke.onSettingsChanged?.(callback) ?? (() => {}),
     onApplicationLocaleChanged: (callback) =>
-      window.robindone.onApplicationLocaleChanged?.(callback) ?? (() => {}),
-    onPostUpdateReleaseNotes: (callback) => window.robindone.onPostUpdateReleaseNotes(callback),
+      window.stepvoke.onApplicationLocaleChanged?.(callback) ?? (() => {}),
+    onPostUpdateReleaseNotes: (callback) => window.stepvoke.onPostUpdateReleaseNotes(callback),
     acknowledgePostUpdateReleaseNotes: (version) =>
-      window.robindone.acknowledgePostUpdateReleaseNotes(version),
+      window.stepvoke.acknowledgePostUpdateReleaseNotes(version),
     skipUpdateVersion: (version) =>
-      window.robindone.skipUpdateVersion?.(version) ?? Promise.resolve(),
-    quitAndInstallUpdate: () => window.robindone.quitAndInstallUpdate(),
-    getInstalledEditors: (filePath) => window.robindone.getInstalledEditors(filePath),
-    getFileApplications: (target) => window.robindone.getFileApplications(target),
+      window.stepvoke.skipUpdateVersion?.(version) ?? Promise.resolve(),
+    quitAndInstallUpdate: () => window.stepvoke.quitAndInstallUpdate(),
+    getInstalledEditors: (filePath) => window.stepvoke.getInstalledEditors(filePath),
+    getFileApplications: (target) => window.stepvoke.getFileApplications(target),
     openFileWithApplication: (applicationId, target) =>
-      window.robindone.openFileWithApplication(applicationId, target),
+      window.stepvoke.openFileWithApplication(applicationId, target),
     getApplicationIcon: (bundleId) =>
-      window.robindone.getApplicationIcon?.(bundleId) ?? Promise.resolve(null),
+      window.stepvoke.getApplicationIcon?.(bundleId) ?? Promise.resolve(null),
     openInEditor: (editorId, path, editorOptions) =>
-      window.robindone.openInEditor(editorId, path, editorOptions),
-    executeDesktopCommand: (command) => window.robindone.executeDesktopCommand(command),
-    setApplicationLocale: (locale) => window.robindone.setApplicationLocale(locale),
+      window.stepvoke.openInEditor(editorId, path, editorOptions),
+    executeDesktopCommand: (command) => window.stepvoke.executeDesktopCommand(command),
+    setApplicationLocale: (locale) => window.stepvoke.setApplicationLocale(locale),
     getSystemLocale: () =>
-      window.robindone.getSystemLocale?.() ??
+      window.stepvoke.getSystemLocale?.() ??
       Promise.resolve(navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US"),
-    setTitleBarTheme: (theme) => window.robindone.setTitleBarTheme(theme),
+    setTitleBarTheme: (theme) => window.stepvoke.setTitleBarTheme(theme),
     getDeviceId: () =>
-      (window as Window & { __ROBINDONE_DEVICE_ID__?: string }).__ROBINDONE_DEVICE_ID__ ?? "",
+      (window as Window & { __STEPVOKE_DEVICE_ID__?: string }).__STEPVOKE_DEVICE_ID__ ?? "",
   };
 }

@@ -1,5 +1,5 @@
 {
-  "name": "@robindone/web",
+  "name": "@stepvoke/web",
   "private": true,
   "type": "module",
   "imports": {
@@ -12,9 +12,9 @@
     "lint:fix": "oxlint --fix"
   },
   "dependencies": {
-    "@robindone/client": "workspace:*",
-    "@robindone/shared": "workspace:*",
-    "@robindone/ui": "workspace:*",
+    "@stepvoke/client": "workspace:*",
+    "@stepvoke/shared": "workspace:*",
+    "@stepvoke/ui": "workspace:*",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },

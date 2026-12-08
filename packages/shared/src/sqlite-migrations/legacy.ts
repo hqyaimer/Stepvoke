@@ -64,6 +64,13 @@ function isMigrationApplied(db: DatabaseSync, migration: SqliteSchemaMigration):
 
 // 已发布的 SQL 必须冻结；identity 值属于合并计划，schema 迁移只接管结构与账本。
 // 分支合并时曾与软删除迁移共用 0023；发布前统一为 0024，保持 SQL/checksum 不变。
+//
+// 【冻结区，勿随改名 sweep 改动】Stepvoke 改名（2026-12-07，specs/rename-stepvoke-migration.md
+// §2.1）有意保留本 SQL 文本与表名里的 RobinDone 字面量：
+// - 文本维度：这段 SQL 就是 v0.0.4 / v0.0.5 发布的冻结文本，改动即全部存量账本 checksum 错位
+//   （上次事故二的根因）；
+// - 结构维度：表名进入运行时读路径（别名仓库、touchedTables、schema 基线），改名等于结构错位。
+// 新装库里的表名沿用上一代品牌是已知且无害的遗留；再改一次名的代价远大于收益。
 export const SESSION_DATABASE_IDENTITY_MIGRATION: SqliteSchemaMigration = {
   id: "0024_session_database_identity",
   appVersion: "0.16.9",

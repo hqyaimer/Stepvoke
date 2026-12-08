@@ -2,5 +2,5 @@
 export { createWindowTopicResourceRelay } from "../windowTopicResourceRelay.js";
 export type {
   WindowHostAttachmentScope,
-  RobinDoneTopicResourceRelayRequest,
-} from "@robindone/shared";
+  StepvokeTopicResourceRelayRequest,
+} from "@stepvoke/shared";

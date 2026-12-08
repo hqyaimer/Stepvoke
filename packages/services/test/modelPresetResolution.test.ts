@@ -6,8 +6,8 @@ import {
   readWorkerRosterModelFacts,
   resolveActiveModelPreset,
   resolveAutoSessionModelSelection,
-} from "#src/robindone-agent/model-preset-resolution/contract.js";
-import type { ModelPreset, ModelPresetSettings } from "@robindone/shared";
+} from "#src/stepvoke-agent/model-preset-resolution/contract.js";
+import type { ModelPreset, ModelPresetSettings } from "@stepvoke/shared";
 
 // 清理登记必须存 thunk（() => rm(...)），不能 push rm(root) 本身——后者在 push 当刻就
 // 开始删除，与测试体内的 mkdir/writeFile/读名册赛跑（真机复现：首个读成功、后续读
@@ -77,7 +77,7 @@ describe("resolveAutoSessionModelSelection", () => {
   it("worker category slot wins via roster modelCategory; unregistered worker falls to general", async () => {
     const root = await mkdtemp(join(tmpdir(), "model-preset-resolution-"));
     cleanup.push(() => rm(root, { recursive: true, force: true }));
-    const agentsRoot = join(root, "project", ".robindone", "agents");
+    const agentsRoot = join(root, "project", ".stepvoke", "agents");
     await mkdir(agentsRoot, { recursive: true });
     await writeFile(
       join(agentsRoot, "workers.json"),
@@ -133,7 +133,7 @@ describe("resolveAutoSessionModelSelection", () => {
   it("missing/corrupt roster fails safe to the general slot", async () => {
     const root = await mkdtemp(join(tmpdir(), "model-preset-resolution-"));
     cleanup.push(() => rm(root, { recursive: true, force: true }));
-    const agentsRoot = join(root, "broken", ".robindone", "agents");
+    const agentsRoot = join(root, "broken", ".stepvoke", "agents");
     await mkdir(agentsRoot, { recursive: true });
     await writeFile(join(agentsRoot, "workers.json"), "{ not json", "utf8");
     const selection = await resolveAutoSessionModelSelection({
@@ -149,7 +149,7 @@ describe("readWorkerRosterModelFacts", () => {
   it("returns undefined for missing registry and facts for registered workers", async () => {
     const root = await mkdtemp(join(tmpdir(), "model-preset-resolution-"));
     cleanup.push(() => rm(root, { recursive: true, force: true }));
-    const agentsRoot = join(root, "ws", ".robindone", "agents");
+    const agentsRoot = join(root, "ws", ".stepvoke", "agents");
     await mkdir(agentsRoot, { recursive: true });
     expect(await readWorkerRosterModelFacts(join(root, "ws"), "wkr-x")).toBeUndefined();
     await writeFile(

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { buildRemoteHostWorkspaceIdentity } from "@robindone/shared";
+import { buildRemoteHostWorkspaceIdentity } from "@stepvoke/shared";
 import { readProjectCatalog } from "#src/project-catalog/index.js";
 import type {
   ProjectNavigationPort,

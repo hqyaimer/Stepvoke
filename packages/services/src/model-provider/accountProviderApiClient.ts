@@ -1,4 +1,4 @@
-import { type ApiClient } from "@robindone/shared";
+import { type ApiClient } from "@stepvoke/shared";
 import { readApiJson } from "../providers/api/apiJson.js";
 import type { RemoteEnvelope } from "./accountProviderApiTypes.js";
 

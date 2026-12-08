@@ -23,11 +23,11 @@ import {
 import {
   hostTarget,
   outputBinaryName,
-} from "../apps/robindone-cli/packages/cli/scripts/sea-targets.mjs";
+} from "../apps/stepvoke-cli/packages/cli/scripts/sea-targets.mjs";
 import { resolveSpawnRuntimeOptions } from "./spawn-command.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const cliWorkspace = join(repoRoot, "apps", "robindone-cli");
+const cliWorkspace = join(repoRoot, "apps", "stepvoke-cli");
 const cliPackageRoot = join(cliWorkspace, "packages", "cli");
 
 function execute(command, args, { cwd = repoRoot, env = process.env, stdio = "inherit" } = {}) {
@@ -70,10 +70,10 @@ function runtimeToolFixtures(releasePlan) {
       binaryName,
       envVar:
         toolId === "bfs"
-          ? "ROBINDONE_BFS_BINARY"
+          ? "STEPVOKE_BFS_BINARY"
           : toolId === "ugrep"
-            ? "ROBINDONE_UGREP_BINARY"
-            : "ROBINDONE_RG_BINARY",
+            ? "STEPVOKE_UGREP_BINARY"
+            : "STEPVOKE_RG_BINARY",
       id: toolId,
       sha256: sha256(sourcePath),
       sourcePath,
@@ -101,14 +101,14 @@ function main() {
     "--dir",
     cliWorkspace,
     "--filter",
-    "@robindone/cli",
+    "@stepvoke/cli",
     "sea",
     "--",
     "--target",
     target,
   ]);
 
-  const e2eRoot = mkdtempSync(join(tmpdir(), "robindone-sea-runtime-tools-e2e-"));
+  const e2eRoot = mkdtempSync(join(tmpdir(), "stepvoke-sea-runtime-tools-e2e-"));
   try {
     const isolatedBinary = join(e2eRoot, basename(outputBinaryName(target)));
     copyFileSync(join(cliPackageRoot, "dist", outputBinaryName(target)), isolatedBinary);
@@ -117,11 +117,11 @@ function main() {
     const storageRoot = join(e2eRoot, "storage");
     const seaEnv = {
       ...process.env,
-      ROBINDONE_STORAGE_DIR: storageRoot,
+      STEPVOKE_STORAGE_DIR: storageRoot,
     };
-    delete seaEnv.ROBINDONE_BFS_BINARY;
-    delete seaEnv.ROBINDONE_RG_BINARY;
-    delete seaEnv.ROBINDONE_UGREP_BINARY;
+    delete seaEnv.STEPVOKE_BFS_BINARY;
+    delete seaEnv.STEPVOKE_RG_BINARY;
+    delete seaEnv.STEPVOKE_UGREP_BINARY;
 
     execute(isolatedBinary, ["--version"], {
       cwd: e2eRoot,

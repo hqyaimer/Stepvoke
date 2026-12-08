@@ -5,7 +5,7 @@ import {
   isPublicStoreMarketplaceId,
   resolvePluginDisplayName,
   sortPluginStoreEntries,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.js";
 import {
   Command,
@@ -21,8 +21,8 @@ import { buildPluginMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { Button } from "@/components/ui/button.js";
 import { usePluginStoreOrder } from "@/hooks/usePluginStoreOrder.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
-import type { ComposerMentionPrefill } from "@/store/robindoneSessionStoreTypes.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
+import type { ComposerMentionPrefill } from "@/store/stepvokeSessionStoreTypes.js";
 
 import type { WorkspacePluginPreviewProps } from "./contract.js";
 
@@ -56,7 +56,7 @@ export function WorkspacePluginPreview({
   workspaceIdentity,
   remoteSessionId,
 }: WorkspacePluginPreviewProps) {
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const isOfficeMode = useIsOfficeMode();
   const { order } = usePluginStoreOrder();
   const [open, setOpen] = useState(false);

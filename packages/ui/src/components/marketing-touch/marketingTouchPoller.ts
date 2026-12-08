@@ -1,8 +1,8 @@
-import type { RobinDoneEnv } from "@robindone/shared";
+import type { StepvokeEnv } from "@stepvoke/shared";
 
 export function resolveMarketingTouchPollIntervalMs(
   isProductionBuild: boolean,
-  env: RobinDoneEnv,
+  env: StepvokeEnv,
 ): number {
   return isProductionBuild && env === "production" ? 10 * 60_000 : 30_000;
 }

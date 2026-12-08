@@ -5,7 +5,7 @@ import {
   TID_TASK_ITEM,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { clearAppData, clickTestIdByDom, waitForWorkspaceApp } from "../helpers/desktop-app.js";
 import {
   getUpstreamRequestRecordCount,

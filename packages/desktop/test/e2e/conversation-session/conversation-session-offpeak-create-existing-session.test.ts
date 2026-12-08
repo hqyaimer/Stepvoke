@@ -5,7 +5,7 @@ import {
   modelSelectionSchema,
   OFF_PEAK_PROVIDER_IDS,
   type ModelSelection,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   TID_OFFPEAK_CARD,
   TID_OFFPEAK_CREATE_CARD,
@@ -14,7 +14,7 @@ import {
   TID_OFFPEAK_EDIT_VIEW,
   TID_OFFPEAK_FORM_TITLE,
   TID_OFFPEAK_TAB,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,
@@ -332,7 +332,7 @@ async function readTestIdValue(currentTestId: string): Promise<string> {
 
 function resolveArtifactPath(fileName: string) {
   return resolve(
-    process.env.ROBINDONE_E2E_ARTIFACT_DIR?.trim() ||
+    process.env.STEPVOKE_E2E_ARTIFACT_DIR?.trim() ||
       process.env.CODEX_E2E_ARTIFACT_DIR?.trim() ||
       join(process.cwd(), ".e2e-artifacts", CASE_NAME),
     fileName,

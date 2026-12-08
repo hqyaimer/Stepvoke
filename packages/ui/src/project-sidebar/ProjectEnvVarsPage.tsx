@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyRound, LoaderCircle, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { normalizeProjectEnvKey, type ProjectEnvVar, type TriggerEntry } from "@robindone/shared";
+import { normalizeProjectEnvKey, type ProjectEnvVar, type TriggerEntry } from "@stepvoke/shared";
 import { Button } from "@/components/ui/button.js";
 import {
   AlertDialog,
@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge.js";
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
 import { toast } from "@/components/ui/toast.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { logger } from "@/logger.js";
 
@@ -87,7 +87,7 @@ function EnvVarEditorCells(props: {
   onSave: () => void;
   onCancel: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <>
       {props.keyLocked !== null ? (
@@ -139,7 +139,7 @@ function EnvVarEditorCells(props: {
 }
 
 export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const services = useBaseWorkspaceServices();
   const service = services.projectEnvService;
   const [vars, setVars] = useState<ProjectEnvVar[]>([]);

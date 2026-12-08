@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 
 import { ConversationShareServiceError } from "#src/conversation-share/conversationShare.js";
 
@@ -44,8 +44,8 @@ export function formatSharedContextV1(
       case "userInput":
         {
           const attachmentLines = (row.attachments ?? []).flatMap((attachment) => {
-            const artifactId = attachment.ref.startsWith("robindone-artifact://share/")
-              ? attachment.ref.slice("robindone-artifact://share/".length)
+            const artifactId = attachment.ref.startsWith("stepvoke-artifact://share/")
+              ? attachment.ref.slice("stepvoke-artifact://share/".length)
               : "";
             const installed = paths.get(artifactId);
             return installed

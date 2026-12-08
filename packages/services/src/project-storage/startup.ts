@@ -1,4 +1,4 @@
-import type { AppSettings, DatabaseMigrationFacts } from "@robindone/shared";
+import type { AppSettings, DatabaseMigrationFacts } from "@stepvoke/shared";
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { createRequire } from "node:module";

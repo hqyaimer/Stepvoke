@@ -1,4 +1,4 @@
-import { ServiceChannels, type MarketingTouchSnapshot } from "@robindone/shared";
+import { ServiceChannels, type MarketingTouchSnapshot } from "@stepvoke/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 export interface IMarketingTouchService {

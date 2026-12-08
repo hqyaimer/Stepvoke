@@ -14,7 +14,7 @@ import {
   type TabId,
   type TabState,
   type WorkspacePurpose,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   persistWorkspaceExpandedPreference,
   readWorkspaceExpansionState,

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { PlatformChannels, formatRobinDoneRendererProcessName } from "@robindone/shared";
+import { PlatformChannels, formatStepvokeRendererProcessName } from "@stepvoke/shared";
 import type {
   ResourceUsageSnapshot,
   NetworkCaptureBridge,
@@ -7,9 +7,9 @@ import type {
   StorageCleanResult,
   StorageManagementBridge,
   StorageUsageSnapshot,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
-process.title = formatRobinDoneRendererProcessName("Resource Manager");
+process.title = formatStepvokeRendererProcessName("Resource Manager");
 
 const storage: StorageManagementBridge = {
   startScan: (): Promise<{ jobId: string }> =>

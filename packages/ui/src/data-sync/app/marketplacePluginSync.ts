@@ -8,14 +8,14 @@ import {
   type PluginOptionSyncValue,
   type IPlatformService,
   type RemoteTarget,
-  type RobinDonePluginsInstallResult,
-} from "@robindone/shared";
+  type StepvokePluginsInstallResult,
+} from "@stepvoke/shared";
 import {
   withPluginTelemetry,
   type IDataSyncCategoryService,
   type IPluginManagementService,
   type IServiceAccessor,
-} from "@robindone/services";
+} from "@stepvoke/services";
 import { reportAppTelemetryEvent } from "@/lib/appTelemetry.js";
 import { logger } from "@/logger.js";
 import {
@@ -138,7 +138,7 @@ function errorMessage(error: unknown): string {
 }
 
 function formatInstallError(
-  result: RobinDonePluginsInstallResult,
+  result: StepvokePluginsInstallResult,
   pluginId: string,
 ): string | null {
   const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity !== "warning");
@@ -264,7 +264,7 @@ export function createMarketplacePluginDataSyncService(
       return { hashes: {} };
     },
 
-    // marketplace 镜像写入 ~/.robindone/plugins，安装与配置写入 ~/.robindone/cli，与 inline 插件的预检目录相同。
+    // marketplace 镜像写入 ~/.stepvoke/plugins，安装与配置写入 ~/.stepvoke/cli，与 inline 插件的预检目录相同。
     checkSyncWriteAccess: () => services.pluginSyncService.checkSyncWriteAccess(),
 
     async exportSyncItems({ keys }) {

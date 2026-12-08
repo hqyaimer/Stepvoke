@@ -3,7 +3,7 @@ import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible.js"
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import {
   Tooltip,
   TooltipContent,
@@ -103,7 +103,7 @@ function ToolLayoutComponent({
   renderContent,
   summaryAction,
 }: ToolLayoutProps) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const resolvedPersistOpenKey = persistOpenKey ?? toolId;
   const [isOpen, setIsOpen] = useState(
     () => toolLayoutOpenState.get(resolvedPersistOpenKey) ?? false,

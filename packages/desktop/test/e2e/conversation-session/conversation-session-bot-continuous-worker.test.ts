@@ -1,4 +1,4 @@
-import { generateTraceId, type BotActor } from "@robindone/shared";
+import { generateTraceId, type BotActor } from "@stepvoke/shared";
 import { createBotWorkerIntegration } from "../helpers/bot-worker-integration.js";
 import { installBotPlatformFixture } from "../helpers/bot-platform-fixture.js";
 import { startConversationModelProviderReplayServer } from "../helpers/model-provider-replay.js";

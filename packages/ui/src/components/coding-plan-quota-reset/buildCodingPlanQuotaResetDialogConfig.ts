@@ -1,4 +1,4 @@
-import type { CodingPlanResetType } from "@robindone/shared";
+import type { CodingPlanResetType } from "@stepvoke/shared";
 import type {
   CodingPlanQuotaResetDialogConfig,
   CodingPlanQuotaResetDialogResetItem,

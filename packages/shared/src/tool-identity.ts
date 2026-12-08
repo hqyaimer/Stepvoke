@@ -1,4 +1,4 @@
-export const ROBINDONE_KNOWN_TOOL_NAMES = [
+export const STEPVOKE_KNOWN_TOOL_NAMES = [
   "Read",
   "Write",
   "Edit",
@@ -42,9 +42,9 @@ export const ROBINDONE_KNOWN_TOOL_NAMES = [
   "submit_result",
 ] as const;
 
-export type RobinDoneKnownToolName = (typeof ROBINDONE_KNOWN_TOOL_NAMES)[number];
+export type StepvokeKnownToolName = (typeof STEPVOKE_KNOWN_TOOL_NAMES)[number];
 
-export type RobinDoneToolFamily =
+export type StepvokeToolFamily =
   | "file-read"
   | "file-write"
   | "shell"
@@ -61,7 +61,7 @@ export type RobinDoneToolFamily =
   | "node-repl"
   | "workflow";
 
-const TOOL_FAMILY_BY_NAME: Record<RobinDoneKnownToolName, RobinDoneToolFamily> = {
+const TOOL_FAMILY_BY_NAME: Record<StepvokeKnownToolName, StepvokeToolFamily> = {
   Read: "file-read",
   Write: "file-write",
   Edit: "file-write",
@@ -100,13 +100,13 @@ const TOOL_FAMILY_BY_NAME: Record<RobinDoneKnownToolName, RobinDoneToolFamily> =
   submit_result: "workflow",
 };
 
-const TOOL_NAME_BY_LOWER = new Map<string, RobinDoneKnownToolName>(
-  ROBINDONE_KNOWN_TOOL_NAMES.map((toolName) => [toolName.toLowerCase(), toolName]),
+const TOOL_NAME_BY_LOWER = new Map<string, StepvokeKnownToolName>(
+  STEPVOKE_KNOWN_TOOL_NAMES.map((toolName) => [toolName.toLowerCase(), toolName]),
 );
 
-export function normalizeRobinDoneToolName(
+export function normalizeStepvokeToolName(
   value: string | null | undefined,
-): RobinDoneKnownToolName | null {
+): StepvokeKnownToolName | null {
   const normalized = value?.trim();
   if (!normalized) {
     return null;
@@ -115,20 +115,20 @@ export function normalizeRobinDoneToolName(
   return TOOL_NAME_BY_LOWER.get(normalized.toLowerCase()) ?? null;
 }
 
-export function getRobinDoneToolFamilyForName(
+export function getStepvokeToolFamilyForName(
   value: string | null | undefined,
-): RobinDoneToolFamily | null {
-  const toolName = normalizeRobinDoneToolName(value);
+): StepvokeToolFamily | null {
+  const toolName = normalizeStepvokeToolName(value);
   return toolName ? TOOL_FAMILY_BY_NAME[toolName] : null;
 }
 
-export function isRobinDoneToolFamily(
+export function isStepvokeToolFamily(
   value: string | null | undefined,
-  family: RobinDoneToolFamily,
+  family: StepvokeToolFamily,
 ): boolean {
-  return getRobinDoneToolFamilyForName(value) === family;
+  return getStepvokeToolFamilyForName(value) === family;
 }
 
-export function isRobinDoneFileContentWriteToolName(value: string | null | undefined): boolean {
-  return normalizeRobinDoneToolName(value) === "Write";
+export function isStepvokeFileContentWriteToolName(value: string | null | undefined): boolean {
+  return normalizeStepvokeToolName(value) === "Write";
 }

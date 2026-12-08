@@ -1,6 +1,6 @@
-import type { Event } from "@robindone/rpc";
-import type { FileWatchEvent } from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+import type { Event } from "@stepvoke/rpc";
+import type { FileWatchEvent } from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**

@@ -5,7 +5,7 @@ import {
   BROWSER_LOCAL_PREVIEW_PRIVILEGES,
   installBrowserLocalPreview,
 } from "@desktop/main/browser-local-preview/index.js";
-import { createRemoteConversationTelemetryDispatcher } from "@robindone/shared/conversation-telemetry";
+import { createRemoteConversationTelemetryDispatcher } from "@stepvoke/shared/conversation-telemetry";
 import { installRequestSecurityDiagnostics } from "./request-security-edition/index.js";
 import { createLocalTtftExporter } from "./localTtftExporter.js";
 /* eslint-disable max-lines */
@@ -71,13 +71,13 @@ import {
   getConversationWorkspaceDir,
   getDataBaseDir,
   getExportLogDir,
-  getRobinDoneDataRootDir,
+  getStepvokeDataRootDir,
   normalizeRuntimeProcessEnv,
   setDataBaseDir,
   migrateApplicationStorage,
-  resolveDefaultRobinDoneAgentCommand,
+  resolveDefaultStepvokeAgentCommand,
   startupStorage,
-} from "@robindone/services/node";
+} from "@stepvoke/services/node";
 import {
   desktopMenuMessageIds,
   type Locale,
@@ -85,24 +85,24 @@ import {
   type appSettingsPatchSchema,
   type WebRemoteControlWorkspaceTarget,
   PlatformChannels,
-  ROBINDONE_ENV,
-  ROBINDONE_PRODUCT_FLAVOR,
-  ROBINDONE_AUTO_UPDATE_ENABLED,
-  ROBINDONE_MAC_AUTO_UPDATE_READY,
-  ROBINDONE_UPDATE_FEED_BASE,
-  DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
+  STEPVOKE_ENV,
+  STEPVOKE_PRODUCT_FLAVOR,
+  STEPVOKE_AUTO_UPDATE_ENABLED,
+  STEPVOKE_MAC_AUTO_UPDATE_READY,
+  STEPVOKE_UPDATE_FEED_BASE,
+  DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
   DEFAULT_LOCALE,
-  TEST_ROBINDONE_ENDPOINT_ORIGIN,
-  ROBINDONE_VERSION,
-  buildRobinDoneEndpointUrls,
+  TEST_STEPVOKE_ENDPOINT_ORIGIN,
+  STEPVOKE_VERSION,
+  buildStepvokeEndpointUrls,
   resolveWebRemoteControlRelayWsUrl,
-  resolveRobinDoneEndpointOrigin,
+  resolveStepvokeEndpointOrigin,
   shouldEnableE2ETestBridge,
   type UpdateStatePayload,
   type TelemetryEventPayload,
   HostMessageTypes,
   InternalChannels,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { logger, webRemoteControlRelayLogger, flushLocalTtftLogs } from "./logger.js";
 import { markMainLaunchAppReady } from "./desktopLaunchMarks.js";
 import { createCuaPipFocusRouter, resolveCuaPipWindowKey } from "./cuaPipFocusRouter.js";
@@ -160,7 +160,7 @@ import {
   getDesktopMenuLabel as getDesktopMenuLabelByLocale,
   rebuildApplicationMenu,
   resolveSystemApplicationLocale,
-  updateRobinDoneStdioTapDevMenuState,
+  updateStepvokeStdioTapDevMenuState,
 } from "./desktopApplicationMenu.js";
 import { applyAppIcon } from "./desktopWindowChrome.js";
 import { resolveWindowsAppUserModelIdForFlavor } from "../../scripts/desktop-product-identity.mjs";
@@ -184,7 +184,7 @@ import {
   handleDesktopWindowCloseRequest,
 } from "./desktopWindowLifecycle.js";
 import { migrateBrandElectronUserData } from "./brandDataMigration.js";
-import { resolveRobinDoneBuiltinProviderConfigFilePath } from "./desktopProviderConfig.js";
+import { resolveStepvokeBuiltinProviderConfigFilePath } from "./desktopProviderConfig.js";
 import {
   getCredentialsDir,
   isDockerDaemonAvailable,
@@ -194,7 +194,7 @@ import {
   loadHostProcessEnvFromLocalFiles,
   resolveBundledGlmBinaryPath,
   resolveRemoteAssetDirs,
-  resolveRobinDoneEndpointEnvBaseOrigin,
+  resolveStepvokeEndpointEnvBaseOrigin,
   desktopRuntimeEnv,
   runtimeApplicationName,
   runtimeHomePath,
@@ -269,9 +269,9 @@ import {
 } from "./desktopResourceTelemetry.js";
 import { registerRendererHeapSampleIpc } from "./processResourceRendererHeapSource.js";
 import {
-  registerDesktopRobinDoneDataSizeTelemetry,
-  stopDesktopRobinDoneDataSizeTelemetry,
-} from "./desktopRobinDoneDataSizeTelemetry.js";
+  registerDesktopStepvokeDataSizeTelemetry,
+  stopDesktopStepvokeDataSizeTelemetry,
+} from "./desktopStepvokeDataSizeTelemetry.js";
 import { configureDesktopMcpTelemetry, reportMcpTelemetryToArms } from "./desktopMcpTelemetry.js";
 import {
   configureDesktopNetworkTelemetry,
@@ -285,7 +285,7 @@ import {
   createEmbeddedBrowserPermissionUiBridge,
   setActiveEmbeddedBrowserPermissionUiBridge,
 } from "./embeddedBrowserPermissionUiBridge.js";
-import { mapRobinDoneEnvToArmsRumEnv } from "@robindone/shared";
+import { mapStepvokeEnvToArmsRumEnv } from "@stepvoke/shared";
 import {
   findWindowsProcessesReferencingResourceMarkers,
   probeWindowsPackagedResourceWritable,
@@ -308,9 +308,9 @@ registerLocalMediaPreviewScheme(protocol, [
 const localMediaPreviewPathRegistry = createLocalMediaPreviewPathRegistry();
 
 // e2e 由 Chromedriver 管理远程调试端口；如果这里继续固定到 9229，
-// 会和开发态已打开的 RobinDone Dev 抢端口，导致 WebDriver session 创建前白屏超时。
+// 会和开发态已打开的 Stepvoke Dev 抢端口，导致 WebDriver session 创建前白屏超时。
 // 仅本地开发运行默认开启远程调试端口，并允许 e2e 通过环境变量交给 Chromedriver 接管。
-if (!app.isPackaged && process.env.ROBINDONE_DISABLE_FIXED_REMOTE_DEBUGGING_PORT !== "1") {
+if (!app.isPackaged && process.env.STEPVOKE_DISABLE_FIXED_REMOTE_DEBUGGING_PORT !== "1") {
   app.commandLine.appendSwitch("remote-debugging-port", "9229");
 }
 
@@ -327,8 +327,10 @@ if (!shouldUseElectronDefaultUserDataPath) {
   app.setPath("userData", runtimeUserDataPath);
   app.setPath("sessionData", runtimeSessionDataPath);
 }
-// RobinRun→RobinDone 改名迁移 A0（specs/rename-robindone-migration.md §3.5）：userData 跟随
-// 应用名派生（含 Dev/Preview 变体 1:1 映射），在 setName/setPath 后、任何 userData 使用前搬迁。
+// 品牌改名迁移 A0（specs/rename-stepvoke-migration.md §3.2，上一代见
+// specs/rename-robindone-migration.md §3.5）：userData 跟随应用名派生（含 Dev/Preview 变体
+// 1:1 映射），在 setName/setPath 后、任何 userData 使用前搬迁；随后把 sessionData 下历史代
+// 前缀的会话分区目录改名到当前前缀（内置浏览器登录态所在），必须早于任何 session.fromPartition。
 // e2e 显式隔离模式（Chromedriver 临时 userData）不搬。A1 数据根迁移已由
 // desktopEarlyDataBaseDirBootstrap 在 import 期最早执行（晚于此处会导致 crash 捕获先建新目录
 // 占位，2026-11-27 事故教训），这里只补一条日志供启动排查；legacy env 采纳后的
@@ -337,10 +339,19 @@ if (!shouldUseElectronDefaultUserDataPath) {
   const brandUserData = migrateBrandElectronUserData(
     app.getPath("appData"),
     runtimeApplicationName,
+    runtimeSessionDataPath,
   );
-  logger.info("[brand-migration] userData", { status: brandUserData.status });
+  logger.info("[brand-migration] userData", {
+    status: brandUserData.status,
+    migratedFrom: brandUserData.migratedFrom,
+    partitions: brandUserData.partitions,
+  });
 }
-logger.info("[brand-migration] dataRoot", { status: brandDataRootMigrationResult.status });
+logger.info("[brand-migration] dataRoot", {
+  status: brandDataRootMigrationResult.status,
+  migratedFrom: brandDataRootMigrationResult.migratedFrom,
+  leftoverLegacyRoots: brandDataRootMigrationResult.leftoverLegacyRoots,
+});
 process.title = runtimeApplicationName;
 
 process.on("unhandledRejection", (reason) => {
@@ -609,7 +620,7 @@ async function runBrowserCommandOnView(params: {
 let currentDesktopZoomLevel = 0;
 let currentDesktopWindowSize: DesktopWindowSize | undefined;
 const preloadPath = join(import.meta.dirname, "../preload/index.cjs");
-const settingsFile = join(homedir(), ".robindone", "v2", "setting.json");
+const settingsFile = join(homedir(), ".stepvoke", "v2", "setting.json");
 let activeAppShutdownPolicy = resolveAppShutdownPolicy("normal", process.platform);
 let activeAppShutdownKind: AppShutdownKind | null = null;
 const WINDOWS_AGENT_FORCE_KILL_TIMEOUT_MS = 2_000;
@@ -768,11 +779,11 @@ const lastSyncedWebRemoteControlWorkspaces = new Map<number, WebRemoteControlWor
 const appLaunchGate = createAppLaunchGate();
 const appLaunchCoordinator = createAppLaunchCoordinator(appLaunchGate);
 const appTelemetryCredentialService = createCredentialService();
-async function resolveCurrentRobinDoneEndpointOrigin() {
-  return resolveRobinDoneEndpointOrigin({
-    env: ROBINDONE_ENV,
-    envBaseOrigin: resolveRobinDoneEndpointEnvBaseOrigin(hostProcessLocalEnv),
-    overrideOrigin: (await mainSettingService.get()).robindoneEndpointOrigin,
+async function resolveCurrentStepvokeEndpointOrigin() {
+  return resolveStepvokeEndpointOrigin({
+    env: STEPVOKE_ENV,
+    envBaseOrigin: resolveStepvokeEndpointEnvBaseOrigin(hostProcessLocalEnv),
+    overrideOrigin: (await mainSettingService.get()).stepvokeEndpointOrigin,
   });
 }
 let desktopContextPromptRollout: ReturnType<typeof createDesktopContextPromptRollout> | undefined;
@@ -825,7 +836,7 @@ const appTelemetryCore = createTelemetryCore({
   loadUserId: createTelemetryUserIdLoader(appTelemetryCredentialService),
   loadAuthorization: createTelemetryAuthorizationLoader(appTelemetryCredentialService),
   loadMarketingParams: createTelemetryMarketingParamsLoader(appTelemetryCredentialService),
-  resolveRobinDoneEndpointOrigin: resolveCurrentRobinDoneEndpointOrigin,
+  resolveStepvokeEndpointOrigin: resolveCurrentStepvokeEndpointOrigin,
   fetchImpl: createDesktopTelemetryFetch({
     fetch: (input, init) => net.fetch(input instanceof URL ? input.toString() : input, init),
   }),
@@ -876,7 +887,7 @@ function syncAppTelemetryInteractiveState(): void {
 app.on("browser-window-focus", (_event, win) => {
   syncAppTelemetryInteractiveState();
   rebuildMenu();
-  // 设置/更新等无 Host 的 RobinDone 窗口也算前台：router 会先把旧 workspace Host 清成 null，
+  // 设置/更新等无 Host 的 Stepvoke 窗口也算前台：router 会先把旧 workspace Host 清成 null，
   // 再把无 Host 的新窗口事实静默丢弃，避免旧会话 PiP 继续显示。
   cuaPipFocusRouter.focusWindow(resolveCuaPipWindowKey(win));
 });
@@ -913,18 +924,18 @@ const webRemoteControlSharedHostAttachments = createWebRemoteControlSharedHostAt
 const deviceMid = ensureDesktopDeviceMidSync();
 // 帮助配置是公开读取，不能复用下面附带账号鉴权的灰度响应缓存。
 const readHelpConfig = createDesktopHelpConfigReader({
-  appVersion: ROBINDONE_VERSION || app.getVersion(),
+  appVersion: STEPVOKE_VERSION || app.getVersion(),
   deviceMid,
   getClientLanguage: () => currentApplicationLocale,
-  resolveEndpointOrigin: resolveCurrentRobinDoneEndpointOrigin,
+  resolveEndpointOrigin: resolveCurrentStepvokeEndpointOrigin,
 });
 // 同一个 /api/v1/client/configs fetcher 供两个灰度 rollout 共用（请求参数与鉴权完全一致，
 // 各自独立缓存/去重，服务端按 data.configs.<key> 区分功能）。
 const electronClientConfigsFetcher = createElectronDesktopContextPromptConfigFetcher({
-  appVersion: ROBINDONE_VERSION || app.getVersion(),
+  appVersion: STEPVOKE_VERSION || app.getVersion(),
   deviceMid,
   getClientLanguage: () => currentApplicationLocale,
-  resolveEndpointOrigin: resolveCurrentRobinDoneEndpointOrigin,
+  resolveEndpointOrigin: resolveCurrentStepvokeEndpointOrigin,
 });
 desktopContextPromptRollout = createDesktopContextPromptRollout({
   fetchConfig: electronClientConfigsFetcher,
@@ -936,7 +947,7 @@ const rendererActionTraceRollout = createRendererActionTraceRollout({
 });
 const localTtftExporter = createLocalTtftExporter({
   env: { ...hostProcessLocalEnv, ...process.env },
-  version: ROBINDONE_VERSION || app.getVersion(),
+  version: STEPVOKE_VERSION || app.getVersion(),
   logger,
 });
 ipcMain.on(PlatformChannels.ReportLocalTtftBatch, (_event, batch: unknown) =>
@@ -954,7 +965,7 @@ const armsUserIdentitySync = createArmsUserIdentitySync({
   deviceMid,
   setUser: (user) => armsRum.setConfig("user", user),
 });
-const webRemoteControlAppVersion = ROBINDONE_VERSION || app.getVersion();
+const webRemoteControlAppVersion = STEPVOKE_VERSION || app.getVersion();
 // LAN 局域网远控控制器（正身 docs/web-remote-control/lan-remote-control.md）：
 // 生命周期 = 应用进程 × lanRemoteControlEnabled 设置；配对码走 credential 存储。
 const lanRemoteControlController = createLanRemoteControlController({
@@ -966,12 +977,12 @@ const lanRemoteControlController = createLanRemoteControlController({
   deviceName: hostname(),
   appVersion: webRemoteControlAppVersion,
 });
-const defaultRobinDoneEndpointUrls = buildRobinDoneEndpointUrls(DEFAULT_ROBINDONE_ENDPOINT_ORIGIN, {
+const defaultStepvokeEndpointUrls = buildStepvokeEndpointUrls(DEFAULT_STEPVOKE_ENDPOINT_ORIGIN, {
   appVersion: webRemoteControlAppVersion,
 });
 const webRemoteControlRelayWsEnvOverride =
-  process.env["ROBINDONE_WEB_REMOTE_CONTROL_RELAY_WS_URL"]?.trim();
-const webRemoteControlUrlEnvOverride = process.env["ROBINDONE_WEB_REMOTE_CONTROL_URL"]?.trim();
+  process.env["STEPVOKE_WEB_REMOTE_CONTROL_RELAY_WS_URL"]?.trim();
+const webRemoteControlUrlEnvOverride = process.env["STEPVOKE_WEB_REMOTE_CONTROL_URL"]?.trim();
 
 function extractOpenWorkspacePathFromDeepLinkUrl(url: string): string | null {
   try {
@@ -1016,7 +1027,7 @@ const webRemoteControlManager = createWebRemoteControlManager({
       const lanUrls = await lanRemoteControlController.buildEndpointUrls(webRemoteControlAppVersion);
       if (lanUrls) return lanUrls;
     }
-    const derived = buildRobinDoneEndpointUrls(await resolveCurrentRobinDoneEndpointOrigin(), {
+    const derived = buildStepvokeEndpointUrls(await resolveCurrentStepvokeEndpointOrigin(), {
       appVersion: webRemoteControlAppVersion,
     });
     return {
@@ -1029,10 +1040,10 @@ const webRemoteControlManager = createWebRemoteControlManager({
     };
   },
   relayWsUrl: resolveWebRemoteControlRelayWsUrl({
-    endpointOrigin: DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
+    endpointOrigin: DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
     overrideUrl: webRemoteControlRelayWsEnvOverride,
   }),
-  mobileRemoteControlUrl: webRemoteControlUrlEnvOverride || defaultRobinDoneEndpointUrls.remoteUrl,
+  mobileRemoteControlUrl: webRemoteControlUrlEnvOverride || defaultStepvokeEndpointUrls.remoteUrl,
   deviceMid,
   deviceName: hostname(),
   appVersion: webRemoteControlAppVersion,
@@ -1404,7 +1415,7 @@ async function prepareAppQuit(reason: string, kind: AppShutdownKind = "normal"):
   // Bug 根因：资源样本改为 5 分钟窗口后，退出仍直接 stop 会清空未满窗口的数据。
   // 退出时只排空已存在的角色 / Agent 内存窗口，不启动新采样、目录扫描或外部探针。
   stopDesktopResourceTelemetry({ flushPendingWindows: true });
-  stopDesktopRobinDoneDataSizeTelemetry();
+  stopDesktopStepvokeDataSizeTelemetry();
   stopDesktopNetworkTelemetry();
   stopRemoteUsageArmsPeriodicSampling();
   disposeRendererActionTraceIpc?.();
@@ -1469,7 +1480,7 @@ async function prepareAppQuit(reason: string, kind: AppShutdownKind = "normal"):
     })
     .finally(() => {
       // before-quit 是同步事件。只发 Dispose 就继续退出 main 的话，
-      // host 还没等到 agent 进程树的 SIGTERM/SIGKILL 兜底完成就被带走，robindone-cli 会被 init 接管成残留进程。
+      // host 还没等到 agent 进程树的 SIGTERM/SIGKILL 兜底完成就被带走，stepvoke-cli 会被 init 接管成残留进程。
       // 这里先拦截第一次退出，等待 host 清理完成后再放行第二次 app.quit。
       hasPreparedAppQuit = true;
       appQuitPreparationInFlight = null;
@@ -1480,7 +1491,7 @@ async function prepareAppQuit(reason: string, kind: AppShutdownKind = "normal"):
 
 function exitPreparedApp(reason: string): never | void {
   logger.info(`[app-quit] exiting prepared app (${reason})`);
-  if (process.env.ROBINDONE_E2E_RUN_ID?.trim()) {
+  if (process.env.STEPVOKE_E2E_RUN_ID?.trim()) {
     flushMainE2ECoverage((error) => {
       logger.warn("[e2e-coverage] main coverage flush failed", error);
     });
@@ -1689,12 +1700,12 @@ async function prepareWindowsProcessesForUpdateInstall() {
 
 function shouldConfirmAppQuit() {
   // 开发环境里的普通会话经常需要重启 Electron，只在 production 下拦截，避免打断调试。
-  return ROBINDONE_ENV === "production" && getRunningAgentSessionCount() > 0;
+  return STEPVOKE_ENV === "production" && getRunningAgentSessionCount() > 0;
 }
 
 function confirmAppQuit(originWindow?: BrowserWindow | null) {
   if (!shouldConfirmAppQuit()) {
-    logger.info(`[app-quit] quit confirmation skipped in ${ROBINDONE_ENV}`);
+    logger.info(`[app-quit] quit confirmation skipped in ${STEPVOKE_ENV}`);
     return true;
   }
 
@@ -1719,7 +1730,7 @@ function confirmAppQuit(originWindow?: BrowserWindow | null) {
     defaultId: 1,
     cancelId: 1,
     title: isZh ? "退出确认" : "Confirm Quit",
-    message: isZh ? "确认退出 RobinDone?" : "Quit RobinDone?",
+    message: isZh ? "确认退出 Stepvoke?" : "Quit Stepvoke?",
     detail: detailLines.join("\n"),
     icon: nativeImage.createFromPath(iconPath),
   };
@@ -1739,14 +1750,14 @@ async function executeDesktopCommandForApp(
     command,
     senderWindow,
     logger,
-    updateRobinDoneStdioTapDevMenuState,
+    updateStepvokeStdioTapDevMenuState,
     onDesktopZoomChanged: (zoomLevel) => {
       currentDesktopZoomLevel = clampDesktopZoomLevel(zoomLevel);
       rebuildMenu();
     },
     settingService: mainSettingService,
-    onRobinDoneEndpointChanged: handleRobinDoneEndpointChanged,
-    robindoneEndpointEnvBaseOrigin: resolveRobinDoneEndpointEnvBaseOrigin(hostProcessLocalEnv),
+    onStepvokeEndpointChanged: handleStepvokeEndpointChanged,
+    stepvokeEndpointEnvBaseOrigin: resolveStepvokeEndpointEnvBaseOrigin(hostProcessLocalEnv),
     onRelaunchApp: async () => {
       await prepareAppQuit("desktop-command-relaunch");
       app.relaunch();
@@ -1774,21 +1785,21 @@ async function executeDesktopCommandForApp(
   });
 }
 
-async function resolveRobinDoneEndpointSelection(): Promise<"production" | "test" | "custom"> {
-  if (ROBINDONE_ENV === "production") {
+async function resolveStepvokeEndpointSelection(): Promise<"production" | "test" | "custom"> {
+  if (STEPVOKE_ENV === "production") {
     return "production";
   }
-  const origin = await resolveCurrentRobinDoneEndpointOrigin();
-  if (origin === DEFAULT_ROBINDONE_ENDPOINT_ORIGIN) {
+  const origin = await resolveCurrentStepvokeEndpointOrigin();
+  if (origin === DEFAULT_STEPVOKE_ENDPOINT_ORIGIN) {
     return "production";
   }
-  if (origin === TEST_ROBINDONE_ENDPOINT_ORIGIN) {
+  if (origin === TEST_STEPVOKE_ENDPOINT_ORIGIN) {
     return "test";
   }
   return "custom";
 }
 
-async function handleRobinDoneEndpointChanged() {
+async function handleStepvokeEndpointChanged() {
   rebuildMenu();
   for (const win of getApplicationWindowsExcludingCuaIndicator()) {
     await webRemoteControlManagerRef.current?.suspend(win.id, "endpoint-changed");
@@ -1830,11 +1841,11 @@ function resetShortcutRecordingForWebContents(webContentsId: number) {
 }
 
 function rebuildMenu() {
-  void Promise.all([resolveRobinDoneEndpointSelection(), mainSettingService.get()]).then(
-    ([robindoneEndpointSelection, settings]) => {
+  void Promise.all([resolveStepvokeEndpointSelection(), mainSettingService.get()]).then(
+    ([stepvokeEndpointSelection, settings]) => {
       rebuildApplicationMenu({
         currentApplicationLocale,
-        robindoneEndpointSelection,
+        stepvokeEndpointSelection,
         executeDesktopCommand: executeDesktopCommandForApp,
         currentZoomLevel: resolveFocusedDesktopZoomLevel(),
         // 菜单 accelerator 跟随用户快捷键设置（shortcutBindings 用户覆盖）
@@ -2127,7 +2138,7 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
         {
           ...initMessage,
           browserBackendIdentity: browserGuestManager.getBackendIdentity(win.id),
-          robindoneBuiltinProviderConfigFilePath: resolveRobinDoneBuiltinProviderConfigFilePath(),
+          stepvokeBuiltinProviderConfigFilePath: resolveStepvokeBuiltinProviderConfigFilePath(),
         },
         {
           hostProcessLocalEnv,
@@ -2303,7 +2314,7 @@ app.whenReady().then(async () => {
   installLocalMediaPreviewProtocol(session.defaultSession.protocol, {
     isPathAuthorized: localMediaPreviewPathRegistry.isAuthorized,
   });
-  // 插件 UI 沙箱：注册表 + renderer 可调 IPC；scheme 的 privileged 注册已随 robindone-media 在 ready 前完成。
+  // 插件 UI 沙箱：注册表 + renderer 可调 IPC；scheme 的 privileged 注册已随 stepvoke-media 在 ready 前完成。
   installPluginSandboxHost({
     preloadPath: join(import.meta.dirname, "../preload/pluginSandbox.cjs"),
     rendererDir: join(import.meta.dirname, "../renderer"),
@@ -2314,10 +2325,10 @@ app.whenReady().then(async () => {
       : {}),
     logger: console,
     // e2e L05（配额）：只在 e2e run 里允许缩小注册表容量。
-    ...(process.env.ROBINDONE_E2E_RUN_ID?.trim() &&
-    Number.isInteger(Number(process.env.ROBINDONE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES)) &&
-    Number(process.env.ROBINDONE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) > 0
-      ? { registryMaxEntries: Number(process.env.ROBINDONE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) }
+    ...(process.env.STEPVOKE_E2E_RUN_ID?.trim() &&
+    Number.isInteger(Number(process.env.STEPVOKE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES)) &&
+    Number(process.env.STEPVOKE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) > 0
+      ? { registryMaxEntries: Number(process.env.STEPVOKE_E2E_PLUGIN_SANDBOX_MAX_ENTRIES) }
       : {}),
   });
   installBrowserLocalPreview(session.fromPartition(EMBEDDED_BROWSER_PARTITION));
@@ -2417,7 +2428,7 @@ app.whenReady().then(async () => {
     // 打包态必须与 NSIS 快捷方式使用同一 AUMID，否则 Shell 把它们当成不同应用。
     // 使用构建期产品身份，不依赖用户机器环境；开发态继续保持独立身份。
     app.setAppUserModelId(
-      resolveWindowsAppUserModelIdForFlavor(ROBINDONE_PRODUCT_FLAVOR, {
+      resolveWindowsAppUserModelIdForFlavor(STEPVOKE_PRODUCT_FLAVOR, {
         isPackaged: app.isPackaged,
       }),
     );
@@ -2474,18 +2485,18 @@ app.whenReady().then(async () => {
   logWindowsBundledRuntimeIntegrityDiagnostic();
 
   // 启动自动更新检查（后台执行，不阻塞主界面）
-  // Preview 身份无论连接哪个后端都不自动更新：stable feed 上只分发正式 RobinDone 安装包，
+  // Preview 身份无论连接哪个后端都不自动更新：stable feed 上只分发正式 Stepvoke 安装包，
   // 不向 Preview 渠道提供更新。构建期未启用自动更新时同样不更新
   // （见 docs/desktop/build-time-optional-capabilities.md）。
   // macOS 更新安装（Squirrel.Mac）强制要求应用持有 Developer ID 签名：未签名 mac 打包
-  // （构建期未开 ROBINDONE_MAC_AUTO_UPDATE）必须整体禁用自动更新，否则用户在更新弹窗里
+  // （构建期未开 STEPVOKE_MAC_AUTO_UPDATE）必须整体禁用自动更新，否则用户在更新弹窗里
   // 点击安装必然失败。门控只针对打包态——开发态走 --update-feed-url 调试链路不受影响。
   const macAutoUpdateAllowed =
-    !app.isPackaged || process.platform !== "darwin" || ROBINDONE_MAC_AUTO_UPDATE_READY;
+    !app.isPackaged || process.platform !== "darwin" || STEPVOKE_MAC_AUTO_UPDATE_READY;
   void initAutoUpdater({
     enabled:
-      ROBINDONE_PRODUCT_FLAVOR === "production" &&
-      ROBINDONE_AUTO_UPDATE_ENABLED &&
+      STEPVOKE_PRODUCT_FLAVOR === "production" &&
+      STEPVOKE_AUTO_UPDATE_ENABLED &&
       macAutoUpdateAllowed,
     onBeforeQuitAndInstall: async () => {
       notifyStabilityLifecycle("update_install");
@@ -2497,7 +2508,7 @@ app.whenReady().then(async () => {
     settingService: mainSettingService,
     locale: currentApplicationLocale,
     deviceMid,
-    resolveEndpointOrigin: resolveCurrentRobinDoneEndpointOrigin,
+    resolveEndpointOrigin: resolveCurrentStepvokeEndpointOrigin,
     updateFeedSource: resolveUpdateFeedSourceFromStartupConfig({
       argv: process.argv,
       env: process.env,
@@ -2598,7 +2609,7 @@ app.whenReady().then(async () => {
     },
     applyApplicationLocale: async (locale) => {
       currentApplicationLocale = locale;
-      // Host 的 RobinDone endpoint 请求以此为实时语言；setting.json 写入可能滞后或失败，不能作为来源。
+      // Host 的 Stepvoke endpoint 请求以此为实时语言；setting.json 写入可能滞后或失败，不能作为来源。
       for (const child of windowHostProcessMap.values()) {
         child.postMessage({ type: HostMessageTypes.ApplicationLocaleChanged, locale });
       }
@@ -2716,8 +2727,8 @@ app.whenReady().then(async () => {
     armsCustomContext: {
       deviceMid,
       platform: process.platform,
-      appVersion: ROBINDONE_VERSION,
-      armsEnv: mapRobinDoneEnvToArmsRumEnv(desktopRuntimeEnv),
+      appVersion: STEPVOKE_VERSION,
+      armsEnv: mapStepvokeEnvToArmsRumEnv(desktopRuntimeEnv),
     },
     finalArmsCustomEventE2EEnabled: shouldEnableE2ETestBridge(process.env),
     webRemoteControlManager,
@@ -2765,35 +2776,35 @@ app.whenReady().then(async () => {
   configureDesktopStabilityTelemetry({
     deviceMid,
     platform: process.platform,
-    appVersion: ROBINDONE_VERSION,
-    armsEnv: mapRobinDoneEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: STEPVOKE_VERSION,
+    armsEnv: mapStepvokeEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   configureDesktopResourceTelemetry({
     deviceMid,
     platform: process.platform,
-    appVersion: ROBINDONE_VERSION,
-    armsEnv: mapRobinDoneEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: STEPVOKE_VERSION,
+    armsEnv: mapStepvokeEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   configureDesktopMcpTelemetry({
     deviceMid,
-    appVersion: ROBINDONE_VERSION,
-    armsEnv: mapRobinDoneEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: STEPVOKE_VERSION,
+    armsEnv: mapStepvokeEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   configureDesktopNetworkTelemetry({
     deviceMid,
     platform: process.platform,
-    appVersion: ROBINDONE_VERSION,
-    armsEnv: mapRobinDoneEnvToArmsRumEnv(desktopRuntimeEnv),
+    appVersion: STEPVOKE_VERSION,
+    armsEnv: mapStepvokeEnvToArmsRumEnv(desktopRuntimeEnv),
   });
   registerDesktopStabilityMonitors(logger, crashCapturePaths);
   registerDesktopResourceTelemetry(logger);
   // 主窗口 renderer 的 60 秒 heap 样本入口；随 App 生命周期常驻，只注册一次。
   registerRendererHeapSampleIpc();
   const defaultDataBaseDir = process.env.HOME?.trim() || homedir();
-  registerDesktopRobinDoneDataSizeTelemetry({
+  registerDesktopStepvokeDataSizeTelemetry({
     context: {
-      appVersion: ROBINDONE_VERSION,
-      armsEnv: mapRobinDoneEnvToArmsRumEnv(desktopRuntimeEnv),
+      appVersion: STEPVOKE_VERSION,
+      armsEnv: mapStepvokeEnvToArmsRumEnv(desktopRuntimeEnv),
       dataRootKind:
         resolve(getDataBaseDir()) === resolve(defaultDataBaseDir) ? "default" : "custom",
       deviceMid,
@@ -2801,35 +2812,35 @@ app.whenReady().then(async () => {
     },
     getSystemIdleTimeSeconds: () => powerMonitor.getSystemIdleTime(),
     isAppBackground: () => resolveResourceUsageScene() === "background",
-    isRobinDoneBusy: () => getRunningAgentSessionCount() > 0,
+    isStepvokeBusy: () => getRunningAgentSessionCount() > 0,
     logger,
-    rootPath: getRobinDoneDataRootDir(),
-    stateFile: join(app.getPath("userData"), "robindone-data-size-telemetry.json"),
+    rootPath: getStepvokeDataRootDir(),
+    stateFile: join(app.getPath("userData"), "stepvoke-data-size-telemetry.json"),
   });
   registerDesktopNetworkTelemetry(logger);
 
   // 本地未打包 dev 构建（app.isPackaged === false）必须跳过远端强制升级 gate。
-  // 原因：force-update gate 只看 ROBINDONE_ENV === "production"，但 dev 构建（如 dev:desktop:cua
+  // 原因：force-update gate 只看 STEPVOKE_ENV === "production"，但 dev 构建（如 dev:desktop:cua
   // 连真实后端测 computer use）虽指向 production 后端，版本号却滞后于线上 release（feature
   // 分支不 bump 版本），会被 release minimalVersion 误判为"需强制升级"而启动秒退。force-update
   // 是面向打包发布客户端的安全门，对未打包 dev 运行时无意义。打包版 app.isPackaged === true，
   // gate 照常生效，对真实用户零影响。
   const skipForceUpdateForLocalDevRuntime = !app.isPackaged;
   const forceUpdateGuardResult =
-    ROBINDONE_PRODUCT_FLAVOR === "production" && !skipForceUpdateForLocalDevRuntime
+    STEPVOKE_PRODUCT_FLAVOR === "production" && !skipForceUpdateForLocalDevRuntime
       ? await maybeBlockStartupForForceUpdate({
           locale: currentApplicationLocale,
           logger,
           // 强更最低版本检查与更新 feed 同源（updates 分支 min-version.json，2026-11-24 裁决）；
-          // 上游 client-configs API 会把 ZCode 的最低版本套在 RobinDone 头上，已退役。
+          // 上游 client-configs API 会把 ZCode 的最低版本套在 Stepvoke 头上，已退役。
           // 未配置静态源时守卫整体跳过，绝不退回上游 API。
-          staticFeedBase: ROBINDONE_UPDATE_FEED_BASE.trim() || undefined,
+          staticFeedBase: STEPVOKE_UPDATE_FEED_BASE.trim() || undefined,
           onBlocked: () => {
             forceUpdateMainWindowCreationBlocked = true;
           },
         })
       : { blocked: false };
-  if (ROBINDONE_PRODUCT_FLAVOR !== "production") {
+  if (STEPVOKE_PRODUCT_FLAVOR !== "production") {
     logger.info("[force-update] Preview 跳过远端强制升级检查");
   } else if (skipForceUpdateForLocalDevRuntime) {
     logger.info("[force-update] 本地 dev 构建（未打包）跳过远端强制升级检查");

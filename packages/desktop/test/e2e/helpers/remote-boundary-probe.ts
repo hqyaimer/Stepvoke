@@ -1,5 +1,5 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@robindone/rpc";
-import { PlatformChannels, ServiceChannels } from "@robindone/shared";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@stepvoke/rpc";
+import { PlatformChannels, ServiceChannels } from "@stepvoke/shared";
 
 type Handler = (...args: unknown[]) => Promise<unknown>;
 declare global {

@@ -1,5 +1,5 @@
-import type { BotConfig, BotProvider, BotReplyGranularity } from "@robindone/shared";
-import { getSupportedBotReplyGranularities } from "@robindone/shared";
+import type { BotConfig, BotProvider, BotReplyGranularity } from "@stepvoke/shared";
+import { getSupportedBotReplyGranularities } from "@stepvoke/shared";
 
 export type BotProviderEntryId = BotProvider | "dingding";
 

@@ -1,5 +1,5 @@
 const SHARE_CONTEXT_BLOCK_PATTERN =
-  /(?:\n\n)?# robindone-share-context:\n```robindone-share-context\n([\s\S]*?)\n```\s*$/u;
+  /(?:\n\n)?# stepvoke-share-context:\n```stepvoke-share-context\n([\s\S]*?)\n```\s*$/u;
 
 export interface ConversationShareContextReference {
   contextId: string;

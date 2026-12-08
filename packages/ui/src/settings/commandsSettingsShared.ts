@@ -1,25 +1,25 @@
 import {
-  ROBINDONE_AGENT_PROVIDER,
-  ROBINDONE_COMMAND_AGENT_SOURCES,
-  type RobinDoneProvider,
+  STEPVOKE_AGENT_PROVIDER,
+  STEPVOKE_COMMAND_AGENT_SOURCES,
+  type StepvokeProvider,
   type CommandAgentSource,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export const COMMAND_AGENT_SOURCES = [
-  ...ROBINDONE_COMMAND_AGENT_SOURCES,
+  ...STEPVOKE_COMMAND_AGENT_SOURCES,
 ] as const satisfies readonly CommandAgentSource[];
 
 export const COMMAND_AGENT_SOURCE_META: Record<
   CommandAgentSource,
   {
     labelId: string;
-    provider: RobinDoneProvider;
+    provider: StepvokeProvider;
     pathHint: string;
   }
 > = {
-  robindoneAgent: {
-    labelId: "settings.commands.source.robindoneAgent",
-    pathHint: "~/.robindone/commands",
-    provider: ROBINDONE_AGENT_PROVIDER,
+  stepvokeAgent: {
+    labelId: "settings.commands.source.stepvokeAgent",
+    pathHint: "~/.stepvoke/commands",
+    provider: STEPVOKE_AGENT_PROVIDER,
   },
 };

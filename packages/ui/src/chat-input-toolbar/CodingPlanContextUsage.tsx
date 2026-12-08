@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Composer 用量入口集中维护多来源状态、弹层和重置交互；本阶段只迁移 Account Access，不拆分既有 UI 结构。 */
-import { type CodingPlanResetType } from "@robindone/shared";
+import { type CodingPlanResetType } from "@stepvoke/shared";
 import { Loader2 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -14,7 +14,7 @@ import { CodingPlanUsageNotice } from "@/chat-input-toolbar/CodingPlanUsageNotic
 import { CodingPlanQuotaResetOpportunity } from "@/components/coding-plan-quota-reset/CodingPlanQuotaResetOpportunity.js";
 import { buildCodingPlanQuotaResetDialogConfig } from "@/components/coding-plan-quota-reset/buildCodingPlanQuotaResetDialogConfig.js";
 import { useCodingPlanQuotaResetUi } from "@/hooks/useCodingPlanQuotaResetUi.js";
-import type { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import {
   findCodingPlanQuotaLimit,
   formatQuotaRemainingPercentage,
@@ -182,7 +182,7 @@ export function ChatCodingPlanUsageRemainingPanel({
   onQuotaResetDialogOpenChange,
 }: {
   config: ChatCodingPlanUsageRemainingConfig;
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"];
+  intl: ReturnType<typeof useStepvokeIntl>["intl"];
   locale: string;
   quotaResetDialogOpen?: boolean;
   separated?: boolean;
@@ -424,9 +424,9 @@ export function ChatCodingPlanUsageRemainingPanel({
           <ChatCodingPlanMcpUsageMeter
             color={mcpQuotaMeter.color}
             description={intl.formatMessage({
-              id: "sidebar.usage.plan.robindoneMcpDescription",
+              id: "sidebar.usage.plan.stepvokeMcpDescription",
             })}
-            label={intl.formatMessage({ id: "sidebar.usage.plan.robindoneMcp" })}
+            label={intl.formatMessage({ id: "sidebar.usage.plan.stepvokeMcp" })}
             percentage={getQuotaRemainingPercentage(mcpQuotaMeter.limit)}
             primaryQuotaCount={primaryQuotaMeters.length}
             resetTime={mcpQuotaMeter.resetTime}

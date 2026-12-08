@@ -1,5 +1,5 @@
-import { BIGMODEL_PROVIDER_ID, ZAI_PROVIDER_ID } from "@robindone/shared";
-import type { OAuthTokenSet, UserInfo } from "@robindone/shared";
+import { BIGMODEL_PROVIDER_ID, ZAI_PROVIDER_ID } from "@stepvoke/shared";
+import type { OAuthTokenSet, UserInfo } from "@stepvoke/shared";
 import type { WebOAuthProviderId } from "./browserOAuthCredentialRepo.js";
 
 export interface WebZaiOAuthProviderConfig {
@@ -118,8 +118,8 @@ function normalizeTokenResponse(
     throw new Error(payload.msg?.trim() || "OAuth token exchange failed");
   }
 
-  const robindoneJwtToken = payload.data?.token?.trim();
-  if (!robindoneJwtToken) {
+  const stepvokeJwtToken = payload.data?.token?.trim();
+  if (!stepvokeJwtToken) {
     throw new Error("Token exchange response missing data.token");
   }
 
@@ -151,7 +151,7 @@ function normalizeTokenResponse(
   return {
     tokenSet: {
       accessToken,
-      robindoneJwtToken,
+      stepvokeJwtToken,
       ...(expiresAt ? { expiresAt } : {}),
     },
     userInfo,

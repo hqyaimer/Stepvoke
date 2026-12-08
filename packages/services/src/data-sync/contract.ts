@@ -9,8 +9,8 @@ import type {
   RemoteSyncWriteAccessResult,
   UserConfigSyncCategory,
   UserConfigSyncPayloadMap,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 /**

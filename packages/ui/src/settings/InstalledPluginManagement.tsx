@@ -2,24 +2,24 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, Cable, ChevronRight, Trash2 } from "lucide-react";
 import type {
-  RobinDonePluginDiagnostic,
-  RobinDonePluginInfo,
-  RobinDonePluginScope,
-  RobinDonePluginUserConfigOption,
-} from "@robindone/shared";
+  StepvokePluginDiagnostic,
+  StepvokePluginInfo,
+  StepvokePluginScope,
+  StepvokePluginUserConfigOption,
+} from "@stepvoke/shared";
 import { Badge } from "@/components/ui/badge.js";
 import { Button } from "@/components/ui/button.js";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { PluginConfigControls } from "@/settings/PluginConfigControls.js";
 import { PluginComponentGroups } from "@/settings/PluginComponentGroups.js";
 import { buildInstalledPluginDisplayGroups } from "@/settings/pluginManagedResourceGroups.js";
 import { isPluginUpdatePending } from "@/settings/pluginStoreListing.js";
 
 export type PluginOptionValueGetter = (
-  plugin: RobinDonePluginInfo,
+  plugin: StepvokePluginInfo,
   key: string,
-  option: RobinDonePluginUserConfigOption,
+  option: StepvokePluginUserConfigOption,
 ) => string | number | boolean;
 
 export function InstalledPluginDetailDialog({
@@ -41,19 +41,19 @@ export function InstalledPluginDetailDialog({
   updateStatus,
 }: {
   /** 插件管理 store 聚合的 list/overview 诊断；透传给面板展示当前插件自身的 warning。 */
-  diagnostics?: RobinDonePluginDiagnostic[];
+  diagnostics?: StepvokePluginDiagnostic[];
   getPluginOptionValue: PluginOptionValueGetter;
-  configScope: RobinDonePluginScope;
+  configScope: StepvokePluginScope;
   installedAt?: string;
   latestVersion?: string;
   onOpenChange: (open: boolean) => void;
   onRequestUninstall?: (pluginId: string) => void;
   onRequestUpdate?: (pluginId: string) => void;
-  onSavePluginOptions: (plugin: RobinDonePluginInfo) => void;
+  onSavePluginOptions: (plugin: StepvokePluginInfo) => void;
   open: boolean;
   activeOperations: ReadonlyArray<{ id: string }>;
-  plugin: RobinDonePluginInfo | null;
-  renderPluginSource: (plugin: RobinDonePluginInfo) => string;
+  plugin: StepvokePluginInfo | null;
+  renderPluginSource: (plugin: StepvokePluginInfo) => string;
   setPluginOptionDraft: (pluginId: string, key: string, value: string | number | boolean) => void;
   uninstallable?: boolean;
   updateStatus?: "none" | "update-available" | "version-changed";
@@ -104,22 +104,22 @@ export function InstalledPluginDetailPanel({
   updateStatus,
 }: {
   /** 插件管理 store 聚合的 list/overview 诊断；面板只展示当前插件自身的 warning。 */
-  diagnostics?: RobinDonePluginDiagnostic[];
+  diagnostics?: StepvokePluginDiagnostic[];
   getPluginOptionValue: PluginOptionValueGetter;
-  configScope: RobinDonePluginScope;
+  configScope: StepvokePluginScope;
   installedAt?: string;
   latestVersion?: string;
   onRequestUninstall?: (pluginId: string) => void;
   onRequestUpdate?: (pluginId: string) => void;
-  onSavePluginOptions: (plugin: RobinDonePluginInfo) => void;
+  onSavePluginOptions: (plugin: StepvokePluginInfo) => void;
   activeOperations: ReadonlyArray<{ id: string }>;
-  plugin: RobinDonePluginInfo | null;
-  renderPluginSource: (plugin: RobinDonePluginInfo) => string;
+  plugin: StepvokePluginInfo | null;
+  renderPluginSource: (plugin: StepvokePluginInfo) => string;
   setPluginOptionDraft: (pluginId: string, key: string, value: string | number | boolean) => void;
   uninstallable?: boolean;
   updateStatus?: "none" | "update-available" | "version-changed";
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   if (!plugin) {
     return (
       <div className="px-5 py-4 text-ui-base text-foreground-subtle">
@@ -310,7 +310,7 @@ function DetailSection({ title, children }: { title: string; children: ReactNode
  * 只写 diagnostics 的话 UI 无渲染位置，用户无从排查。message 由 CLI 下发并包含
  * 具体路径（协议 wire 不携带 path 字段），因此正文直出 message 即可。
  */
-export function PluginWarningList({ warnings }: { warnings: RobinDonePluginDiagnostic[] }) {
+export function PluginWarningList({ warnings }: { warnings: StepvokePluginDiagnostic[] }) {
   return (
     <ul className="space-y-2">
       {warnings.map((diagnostic, index) => (
@@ -329,9 +329,9 @@ export function PluginWarningList({ warnings }: { warnings: RobinDonePluginDiagn
 export function PluginHookDetails({
   hooks,
 }: {
-  hooks: NonNullable<RobinDonePluginInfo["hookDetails"]>;
+  hooks: NonNullable<StepvokePluginInfo["hookDetails"]>;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <div>
       <div className="mb-2 text-ui-xs font-medium text-foreground">
@@ -439,7 +439,7 @@ function PluginDetailInlineValue({ label, value }: { label: string; value: strin
   );
 }
 
-function formatHookCommand(hook: NonNullable<RobinDonePluginInfo["hookDetails"]>[number]): string {
+function formatHookCommand(hook: NonNullable<StepvokePluginInfo["hookDetails"]>[number]): string {
   if (!hook.args || hook.args.length === 0) return hook.command;
   return `${hook.command} ${hook.args.join(" ")}`;
 }

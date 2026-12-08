@@ -1,5 +1,5 @@
 {
-  "name": "@robindone/shared",
+  "name": "@stepvoke/shared",
   "private": true,
   "type": "module",
   "imports": {
@@ -20,10 +20,10 @@
     "./config-schema": "./src/config-schema.ts",
     "./node": "./src/node.ts",
     "./sqlite-migrations": "./src/sqlite-migrations/index.ts",
-    "./robindoneEndpoint": "./src/robindoneEndpoint.ts",
+    "./stepvokeEndpoint": "./src/stepvokeEndpoint.ts",
     "./workspaceFileSearch": "./src/workspaceFileSearch.ts",
     "./workspaceFileEntriesCodec": "./src/workspaceFileEntriesCodec.ts",
-    "./robindone-protocol-v4": "./src/robindone-protocol-v4/index.ts",
+    "./stepvoke-protocol-v4": "./src/stepvoke-protocol-v4/index.ts",
     "./mcp-apps": "./src/mcp-apps/index.ts",
     "./workspace-hook-discovery": "./src/workspace-hook-discovery.ts",
     "./workspace-hook-mutation": "./src/workspace-hook-mutation.ts",
@@ -42,7 +42,7 @@
     "lint:fix": "oxlint --fix"
   },
   "dependencies": {
-    "@robindone/model-option-map": "workspace:*",
+    "@stepvoke/model-option-map": "workspace:*",
     "zod": "4.6.5"
   },
   "devDependencies": {

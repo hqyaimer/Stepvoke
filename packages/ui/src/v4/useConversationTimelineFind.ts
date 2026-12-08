@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ConversationRow, SessionPhase } from "@robindone/shared/robindone-protocol-v4";
+import type { ConversationRow, SessionPhase } from "@stepvoke/shared/stepvoke-protocol-v4";
 import {
   applyConversationFindHighlights,
   applySearchResultHighlight,

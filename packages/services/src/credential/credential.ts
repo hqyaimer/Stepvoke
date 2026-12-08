@@ -1,4 +1,4 @@
-import { ServiceChannels } from "@robindone/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**

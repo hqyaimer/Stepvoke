@@ -1,4 +1,4 @@
-import { BROWSER_VIEW_RESTORE_BOOTSTRAP_URL } from "@robindone/shared";
+import { BROWSER_VIEW_RESTORE_BOOTSTRAP_URL } from "@stepvoke/shared";
 
 const RESPONSE_DELAY_MS = 60_000;
 const installedProtocols = new WeakSet<object>();

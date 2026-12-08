@@ -3,7 +3,7 @@ import {
   databaseStartupControlSchema,
   databaseStartupStateSchema,
   databaseStartupPortPayloadSchema,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 /* eslint-disable max-lines -- preload bridge 集中暴露桌面平台 IPC，拆散会让 contextBridge 权限边界更难审计。 */
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import {
@@ -26,7 +26,7 @@ function parseDeviceIdFromArgs(): string {
 }
 
 // 在 contextBridge 建立之前就暴露同步值，让 renderer 在 React 渲染前就能读到
-contextBridge.exposeInMainWorld("__ROBINDONE_DEVICE_ID__", parseDeviceIdFromArgs());
+contextBridge.exposeInMainWorld("__STEPVOKE_DEVICE_ID__", parseDeviceIdFromArgs());
 
 import type {
   AppSettings,
@@ -71,7 +71,7 @@ import type {
   RemoteSessionReconnectedEvent,
   UpdateCheckResultPayload,
   UpdateStatePayload,
-  RobinDoneStdioTapDevState,
+  StepvokeStdioTapDevState,
   LoadCliMcpFromUserDirectoryRequest,
   MigrateLegacyCommonMcpRequest,
   SaveCliMcpToUserDirectoryRequest,
@@ -94,18 +94,18 @@ import type {
   OpenCuaPermissionOnboardingOptions,
   ConfigureFinalArmsCustomEventE2ERequest,
   FinalArmsCustomEventE2EEntry,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   InternalChannels,
   PlatformChannels,
-  formatRobinDoneRendererProcessName,
+  formatStepvokeRendererProcessName,
   scopedServicePortPayloadSchema,
   shouldEnableE2ETestBridge,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { createOAuthCallbackHandler } from "./oauthCallbackBridge.js";
 
 if (shouldEnableE2ETestBridge(process.env)) {
-  contextBridge.exposeInMainWorld("__robindoneFinalArmsCustomEventsE2E", {
+  contextBridge.exposeInMainWorld("__stepvokeFinalArmsCustomEventsE2E", {
     read: (): Promise<FinalArmsCustomEventE2EEntry[]> =>
       ipcRenderer.invoke(PlatformChannels.ReadFinalArmsCustomEventsE2E),
     clear: (): Promise<void> => ipcRenderer.invoke(PlatformChannels.ClearFinalArmsCustomEventsE2E),
@@ -221,7 +221,7 @@ ipcRenderer.on(PlatformChannels.ShareImport, (_event: unknown, payload: { shareC
 });
 
 function updateRendererProcessTitle(): void {
-  process.title = formatRobinDoneRendererProcessName(document.title);
+  process.title = formatStepvokeRendererProcessName(document.title);
 }
 
 function notifyUpdateReadyCallbacks(version: string): void {
@@ -250,7 +250,7 @@ function notifyUpdateStateCallbacks(payload: UpdateStatePayload): void {
 }
 
 // 进程检索体验优化：renderer 在系统里通常只会显示成通用 helper 名称，
-// 这里在 preload 阶段补上 robindone-* title，便于按窗口角色筛选。
+// 这里在 preload 阶段补上 stepvoke-* title，便于按窗口角色筛选。
 updateRendererProcessTitle();
 window.addEventListener("DOMContentLoaded", updateRendererProcessTitle, {
   once: true,
@@ -262,14 +262,14 @@ window.addEventListener("DOMContentLoaded", updateRendererProcessTitle, {
  * 凭据管理已迁移到 host process 的 ICredentialService，
  * 通过 MessagePort RPC 访问，不再经过此 bridge。
  */
-contextBridge.exposeInMainWorld("robindone", {
+contextBridge.exposeInMainWorld("stepvoke", {
   connectRemote: (
     options: RemoteTarget,
     requestId?: string,
     context?: {
       workspacePath?: string;
       workspaceIdentity?: string;
-      connectTrigger?: import("@robindone/shared").RemoteWorkspaceConnectTrigger;
+      connectTrigger?: import("@stepvoke/shared").RemoteWorkspaceConnectTrigger;
       confirmSourceServerInstall?: boolean;
     },
   ) =>
@@ -290,7 +290,7 @@ contextBridge.exposeInMainWorld("robindone", {
     remoteSessionId: string;
     workspacePath: string;
     workspaceIdentity?: string;
-    workspacePurpose?: import("@robindone/shared").WorkspacePurpose;
+    workspacePurpose?: import("@stepvoke/shared").WorkspacePurpose;
   }): Promise<BindRemoteWorkspaceSessionContextIpcResult> =>
     // 原样返回结构化结果：在 preload 抛出的 Error 跨 contextBridge 会丢失 code，由 renderer 还原。
     ipcRenderer.invoke(PlatformChannels.BindRemoteWorkspaceSessionContext, context),
@@ -300,9 +300,9 @@ contextBridge.exposeInMainWorld("robindone", {
     ipcRenderer.invoke(PlatformChannels.StopWebRemoteControl),
   getWebRemoteControlStatus: () => ipcRenderer.invoke(PlatformChannels.GetWebRemoteControlStatus),
   // LAN 局域网远控（正身 docs/web-remote-control/lan-remote-control.md）：设置页/弹窗专用。
-  getLanRemoteControlStatus: (): Promise<import("@robindone/shared").LanRemoteControlStatus> =>
+  getLanRemoteControlStatus: (): Promise<import("@stepvoke/shared").LanRemoteControlStatus> =>
     ipcRenderer.invoke(PlatformChannels.GetLanRemoteControlStatus),
-  rotateLanRemoteControlPairingCode: (): Promise<import("@robindone/shared").LanRemoteControlStatus> =>
+  rotateLanRemoteControlPairingCode: (): Promise<import("@stepvoke/shared").LanRemoteControlStatus> =>
     ipcRenderer.invoke(PlatformChannels.RotateLanRemoteControlPairingCode),
   onWebRemoteControlStatusChanged: (
     callback: (status: WebRemoteControlStatus) => void,
@@ -722,7 +722,7 @@ contextBridge.exposeInMainWorld("robindone", {
   openInFileManager: (path: string) => ipcRenderer.invoke(PlatformChannels.OpenInFileManager, path),
   /** 使用系统默认应用打开本地文件 */
   openExternalFile: (path: string) => ipcRenderer.invoke(PlatformChannels.OpenExternalFile, path),
-  /** 打开 RobinDone Computer Use 完整权限引导 */
+  /** 打开 Stepvoke Computer Use 完整权限引导 */
   openCuaPermissionOnboarding: (options?: OpenCuaPermissionOnboardingOptions) =>
     ipcRenderer.invoke(PlatformChannels.OpenCuaPermissionOnboarding, options),
   /** 只取消当前 renderer 以 operationId 发起的 onboarding participant。 */
@@ -800,7 +800,7 @@ contextBridge.exposeInMainWorld("robindone", {
       ipcRenderer.removeListener(PlatformChannels.RendererActionTraceConfigChanged, handler);
   },
   /** 发送已结束 Span；使用 send 避免遥测往返阻塞业务。 */
-  reportLocalTtftBatch: (batch: import("@robindone/shared").LocalTtftBatch): void =>
+  reportLocalTtftBatch: (batch: import("@stepvoke/shared").LocalTtftBatch): void =>
     ipcRenderer.send(PlatformChannels.ReportLocalTtftBatch, batch),
   reportRendererActionTraceBatch: (batch: RendererActionTraceBatchV1): void =>
     ipcRenderer.send(PlatformChannels.ReportRendererActionTraceBatch, batch),
@@ -813,7 +813,7 @@ contextBridge.exposeInMainWorld("robindone", {
   /** 通过 main process 触发原生任务通知 */
   showTaskNotification: (payload: TaskNotificationPayload) =>
     ipcRenderer.send(PlatformChannels.ShowTaskNotification, payload),
-  /** 导出日志：打包 ~/.robindone/v2 及外部 agent 日志为 zip 并在 Finder 中显示 */
+  /** 导出日志：打包 ~/.stepvoke/v2 及外部 agent 日志为 zip 并在 Finder 中显示 */
   exportLogs: (): Promise<{
     success: boolean;
     path?: string;
@@ -853,14 +853,14 @@ contextBridge.exposeInMainWorld("robindone", {
   browserViewUpdateViewport: (payload: { tabId: string; viewport: BrowserViewportSize | null }) =>
     ipcRenderer.invoke(PlatformChannels.BrowserViewUpdateViewport, payload),
   /** 从自动发现的 Chrome Profile 一次性导入内置浏览器数据。 */
-  importChromeBrowserData: (options?: import("@robindone/shared").ChromeBrowserDataImportOptions) =>
+  importChromeBrowserData: (options?: import("@stepvoke/shared").ChromeBrowserDataImportOptions) =>
     ipcRenderer.invoke(PlatformChannels.ImportChromeBrowserData, options),
   /** 清理内置浏览器缓存或全部站点数据。 */
   clearEmbeddedBrowserData: (mode: "cache" | "all") =>
     ipcRenderer.invoke(PlatformChannels.ClearEmbeddedBrowserData, mode),
   /** 读取开发态 stdio tap proxy 开关状态 */
-  getRobinDoneStdioTapDevState: (): Promise<RobinDoneStdioTapDevState> =>
-    ipcRenderer.invoke(PlatformChannels.GetRobinDoneStdioTapDevState),
+  getStepvokeStdioTapDevState: (): Promise<StepvokeStdioTapDevState> =>
+    ipcRenderer.invoke(PlatformChannels.GetStepvokeStdioTapDevState),
   /** 注册 main 进程修改 settings 后的通知，返回 disposer */
   onSettingsChanged: (callback: () => void): (() => void) => {
     const handler = () => callback();

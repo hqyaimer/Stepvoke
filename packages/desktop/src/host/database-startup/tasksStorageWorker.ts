@@ -3,12 +3,12 @@ import { tasksStorageWorkerDataSchema } from "./contract.js";
 import {
   prepareTasksIndexStorage,
   createSettingService,
-} from "@robindone/services/storage-startup";
+} from "@stepvoke/services/storage-startup";
 import {
   classifyDatabaseStartupError,
   databaseStartupErrorDetails,
   databaseMigrationFactsSchema,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 const data = tasksStorageWorkerDataSchema.parse(workerData);
 try {

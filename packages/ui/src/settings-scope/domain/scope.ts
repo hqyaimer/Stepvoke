@@ -1,4 +1,4 @@
-import { remoteHostIdFromWorkspaceIdentity } from "@robindone/shared";
+import { remoteHostIdFromWorkspaceIdentity } from "@stepvoke/shared";
 import { getWorkspaceSourceServerId } from "@/conversation-workspace-target/sourceIdentity.js";
 import { formatRemoteDeviceName } from "@/lib/remoteConnectionPresentation.js";
 import { getWorkspaceKey } from "@/lib/workspaceKey.js";

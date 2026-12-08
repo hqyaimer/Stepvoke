@@ -8,7 +8,7 @@ import {
   projectAccessTokenRequestFailureCode,
   ProjectAccessTokenTransientError,
 } from "./project-access-token.js";
-import { ROBINDONE_VERSION } from "./version.js";
+import { STEPVOKE_VERSION } from "./version.js";
 import { isCredentialDecryptError } from "./oauth.js";
 
 const DEFAULT_ORGANIZATION_NAME = "默认机构";
@@ -217,8 +217,8 @@ export class ProjectAccessTokenClient {
               method: "POST",
               headers,
               body: JSON.stringify({
-                clientType: "robindone",
-                clientVersion: ROBINDONE_VERSION,
+                clientType: "stepvoke",
+                clientVersion: STEPVOKE_VERSION,
               }),
             },
           );
@@ -311,7 +311,7 @@ export class ProjectAccessTokenClient {
       };
     }
     const url = keyListUrl(origin, location);
-    const name = input.team ? "robindone-team-api-key" : "robindone-api-key";
+    const name = input.team ? "stepvoke-team-api-key" : "stepvoke-api-key";
     const keyHeaders = input.team
       ? {
           ...headers,

@@ -1,5 +1,5 @@
 {
-  "name": "@robindone/e2e-report",
+  "name": "@stepvoke/e2e-report",
   "private": true,
   "type": "module",
   "main": "./dist-node/node/index.js",

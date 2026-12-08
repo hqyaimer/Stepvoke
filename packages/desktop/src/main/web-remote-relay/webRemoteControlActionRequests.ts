@@ -5,7 +5,7 @@ import {
   type WebRemoteControlTaskArchiveRequestPayload,
   type WebRemoteControlTaskPinRequestPayload,
   type WebRemoteControlWorkspaceCreateRequestPayload,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type {
   WebRemoteControlRendererActionInput,
   WebRemoteControlRendererActionSuccess,
@@ -44,7 +44,7 @@ export async function respondToWebRemoteControlActionRequest(
   request: WebRemoteControlActionRequestPayload,
   runRendererAction: RunWebRemoteControlRendererAction | undefined,
 ): Promise<WebRemoteControlAppPayload> {
-  switch (request.robindone_type) {
+  switch (request.stepvoke_type) {
     case "task-pin-request":
       try {
         if (!runRendererAction) throw new Error("Task pin is unavailable on this desktop.");
@@ -54,7 +54,7 @@ export async function respondToWebRemoteControlActionRequest(
           pinned: request.pinned,
         });
         return {
-          robindone_type: "task-pin-response",
+          stepvoke_type: "task-pin-response",
           requestId: request.requestId,
           taskId: request.taskId,
           success: true,
@@ -62,7 +62,7 @@ export async function respondToWebRemoteControlActionRequest(
         };
       } catch (error) {
         return {
-          robindone_type: "task-pin-response",
+          stepvoke_type: "task-pin-response",
           requestId: request.requestId,
           taskId: request.taskId,
           success: false,
@@ -79,7 +79,7 @@ export async function respondToWebRemoteControlActionRequest(
           archived,
         });
         return {
-          robindone_type: "task-archive-response",
+          stepvoke_type: "task-archive-response",
           requestId: request.requestId,
           taskId: request.taskId,
           success: true,
@@ -87,7 +87,7 @@ export async function respondToWebRemoteControlActionRequest(
         };
       } catch (error) {
         return {
-          robindone_type: "task-archive-response",
+          stepvoke_type: "task-archive-response",
           requestId: request.requestId,
           taskId: request.taskId,
           success: false,
@@ -104,7 +104,7 @@ export async function respondToWebRemoteControlActionRequest(
         const result = await runRendererAction(windowId, { kind: "workspace-create", name });
         if (!result.workspacePath) throw new Error("Workspace creation returned no path.");
         return {
-          robindone_type: "workspace-create-response",
+          stepvoke_type: "workspace-create-response",
           requestId: request.requestId,
           success: true,
           workspacePath: result.workspacePath,
@@ -116,7 +116,7 @@ export async function respondToWebRemoteControlActionRequest(
         };
       } catch (error) {
         return {
-          robindone_type: "workspace-create-response",
+          stepvoke_type: "workspace-create-response",
           requestId: request.requestId,
           success: false,
           error: errorMessage(error),

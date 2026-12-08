@@ -1,6 +1,6 @@
 import { accessSync, constants, existsSync } from "node:fs";
 import { delimiter, dirname, join, resolve as resolvePath } from "node:path";
-import { getRuntimeToolRuntime, type RuntimeToolId } from "@robindone/shared";
+import { getRuntimeToolRuntime, type RuntimeToolId } from "@stepvoke/shared";
 
 function isExecutableFile(path: string): boolean {
   try {
@@ -115,7 +115,7 @@ export function findRuntimeToolBinary(
     typeof (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath === "string"
       ? (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
       : null;
-  const runtimeRoot = env.ROBINDONE_SERVER_RUNTIME_ROOT?.trim();
+  const runtimeRoot = env.STEPVOKE_SERVER_RUNTIME_ROOT?.trim();
   const moduleDir: string | undefined = import.meta.dirname;
   const candidate = resolveExistingPath([
     runtimeRoot

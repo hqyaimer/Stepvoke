@@ -1,9 +1,9 @@
 import { cn } from "../lib/utils.js";
 import { LoaderIcon } from "lucide-react";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <LoaderIcon
       role="status"

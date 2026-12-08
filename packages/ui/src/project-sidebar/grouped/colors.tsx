@@ -1,4 +1,4 @@
-import type { RobinDoneTaskGroupColor } from "@/project-sidebar/grouped/types.js";
+import type { StepvokeTaskGroupColor } from "@/project-sidebar/grouped/types.js";
 
 import { Hash, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
@@ -12,7 +12,7 @@ function TaskGroupColorMark({
   color,
   icon: Icon = Hash,
 }: {
-  color: RobinDoneTaskGroupColor;
+  color: StepvokeTaskGroupColor;
   icon?: LucideIcon;
 }) {
   return (
@@ -27,7 +27,7 @@ function TaskGroupColorMark({
   );
 }
 
-function TaskGroupColorDot({ color }: { color: RobinDoneTaskGroupColor }) {
+function TaskGroupColorDot({ color }: { color: StepvokeTaskGroupColor }) {
   return <span className={cn("size-2.5 shrink-0 rounded-full", TASK_GROUP_COLOR_CLASS[color])} />;
 }
 

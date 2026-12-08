@@ -13,6 +13,10 @@ import type { DatabaseSync } from "node:sqlite";
 export const BRAND_GROUP_PREFIX_RENAME_CHECKSUM_INPUT = "brand-group-prefix-rename-v1";
 
 const LEGACY_PREFIX = "robinrun-";
+// 【冻结区，勿随改名 sweep 改动】NEW_PREFIX 是 0011 已发布语义的改写目标（v0.0.4 起执行结果
+// 就是 robindone-*）。RobinDone→Stepvoke 改名（2026-12-07）不改这里，而是追加 0014
+// （migration-v14.ts）做第二次改写；本常量若被 sweep 成 stepvoke-，≤v0.0.3 直升的库会跳过
+// 一代、且已应用 0011 的库与未应用的库行为不一致。
 const NEW_PREFIX = "robindone-";
 
 export function renameBrandGroupPrefixes(db: DatabaseSync): void {

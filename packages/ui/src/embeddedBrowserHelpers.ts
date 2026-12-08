@@ -1,4 +1,4 @@
-import { BROWSER_LOCAL_PREVIEW_SCHEME, browserPreviewSourceUrl } from "@robindone/shared";
+import { BROWSER_LOCAL_PREVIEW_SCHEME, browserPreviewSourceUrl } from "@stepvoke/shared";
 
 export const DEFAULT_BROWSER_URL = "about:blank";
 

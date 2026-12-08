@@ -16,7 +16,7 @@
       "match": {
         "method": "POST",
         "pathIncludes": "/messages",
-        "bodyIncludes": ["You are RobinDone connectivity probe."]
+        "bodyIncludes": ["You are Stepvoke connectivity probe."]
       },
       "response": {
         "statusCode": 200,

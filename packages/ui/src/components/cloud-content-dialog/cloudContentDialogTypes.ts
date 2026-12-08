@@ -1,4 +1,4 @@
-import type { CloudContentPayload } from "@robindone/shared";
+import type { CloudContentPayload } from "@stepvoke/shared";
 
 type WireHero = CloudContentPayload["dialog"]["hero"];
 export type CloudImageHero = Extract<WireHero, { type: "image" }>;
@@ -32,7 +32,7 @@ export type CloudContentDialogPayload = Omit<CloudContentPayload, "dialog"> & {
 };
 
 export interface CloudHeroHostInitMessage {
-  channel: "robindone-cloud-hero-v1";
+  channel: "stepvoke-cloud-hero-v1";
   type: "init";
   instanceId: string;
   theme: "light" | "dark";
@@ -44,49 +44,49 @@ export interface CloudHeroHostInitMessage {
 export type CloudHeroHostMessage =
   | CloudHeroHostInitMessage
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "hover";
       instanceId: string;
       hovered: boolean;
     }
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "theme";
       instanceId: string;
       theme: "light" | "dark";
     }
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "visibility";
       instanceId: string;
       visible: boolean;
     }
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "destroy";
       instanceId: string;
     };
 
 export type CloudHeroResourceMessage =
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "ready";
       instanceId: string;
     }
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "action";
       instanceId: string;
       id: string;
     }
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "resize";
       instanceId: string;
       height: number;
     }
   | {
-      channel: "robindone-cloud-hero-v1";
+      channel: "stepvoke-cloud-hero-v1";
       type: "error";
       instanceId: string;
       code: string;

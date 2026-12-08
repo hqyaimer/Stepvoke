@@ -4,8 +4,8 @@ import type { Stats } from "node:fs";
 import * as fs from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep, win32 as windowsPath } from "node:path";
 
-const DEV_ROOT_ENV = "ROBINDONE_CUA_DEV_ROOT";
-const EXPECTED_PACKAGE_NAME = "@robindone/robindone-cua";
+const DEV_ROOT_ENV = "STEPVOKE_CUA_DEV_ROOT";
+const EXPECTED_PACKAGE_NAME = "@stepvoke/stepvoke-cua";
 const PACKAGE_JSON = "package.json";
 const PRODUCT_RUNTIME_MANIFEST = "runtime-manifest.json";
 const PRODUCT_RUNTIME_SEGMENTS = ["tools", "cua-helper"] as const;
@@ -536,7 +536,7 @@ async function requireExpectedPackage(
     if (typeof contents !== "string") throw new Error("package.json is not text");
     const pkg: unknown = JSON.parse(contents);
     if (!isPlainRecord(pkg)) throw new Error("package.json is not an object");
-    const contract = pkg.robindoneCuaRuntime;
+    const contract = pkg.stepvokeCuaRuntime;
     if (
       pkg.name !== EXPECTED_PACKAGE_NAME ||
       !isNonEmptyTrimmedString(pkg.version) ||
@@ -561,7 +561,7 @@ async function requireExpectedPackage(
   }
   throw new WindowsCuaDevRuntimeResolutionError(
     "invalid-package",
-    `Windows CUA development root package.json must name ${EXPECTED_PACKAGE_NAME} and expose a valid robindoneCuaRuntime contract.`,
+    `Windows CUA development root package.json must name ${EXPECTED_PACKAGE_NAME} and expose a valid stepvokeCuaRuntime contract.`,
     PACKAGE_JSON,
   );
 }

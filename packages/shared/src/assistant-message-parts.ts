@@ -1,4 +1,4 @@
-export type RobinDoneAssistantMessagePart =
+export type StepvokeAssistantMessagePart =
   | {
       type: "content";
       content: string;
@@ -13,8 +13,8 @@ export type RobinDoneAssistantMessagePart =
     };
 
 export function appendAssistantMessagePart(
-  parts: readonly RobinDoneAssistantMessagePart[] | undefined,
-  nextPart: RobinDoneAssistantMessagePart,
+  parts: readonly StepvokeAssistantMessagePart[] | undefined,
+  nextPart: StepvokeAssistantMessagePart,
 ) {
   const currentParts = parts ?? [];
   const lastPart = currentParts[currentParts.length - 1];
@@ -39,7 +39,7 @@ export function appendAssistantMessagePart(
   return [...currentParts, nextPart];
 }
 
-export function getLatestAssistantContentPart(parts: readonly RobinDoneAssistantMessagePart[]) {
+export function getLatestAssistantContentPart(parts: readonly StepvokeAssistantMessagePart[]) {
   for (let index = parts.length - 1; index >= 0; index -= 1) {
     const part = parts[index];
     if (part?.type === "content") {
@@ -49,6 +49,6 @@ export function getLatestAssistantContentPart(parts: readonly RobinDoneAssistant
   return null;
 }
 
-export function getLatestAssistantContentText(parts: readonly RobinDoneAssistantMessagePart[]) {
+export function getLatestAssistantContentText(parts: readonly StepvokeAssistantMessagePart[]) {
   return getLatestAssistantContentPart(parts)?.content ?? "";
 }

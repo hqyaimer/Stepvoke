@@ -1,5 +1,5 @@
-import type { IServiceAccessor } from "@robindone/services";
-import { isRemoteWorkspaceIdentity, type IPlatformService } from "@robindone/shared";
+import type { IServiceAccessor } from "@stepvoke/services";
+import { isRemoteWorkspaceIdentity, type IPlatformService } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import { buildPluginUiSurfaceKey } from "@/plugin-ui/contract.js";
 import { resolvePluginUiLogicalScope } from "@/plugin-ui/domain/pluginUiLogicalScope.js";
@@ -16,7 +16,7 @@ export function attachPluginUiToolResults(
 ): () => void {
   if (!platform.pluginSandbox || !services.pluginUiBridgeService) return () => {};
   let disposed = false;
-  const subscription = services.robindoneAgentService.onDynamicPluginUiToolResult()((result) => {
+  const subscription = services.stepvokeAgentService.onDynamicPluginUiToolResult()((result) => {
     if (disposed || isRemoteWorkspaceIdentity(result.workspaceIdentity ?? "")) return;
     const presentation = { ...result.ui, serverName: result.serverName };
     const scope = {
@@ -34,7 +34,7 @@ export function attachPluginUiToolResults(
       scope,
       displayMode: "inline",
       width: 0,
-      hostVersion: "robindone",
+      hostVersion: "stepvoke",
       toolCallId: result.toolCallId,
       toolInput: result.input,
       toolResult: buildPluginUiToolResult(

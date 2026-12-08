@@ -3,13 +3,13 @@ import type {
   LoadCliMcpFromUserDirectoryResult,
   McpDataSyncPayload,
   SaveCliMcpToUserDirectoryRequest,
-  RobinDoneAgentMcpServer,
-  RobinDoneMcpListMode,
-  RobinDoneMcpListResult,
+  StepvokeAgentMcpServer,
+  StepvokeMcpListMode,
+  StepvokeMcpListResult,
   WorkspaceMcpTrustDecision,
-  RobinDoneWorkspaceMcpTrustResult,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+  StepvokeWorkspaceMcpTrustResult,
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import type { IDataSyncCategoryService } from "../data-sync/contract.js";
 import { createServiceDescriptor } from "../descriptors.js";
 
@@ -21,19 +21,19 @@ export interface IMcpSyncService extends IDataSyncCategoryService<McpDataSyncPay
     request?: LoadCliMcpFromUserDirectoryRequest,
   ): Promise<LoadCliMcpFromUserDirectoryResult>;
   /**
-   * workspace MCP server 运行态状态列表（原 UI 直调 robindoneAgentService 的
+   * workspace MCP server 运行态状态列表（原 UI 直调 stepvokeAgentService 的
    * mcp/list）。真实 connect/listTools 检查必须发生在 agent 进程（PATH/cwd 是
    * workspace 环境），本服务只是 UI 的注入面——mcp/list 词的 host 消费收拢到实现一处。
    */
   listWorkspaceMcpServerStatuses(params: {
     workspacePath: string;
     workspaceIdentity?: string;
-    mcpServers?: RobinDoneAgentMcpServer[];
-    mode?: RobinDoneMcpListMode;
-  }): Promise<RobinDoneMcpListResult>;
+    mcpServers?: StepvokeAgentMcpServer[];
+    mode?: StepvokeMcpListMode;
+  }): Promise<StepvokeMcpListResult>;
   setWorkspaceMcpTrust?(
     params: WorkspaceMcpTrustDecision,
-  ): Promise<RobinDoneWorkspaceMcpTrustResult>;
+  ): Promise<StepvokeWorkspaceMcpTrustResult>;
   saveMcpToUserDirectory(payload: SaveCliMcpToUserDirectoryRequest): Promise<void>;
 }
 

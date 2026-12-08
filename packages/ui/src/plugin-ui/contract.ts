@@ -4,13 +4,13 @@ import type {
   McpToolUiCsp,
   PluginSandboxHandle,
   PluginUiScopeRef,
-} from "@robindone/shared/mcp-apps";
-import { buildPluginSandboxScopeId } from "@robindone/shared/mcp-apps";
+} from "@stepvoke/shared/mcp-apps";
+import { buildPluginSandboxScopeId } from "@stepvoke/shared/mcp-apps";
 import { secureRandomId } from "@/lib/secureRandomId.js";
 import type {
   AttachmentRef,
   ConversationInputSource,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import type { ReactNode } from "react";
 import type { PluginUiImageBlock } from "./domain/pluginUiImageBlocks.js";
 

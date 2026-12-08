@@ -9,7 +9,7 @@ import {
   TID_TASK_SETTINGS_BUTTON,
   TID_TERMINAL_TOGGLE,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { clearAppData, clickTestIdByDom } from "../helpers/desktop-app.js";
 import { prepareV4ConversationE2E } from "../helpers/v4-conversation.js";
 
@@ -170,7 +170,7 @@ async function clickText(selector: string, text: string) {
 async function waitForMode(mode: string) {
   await browser.waitUntil(async () =>
     browser.execute(
-      (expected) => localStorage.getItem("robindone-interface-mode") === expected,
+      (expected) => localStorage.getItem("stepvoke-interface-mode") === expected,
       mode,
     ),
   );

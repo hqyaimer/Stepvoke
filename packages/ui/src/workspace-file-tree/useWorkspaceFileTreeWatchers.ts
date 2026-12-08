@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { IFileWatcherService } from "@robindone/services";
+import type { IFileWatcherService } from "@stepvoke/services";
 import { logger } from "@/logger.js";
 import type { WorkspaceFileTreeWatcherRegistration } from "@/workspace-file-tree/types.js";
 

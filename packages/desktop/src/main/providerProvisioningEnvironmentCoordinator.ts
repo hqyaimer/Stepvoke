@@ -3,7 +3,7 @@ import type {
   ProviderProvisioningLaneStatus,
   ProviderProvisioningSourceTrigger,
   ProviderProvisioningTrigger,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 type ExecuteSync = (trigger: ProviderProvisioningTrigger) => Promise<void>;
 

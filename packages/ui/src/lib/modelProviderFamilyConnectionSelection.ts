@@ -3,8 +3,8 @@ import type {
   ProviderFamilyConnectionSelection,
   ProviderFamilyDomain,
   UsageEntitlementSnapshot,
-} from "@robindone/shared";
-import { getModelProviderFamilySpec } from "@robindone/shared";
+} from "@stepvoke/shared";
+import { getModelProviderFamilySpec } from "@stepvoke/shared";
 import { hasActiveUsageEntitlementSnapshot } from "@/lib/codingPlanProvider.js";
 
 export type ModelProviderFamilyConnectionSelection = ProviderFamilyConnectionSelection;

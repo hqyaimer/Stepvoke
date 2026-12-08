@@ -1,4 +1,4 @@
-type RobinDoneUserQuestionAnswers = Record<string, unknown>;
+type StepvokeUserQuestionAnswers = Record<string, unknown>;
 
 type AskUserQuestionType = "single" | "multiple";
 
@@ -20,7 +20,7 @@ interface AskUserQuestionItem {
 
 interface AskUserQuestionData {
   questions: AskUserQuestionItem[];
-  answers?: RobinDoneUserQuestionAnswers;
+  answers?: StepvokeUserQuestionAnswers;
 }
 
 interface AskUserQuestionAnswerDraft {
@@ -104,13 +104,13 @@ function readQuestions(input: unknown): unknown[] {
   if (Array.isArray(questions)) {
     return questions;
   }
-  // Bugfix: RobinDone Agent 的 AskUserQuestion 工具输入是单题结构：
+  // Bugfix: Stepvoke Agent 的 AskUserQuestion 工具输入是单题结构：
   // { header, question, options }，不是多题结构 { questions: [...] }。
   // 这里把单题结构归一化成同一条 questions 管线，避免消息流工具块显示“没有可回答的问题”。
   return typeof input.question === "string" && Array.isArray(input.options) ? [input] : [];
 }
 
-function readAnswers(input: unknown): RobinDoneUserQuestionAnswers | undefined {
+function readAnswers(input: unknown): StepvokeUserQuestionAnswers | undefined {
   if (!isPlainRecord(input)) {
     return undefined;
   }
@@ -120,12 +120,12 @@ function readAnswers(input: unknown): RobinDoneUserQuestionAnswers | undefined {
 
 function parseClaudeAskUserQuestionOutput(
   output: unknown,
-): RobinDoneUserQuestionAnswers | undefined {
+): StepvokeUserQuestionAnswers | undefined {
   if (typeof output !== "string" || output.trim().length === 0) {
     return undefined;
   }
 
-  const answers: RobinDoneUserQuestionAnswers = {};
+  const answers: StepvokeUserQuestionAnswers = {};
   const answerPattern = /"([^"]+)"="([^"]*)"/g;
   for (const match of output.matchAll(answerPattern)) {
     const question = match[1]?.trim();
@@ -167,8 +167,8 @@ const AUTO_CONTINUED_OUTPUT_PREFIX = "The user did not provide answers";
 function parseAnchoredAnswers(
   outputText: string,
   questionTexts: string[],
-): RobinDoneUserQuestionAnswers | undefined {
-  const answers: RobinDoneUserQuestionAnswers = {};
+): StepvokeUserQuestionAnswers | undefined {
+  const answers: StepvokeUserQuestionAnswers = {};
   questionTexts.forEach((questionText, index) => {
     const anchor = `"${questionText}"="`;
     const start = outputText.indexOf(anchor);
@@ -207,7 +207,7 @@ function parseJsonRecord(output: unknown): Record<string, unknown> | undefined {
 
 function readNestedAskUserQuestionAnswers(
   input: unknown,
-): RobinDoneUserQuestionAnswers | undefined {
+): StepvokeUserQuestionAnswers | undefined {
   const directTextAnswers = parseClaudeAskUserQuestionOutput(input);
   if (directTextAnswers) {
     return directTextAnswers;
@@ -250,10 +250,10 @@ function readNestedAskUserQuestionAnswers(
   return readNestedAskUserQuestionAnswers(record.output);
 }
 
-function parseRobinDoneAskUserQuestionOutput(
+function parseStepvokeAskUserQuestionOutput(
   output: unknown,
   input: unknown,
-): RobinDoneUserQuestionAnswers | undefined {
+): StepvokeUserQuestionAnswers | undefined {
   const outputRecord = parseJsonRecord(output);
   if (!outputRecord) {
     return undefined;
@@ -369,7 +369,7 @@ export function readAskUserQuestionAnswers(value: {
   input?: unknown;
   output?: unknown;
   raw?: unknown;
-}): RobinDoneUserQuestionAnswers | undefined {
+}): StepvokeUserQuestionAnswers | undefined {
   // 锚点解析优先于朴素配对（2026-11-26 实测缺陷修复）：朴素正则在问题/答案含 ASCII
   // 引号时会配对错位且仍返回非空结果，抢占后续读取路径——必须先按确切问题文本锚定。
   const raw = isPlainRecord(value.raw) ? value.raw : undefined;
@@ -401,12 +401,12 @@ export function readAskUserQuestionAnswers(value: {
   if (parsedOutputAnswers) {
     return parsedOutputAnswers;
   }
-  const parsedRobinDoneOutputAnswers = parseRobinDoneAskUserQuestionOutput(
+  const parsedStepvokeOutputAnswers = parseStepvokeAskUserQuestionOutput(
     value.output,
     readAskUserQuestionInput(value),
   );
-  if (parsedRobinDoneOutputAnswers) {
-    return parsedRobinDoneOutputAnswers;
+  if (parsedStepvokeOutputAnswers) {
+    return parsedStepvokeOutputAnswers;
   }
   if (isPlainRecord(value.input) && isPlainRecord(value.input.answers)) {
     return value.input.answers;
@@ -420,12 +420,12 @@ export function readAskUserQuestionAnswers(value: {
     if (parsedRawOutputAnswers) {
       return parsedRawOutputAnswers;
     }
-    const parsedRawRobinDoneOutputAnswers = parseRobinDoneAskUserQuestionOutput(
+    const parsedRawStepvokeOutputAnswers = parseStepvokeAskUserQuestionOutput(
       value.raw.rawOutput,
       readAskUserQuestionInput(value),
     );
-    if (parsedRawRobinDoneOutputAnswers) {
-      return parsedRawRobinDoneOutputAnswers;
+    if (parsedRawStepvokeOutputAnswers) {
+      return parsedRawStepvokeOutputAnswers;
     }
     const nestedRawAnswers = readNestedAskUserQuestionAnswers(value.raw.output);
     if (nestedRawAnswers) {
@@ -435,12 +435,12 @@ export function readAskUserQuestionAnswers(value: {
     if (parsedRawAnswers) {
       return parsedRawAnswers;
     }
-    const parsedRawRobinDoneAnswers = parseRobinDoneAskUserQuestionOutput(
+    const parsedRawStepvokeAnswers = parseStepvokeAskUserQuestionOutput(
       value.raw.output,
       readAskUserQuestionInput(value),
     );
-    if (parsedRawRobinDoneAnswers) {
-      return parsedRawRobinDoneAnswers;
+    if (parsedRawStepvokeAnswers) {
+      return parsedRawStepvokeAnswers;
     }
     const nestedRawContentAnswers = readNestedAskUserQuestionAnswers(value.raw.content);
     if (nestedRawContentAnswers) {
@@ -452,7 +452,7 @@ export function readAskUserQuestionAnswers(value: {
 
 export function getAskUserQuestionAnswerText(
   question: AskUserQuestionItem,
-  answers: RobinDoneUserQuestionAnswers | undefined,
+  answers: StepvokeUserQuestionAnswers | undefined,
   noAnswerText: string,
 ) {
   const value = answers?.[question.question] ?? answers?.[question.id];

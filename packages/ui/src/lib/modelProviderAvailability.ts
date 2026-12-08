@@ -1,4 +1,4 @@
-import type { ModelSelectionView } from "@robindone/services";
+import type { ModelSelectionView } from "@stepvoke/services";
 
 export interface ProviderAvailabilityState {
   readonly source: "registry";

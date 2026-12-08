@@ -6,7 +6,7 @@ import {
   type GenUiTweakAnnotation,
   type GenUiTweak,
   type GenUiTweakValues,
-} from "@robindone/shared/gen-ui";
+} from "@stepvoke/shared/gen-ui";
 
 type Registration = Extract<GenUiTweakMessage, { type: "register" | "update" }>;
 

@@ -6,8 +6,8 @@ import type {
   CommandSetEnabledParams,
   CommandAgentSource,
   UserCommand,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface ICommandsService {

@@ -3,13 +3,13 @@ import { join } from "node:path";
 import {
   DEV_HELPER_APP_NAME,
   HELPER_APP_NAME,
-} from "@robindone/robindone-cua/broker/helperConstants";
+} from "@stepvoke/stepvoke-cua/broker/helperConstants";
 import {
   isCuaLocalDevelopmentRuntime,
   resolveCuaHelperInstallRoot,
   resolveHelperAppName,
   standaloneHelperCandidatePaths,
-} from "@robindone/robindone-cua/broker/server";
+} from "@stepvoke/stepvoke-cua/broker/server";
 
 export function resolveStandaloneStatusLaunchCandidates(
   env: NodeJS.ProcessEnv = process.env,

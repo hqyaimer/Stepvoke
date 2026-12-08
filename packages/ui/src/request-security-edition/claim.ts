@@ -1,5 +1,5 @@
-import type { ICodingPlanSubscriptionService } from "@robindone/services";
-import type { RequestVerificationProof } from "@robindone/shared";
+import type { ICodingPlanSubscriptionService } from "@stepvoke/services";
+import type { RequestVerificationProof } from "@stepvoke/shared";
 export function useRequestVerificationPrewarm(_visible: boolean): void {}
 export async function prepareRequestVerificationClaim(
   _service: ICodingPlanSubscriptionService,

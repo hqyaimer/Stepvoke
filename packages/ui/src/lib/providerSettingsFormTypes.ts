@@ -1,11 +1,11 @@
-import { isApiKeyAccess } from "@robindone/provider";
+import { isApiKeyAccess } from "@stepvoke/provider";
 import type {
   ConfigValidationIssue,
   AccountProviderState,
   ModelConfigObject,
   ProviderConfigObject,
   ProviderSettingsProviderView,
-} from "@robindone/provider";
+} from "@stepvoke/provider";
 
 /** 设置页面在一次编辑会话中使用的 Provider 状态。 */
 export interface ProviderSettingsFormProvider extends Pick<

@@ -60,7 +60,7 @@ interface AssistantHistoryToggleProbe {
 
 declare global {
   interface Window {
-    __robindoneChatLoadingLayoutProbe?: ChatLoadingLayoutProbe;
+    __stepvokeChatLoadingLayoutProbe?: ChatLoadingLayoutProbe;
   }
 }
 
@@ -483,7 +483,7 @@ function assertMonotonicToggleValues(
 
 async function installChatLoadingLayoutProbe() {
   await browser.execute(() => {
-    const existing = window.__robindoneChatLoadingLayoutProbe;
+    const existing = window.__stepvokeChatLoadingLayoutProbe;
     if (existing?.animationFrameId !== null && existing?.animationFrameId !== undefined) {
       window.cancelAnimationFrame(existing.animationFrameId);
     }
@@ -497,13 +497,13 @@ async function installChatLoadingLayoutProbe() {
       running: true,
       samples: [],
     };
-    window.__robindoneChatLoadingLayoutProbe = probe;
+    window.__stepvokeChatLoadingLayoutProbe = probe;
 
     const readSample = (): ChatLoadingLayoutSample | null => {
       const timeline = document.querySelector<HTMLElement>('[data-testid="v4-timeline"]');
       if (!timeline) return null;
       const liveTail = document.querySelector<HTMLElement>('[data-v4-running-live-tail="true"]');
-      const slot = document.querySelector<HTMLElement>('[data-robindone-chat-loading-slot="true"]');
+      const slot = document.querySelector<HTMLElement>('[data-stepvoke-chat-loading-slot="true"]');
       const loading = document.querySelector<HTMLElement>('[data-testid="chat-loading"]');
       const dock = document.querySelector<HTMLElement>('[data-v4-composer-dock="true"]');
       const historyStateElements = Array.from(
@@ -585,7 +585,7 @@ async function installChatLoadingLayoutProbe() {
 
 async function stopChatLoadingLayoutProbe(): Promise<ChatLoadingLayoutProbeResult> {
   return browser.execute(() => {
-    const probe = window.__robindoneChatLoadingLayoutProbe;
+    const probe = window.__stepvokeChatLoadingLayoutProbe;
     if (!probe) return { resizeSamples: [], samples: [] };
     probe.running = false;
     if (probe.animationFrameId !== null) {

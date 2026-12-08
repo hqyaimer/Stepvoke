@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
-import { createOfficialMcpTrustedOriginRegistry } from "@robindone/shared";
+import { createOfficialMcpTrustedOriginRegistry } from "@stepvoke/shared";
 import {
-  createRobinDoneAgentService,
+  createStepvokeAgentService,
   getDataBaseDir,
   setDataBaseDir,
-} from "@robindone/services/node";
+} from "@stepvoke/services/node";
 import {
   getTasksIndexDatabasePath,
   prepareTasksIndexStorage,
-} from "@robindone/services/storage-startup";
+} from "@stepvoke/services/storage-startup";
 import { getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import {
   OFFICIAL_AUTH_ROUTING_PLUGIN,
@@ -23,10 +23,10 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
   const paths = getE2EAppDataPaths();
   const home = await mkdtemp(join(paths.homeDir, "mcp-auth-runtime-"));
   const previous = getDataBaseDir();
-  const origin = process.env.ROBINDONE_E2E_OFFICIAL_AUTH_ROUTING_URL;
+  const origin = process.env.STEPVOKE_E2E_OFFICIAL_AUTH_ROUTING_URL;
   assert(origin, "Missing controlled MCP origin");
   const evidenceFile = join(home, "rejected-requests.ndjson");
-  const cliRoot = join(home, ".robindone", "cli");
+  const cliRoot = join(home, ".stepvoke", "cli");
   const workspaceA = join(home, "project-a");
   const workspaceB = join(home, "project-b");
   await Promise.all(
@@ -48,26 +48,26 @@ export async function runOfficialMcpRoutingRuntime(artifactDir: string): Promise
   const exited: number[] = [];
   try {
     await prepareTasksIndexStorage(getTasksIndexDatabasePath(), () => {});
-    const service = createRobinDoneAgentService({
+    const service = createStepvokeAgentService({
       mcpStatusIdleTimeoutMs: 1_000,
       commandResolver: ({ workspacePath }) => ({
         command: process.execPath,
         args: [
           resolve("test/e2e/fixtures/mcp/official-auth-routing-proxy.mjs"),
-          resolve("../../apps/robindone-cli/packages/cli/dist/robindone.cjs"),
+          resolve("../../apps/stepvoke-cli/packages/cli/dist/stepvoke.cjs"),
           evidenceFile,
           workspacePath.endsWith("plugin-workspace") ? "probe" : "passthrough",
         ],
         env: {
           HOME: home,
           USERPROFILE: home,
-          ROBINDONE_DATA_BASE_DIR: home,
-          ROBINDONE_OFFICIAL_MCP_DEV_TRUSTED_ORIGINS: origin,
+          STEPVOKE_DATA_BASE_DIR: home,
+          STEPVOKE_OFFICIAL_MCP_DEV_TRUSTED_ORIGINS: origin,
         },
       }),
       officialMcpTrustedOrigins: createOfficialMcpTrustedOriginRegistry({
         devTrustedOriginsRaw: origin,
-        resolveRobinDoneApiOrigin: () => "https://example.com",
+        resolveStepvokeApiOrigin: () => "https://example.com",
       }),
       officialMcpAuthHeadersResolver: {
         async resolveHeaders(request) {

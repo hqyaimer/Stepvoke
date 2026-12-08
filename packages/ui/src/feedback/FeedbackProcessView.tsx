@@ -1,12 +1,12 @@
 import { ChevronLeft, Clock3, ListChecks } from "lucide-react";
-import type { FeedbackTicketDetail } from "@robindone/shared";
-import type { IFeedbackService } from "@robindone/services";
+import type { FeedbackTicketDetail } from "@stepvoke/shared";
+import type { IFeedbackService } from "@stepvoke/services";
 import { Button } from "@/components/ui/button.js";
 import { FeedbackProgress } from "@/feedback/feedbackProgress.js";
 import { FeedbackSupplementComposer } from "@/feedback/FeedbackSupplementComposer.js";
 import { FeedbackTimeline, getFeedbackTimelineItems } from "@/feedback/feedbackTimeline.js";
 import { formatRelativeTime } from "@/feedback/feedbackUserView.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function FeedbackProcessView({
   ticket,
@@ -19,7 +19,7 @@ export function FeedbackProcessView({
   onBack: () => void;
   onRefresh: () => Promise<void>;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const formatMessage = intl.formatMessage;
   const timelineItems = getFeedbackTimelineItems(
     ticket.events ?? [],

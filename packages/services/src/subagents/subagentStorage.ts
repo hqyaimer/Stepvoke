@@ -17,18 +17,18 @@ export function resolveUserHomeDir(options?: SubagentStorageOptions): string {
 }
 
 export async function resolveUserSubagentRoot(options?: SubagentStorageOptions): Promise<string> {
-  return join(await resolveRobinDoneStorageRoot(options), "agents");
+  return join(await resolveStepvokeStorageRoot(options), "agents");
 }
 
 export function resolveWorkspaceSubagentRoot(workspacePath: string): string {
-  return join(workspacePath, ".robindone", "agents");
+  return join(workspacePath, ".stepvoke", "agents");
 }
 
 export async function resolveSubagentStateFile(options?: SubagentStorageOptions): Promise<string> {
-  return join(await resolveRobinDoneStorageRoot(options), "v2", "agents-state.json");
+  return join(await resolveStepvokeStorageRoot(options), "v2", "agents-state.json");
 }
 
-export async function resolveRobinDoneStorageRoot(
+export async function resolveStepvokeStorageRoot(
   options?: SubagentStorageOptions,
 ): Promise<string> {
   const config = await readUserCliConfig(options);
@@ -36,7 +36,7 @@ export async function resolveRobinDoneStorageRoot(
   const storageDir =
     typeof storage.dir === "string" && storage.dir.trim().length > 0
       ? storage.dir.trim()
-      : "~/.robindone";
+      : "~/.stepvoke";
   return resolveConfigPath(storageDir, options);
 }
 
@@ -52,7 +52,7 @@ async function readUserCliConfig(
 ): Promise<Record<string, unknown>> {
   try {
     const raw = await readFile(
-      join(resolveUserHomeDir(options), ".robindone", "cli", "config.json"),
+      join(resolveUserHomeDir(options), ".stepvoke", "cli", "config.json"),
       "utf8",
     );
     const parsed = JSON.parse(raw) as unknown;

@@ -6,10 +6,10 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import {
   resolveBigModelApiOrigin,
-  resolveRuntimeRobinDoneEndpointOrigin,
+  resolveRuntimeStepvokeEndpointOrigin,
   resolveZaiOAuthClientId,
   resolveZaiOAuthOrigin,
-} from "../shared/src/robindoneEndpoint.js";
+} from "../shared/src/stepvokeEndpoint.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = resolve(HERE, "../..");
@@ -17,13 +17,13 @@ const { version } = JSON.parse(readFileSync(resolve(REPO_ROOT, "package.json"), 
 
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, REPO_ROOT, ""), ...process.env };
-  const robindoneEnv =
-    env.ROBINDONE_ENV?.trim().toLowerCase() === "production" ? "production" : "test";
-  const endpointEnv = { ...env, ROBINDONE_ENV: robindoneEnv };
-  const endpointOrigin = resolveRuntimeRobinDoneEndpointOrigin(endpointEnv);
+  const stepvokeEnv =
+    env.STEPVOKE_ENV?.trim().toLowerCase() === "production" ? "production" : "test";
+  const endpointEnv = { ...env, STEPVOKE_ENV: stepvokeEnv };
+  const endpointOrigin = resolveRuntimeStepvokeEndpointOrigin(endpointEnv);
   const oauthOrigin = resolveZaiOAuthOrigin(endpointEnv);
   const oauthClientId = resolveZaiOAuthClientId(endpointEnv);
-  // BigModel 授权入口必须跟随 ROBINDONE_ENV，否则测试环境会把测试账号带到生产授权页。
+  // BigModel 授权入口必须跟随 STEPVOKE_ENV，否则测试环境会把测试账号带到生产授权页。
   const bigmodelOAuthOrigin = resolveBigModelApiOrigin(endpointEnv);
 
   return {
@@ -39,42 +39,42 @@ export default defineConfig(({ mode }) => {
         // Docker 只给 web-share 安装依赖，复用的 Web/UI 源文件找不到同级依赖链接。
         // 根入口必须精确匹配，避免把 shared/mcp-apps 等子路径改写成 index.ts/mcp-apps。
         {
-          find: /^@robindone\/shared$/,
+          find: /^@stepvoke\/shared$/,
           replacement: resolve(REPO_ROOT, "packages/shared/src/index.ts"),
         },
-        // Share 镜像不安装 @robindone/ui（它会带入 services/rpc 闭包），子路径导入必须显式指向源码。
+        // Share 镜像不安装 @stepvoke/ui（它会带入 services/rpc 闭包），子路径导入必须显式指向源码。
         {
-          find: "@robindone/ui/useTheme",
+          find: "@stepvoke/ui/useTheme",
           replacement: resolve(REPO_ROOT, "packages/ui/src/useTheme.ts"),
         },
         // 只读时间线的协议子路径同时是 shareBuildBoundary 守卫的准入声明。
         {
-          find: "@robindone/shared/robindone-protocol-v4",
-          replacement: resolve(REPO_ROOT, "packages/shared/src/robindone-protocol-v4/index.ts"),
+          find: "@stepvoke/shared/stepvoke-protocol-v4",
+          replacement: resolve(REPO_ROOT, "packages/shared/src/stepvoke-protocol-v4/index.ts"),
         },
         // Bugfix：test-ids 改为只从子路径导入后，reasoning.tsx、ToolSummaryRow.tsx 等 share 闭包
         // 文件引用了它；镜像没有 packages/ui 的依赖链接，未登记别名时 Docker 构建解析失败。
         {
-          find: "@robindone/shared/test-ids",
+          find: "@stepvoke/shared/test-ids",
           replacement: resolve(REPO_ROOT, "packages/shared/src/test-ids.ts"),
         },
         {
-          find: "@robindone/ui/conversation-share-readonly",
+          find: "@stepvoke/ui/conversation-share-readonly",
           replacement: resolve(REPO_ROOT, "packages/share-ui/src/index.ts"),
         },
         // 登录卡片要用 provider 图标；只依赖 shared/lucide/cn，不引入 services/rpc。
         {
-          find: "@robindone/ui/oauth-provider-icon",
+          find: "@stepvoke/ui/oauth-provider-icon",
           replacement: resolve(REPO_ROOT, "packages/ui/src/lib/oauthProviderIcon.tsx"),
         },
       ],
     },
     define: {
-      __ROBINDONE_VERSION__: JSON.stringify(version),
-      __ROBINDONE_COMMIT__: JSON.stringify(env.ROBINDONE_COMMIT || "unknown"),
-      __ROBINDONE_ENV__: JSON.stringify(robindoneEnv),
-      "import.meta.env.VITE_ROBINDONE_BASE_URL": JSON.stringify(endpointOrigin),
-      "import.meta.env.VITE_ROBINDONE_ENDPOINT_ORIGIN": JSON.stringify(endpointOrigin),
+      __STEPVOKE_VERSION__: JSON.stringify(version),
+      __STEPVOKE_COMMIT__: JSON.stringify(env.STEPVOKE_COMMIT || "unknown"),
+      __STEPVOKE_ENV__: JSON.stringify(stepvokeEnv),
+      "import.meta.env.VITE_STEPVOKE_BASE_URL": JSON.stringify(endpointOrigin),
+      "import.meta.env.VITE_STEPVOKE_ENDPOINT_ORIGIN": JSON.stringify(endpointOrigin),
       "import.meta.env.VITE_ZAI_OAUTH_CLIENT_ID": JSON.stringify(oauthClientId),
       "import.meta.env.VITE_ZAI_OAUTH_ORIGIN": JSON.stringify(oauthOrigin),
       "import.meta.env.VITE_BIGMODEL_OAUTH_ORIGIN": JSON.stringify(bigmodelOAuthOrigin),

@@ -1,19 +1,19 @@
 import { Check, Download, Loader2, TriangleAlert } from "lucide-react";
 import type {
-  RobinDoneImportSessionsResult,
-  RobinDoneImportableSessionCandidate,
-  RobinDoneImportedSessionSkippedItem,
-} from "@robindone/shared";
+  StepvokeImportSessionsResult,
+  StepvokeImportableSessionCandidate,
+  StepvokeImportedSessionSkippedItem,
+} from "@stepvoke/shared";
 import type { ClaudeSessionMigrationSupportState } from "@/hooks/useClaudeSessionMigration.js";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.js";
 import { Badge } from "@/components/ui/badge.js";
 import { Button } from "@/components/ui/button.js";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { cn } from "@/components/lib/utils.js";
 
 function getKnownReasonLabel(
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"],
+  intl: ReturnType<typeof useStepvokeIntl>["intl"],
   reason: string,
 ): string {
   if (reason === "session_not_found_or_workspace_mismatch") {
@@ -30,9 +30,9 @@ function ImportIssuesList({
   items,
 }: {
   title: string;
-  items: RobinDoneImportedSessionSkippedItem[];
+  items: StepvokeImportedSessionSkippedItem[];
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   if (items.length === 0) {
     return null;
@@ -83,11 +83,11 @@ export function MigrationCandidatesCard({
   onImportSelected,
 }: {
   supportState: ClaudeSessionMigrationSupportState;
-  candidates: RobinDoneImportableSessionCandidate[];
+  candidates: StepvokeImportableSessionCandidate[];
   selectedSessionIds: string[];
   selectedCount: number;
   importError: string | null;
-  lastImportResult: RobinDoneImportSessionsResult | null;
+  lastImportResult: StepvokeImportSessionsResult | null;
   isImporting: boolean;
   dateTimeFormatter: Intl.DateTimeFormat;
   onToggleSelection: (sessionId: string) => void;
@@ -95,7 +95,7 @@ export function MigrationCandidatesCard({
   onClearSelection: () => void;
   onImportSelected: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   return (
     <Card className="border border-border bg-card py-0 shadow-none">

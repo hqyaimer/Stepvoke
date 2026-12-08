@@ -1,4 +1,4 @@
-import type { FeedbackComment, FeedbackTicketStatus } from "@robindone/shared";
+import type { FeedbackComment, FeedbackTicketStatus } from "@stepvoke/shared";
 
 type MessageFormatter = (descriptor: { id: string }, values?: Record<string, string>) => string;
 

@@ -1,4 +1,4 @@
-import type { WorkspaceFileEntry } from "@robindone/shared";
+import type { WorkspaceFileEntry } from "@stepvoke/shared";
 import {
   getWorkspaceFileAncestorDirectories,
   isWorkspaceFilePathInside,

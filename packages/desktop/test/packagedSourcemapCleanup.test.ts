@@ -20,7 +20,7 @@ import {
 // Windows 无开发者模式时 symlinkSync 会 EPERM；能力探测失败则跳过 symlink 相关用例。
 const canCreateSymlinks = (() => {
   try {
-    const probe = mkdtempSync(resolve(tmpdir(), "robindone-symlink-probe-"));
+    const probe = mkdtempSync(resolve(tmpdir(), "stepvoke-symlink-probe-"));
     symlinkSync("target", resolve(probe, "link"), "file");
     rmSync(probe, { recursive: true, force: true });
     return true;
@@ -44,7 +44,7 @@ describe("packaged sourcemap cleanup", () => {
   });
 
   it("应递归清理发布资源目录里的 sourcemap 文件和路径注释", () => {
-    const rootDir = mkdtempSync(resolve(tmpdir(), "robindone-sourcemap-cleanup-test-"));
+    const rootDir = mkdtempSync(resolve(tmpdir(), "stepvoke-sourcemap-cleanup-test-"));
     try {
       const nestedDir = resolve(rootDir, "nested");
       mkdirSync(nestedDir, { recursive: true });
@@ -74,7 +74,7 @@ describe("packaged sourcemap cleanup", () => {
   });
 
   it.skipIf(!canCreateSymlinks)("应跳过符号链接条目（不跟随/不改写，悬空链接不炸遍历）", () => {
-    const rootDir = mkdtempSync(resolve(tmpdir(), "robindone-sourcemap-symlink-test-"));
+    const rootDir = mkdtempSync(resolve(tmpdir(), "stepvoke-sourcemap-symlink-test-"));
     try {
       // 复刻 v0.0.3 首跑 CI 现场：随包 python 的 bin/2to3 等符号链接在打包产物里
       // 目标缺失（悬空），旧实现 statSync 跟随链接直接 ENOENT 崩掉 afterPack。
@@ -102,8 +102,8 @@ describe("packaged sourcemap cleanup", () => {
   });
 
   it("应跳过目录联接（junction）不越界遍历（Windows 免权限覆盖）", () => {
-    const rootDir = mkdtempSync(resolve(tmpdir(), "robindone-sourcemap-junction-test-"));
-    const externalDir = mkdtempSync(resolve(tmpdir(), "robindone-sourcemap-junction-target-"));
+    const rootDir = mkdtempSync(resolve(tmpdir(), "stepvoke-sourcemap-junction-test-"));
+    const externalDir = mkdtempSync(resolve(tmpdir(), "stepvoke-sourcemap-junction-target-"));
     try {
       // junction 在 Windows 上无需特权即可创建；lstatSync 报告为符号链接，
       // 走同一跳过分支——遍历不得进入链接目标目录改写外部文件。

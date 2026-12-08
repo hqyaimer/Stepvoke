@@ -1,7 +1,7 @@
 Unicode true
-Name "RobinDone installer.nsh smoke"
+Name "Stepvoke installer.nsh smoke"
 OutFile "${OUTPUT_FILE}"
-InstallDir "$TEMP\robindone-installer-nsh-smoke"
+InstallDir "$TEMP\stepvoke-installer-nsh-smoke"
 RequestExecutionLevel user
 SilentInstall silent
 
@@ -14,21 +14,21 @@ SilentInstall silent
   !include "StrContains.nsh"
 !endif
 
-!define APP_DESCRIPTION "RobinDone NSIS smoke fixture"
-!define APP_FILENAME "RobinDone"
-!define APP_ID "dev.robindone.installer-nsh-smoke"
+!define APP_DESCRIPTION "Stepvoke NSIS smoke fixture"
+!define APP_FILENAME "Stepvoke"
+!define APP_ID "dev.stepvoke.installer-nsh-smoke"
 !define UNINSTALL_FILENAME "uninstaller.exe"
 ; This fixture invokes the cleanup macro from a normal section; electron-builder's real uninstaller uses un.*.
 !ifdef BUILD_UNINSTALLER
-  !define ROBINDONE_UNINSTALLER_FUNCTION_PREFIX ""
+  !define STEPVOKE_UNINSTALLER_FUNCTION_PREFIX ""
 !endif
 ; Simulate a manually launched overwrite installer without --updated.
 !define isUpdated `1 == 0`
 !define allowToChangeInstallationDirectory
-!define ROBINDONE_INSTALLER_DEFAULT_LOG_PATH "${DEFAULT_LOG_PATH}"
-!define ROBINDONE_INSTALLER_ELEVATED_LOG_PATH "${ELEVATED_LOG_PATH}"
+!define STEPVOKE_INSTALLER_DEFAULT_LOG_PATH "${DEFAULT_LOG_PATH}"
+!define STEPVOKE_INSTALLER_ELEVATED_LOG_PATH "${ELEVATED_LOG_PATH}"
 !ifdef FORCE_ELEVATED_INNER
-  !define ROBINDONE_INSTALLER_IS_ELEVATED_INNER `1 == 1`
+  !define STEPVOKE_INSTALLER_IS_ELEVATED_INNER `1 == 1`
 !endif
 
 Var appExe
@@ -37,7 +37,7 @@ Var newStartMenuLink
 Var newDesktopLink
 Var keepShortcuts
 
-!include "${ROBINDONE_INSTALLER_NSH}"
+!include "${STEPVOKE_INSTALLER_NSH}"
 ; 回归原因：electron-builder 异步生成 header 时，自定义 include 可能先于插件目录注册。
 ; 普通场景使用真实 UAC 判据，避免恒假替身掩盖插件尚未可用的编译错误。
 !addplugindir /x86-unicode "${NSIS_PLUGIN_DIR}"
@@ -56,8 +56,8 @@ Var keepShortcuts
 
 Section
   SetOutPath "$INSTDIR"
-  File /oname=RobinDone.exe "${FIXTURE_EXE}"
-  StrCpy $appExe "$INSTDIR\RobinDone.exe"
+  File /oname=Stepvoke.exe "${FIXTURE_EXE}"
+  StrCpy $appExe "$INSTDIR\Stepvoke.exe"
   StrCpy $launchLink "$INSTDIR\stale-target.exe"
   StrCpy $newStartMenuLink "$INSTDIR\start-menu.lnk"
   StrCpy $newDesktopLink "$INSTDIR\desktop.lnk"
@@ -74,7 +74,7 @@ Section
 
     !ifndef BUILD_UNINSTALLER
       Push "$newStartMenuLink"
-      Call RobinDoneReadShortcutTarget
+      Call StepvokeReadShortcutTarget
       Pop $R8
       FileOpen $0 "$INSTDIR\read-shortcut-target.txt" w
       FileWrite $0 "$R8"

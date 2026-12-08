@@ -2,7 +2,7 @@ import type {
   GitCommitGraphCommit,
   GitCommitGraphRef,
   GitCommitGraphRefKind,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   createGitGraphLayoutModel,
   type BranchLineSeed,

@@ -1,15 +1,15 @@
-import { Event as RpcEvent } from "@robindone/rpc";
+import { Event as RpcEvent } from "@stepvoke/rpc";
 import type { IConversationShareService } from "#src/conversation-share/conversationShare.js";
-import type { IRobinDoneAgentService } from "#src/robindone-agent/robindoneAgent.js";
+import type { IStepvokeAgentService } from "#src/stepvoke-agent/stepvokeAgent.js";
 import {
-  readTrustedRobinDoneAgentV4Connection,
-  withTrustedRobinDoneAgentV4Connection,
-  type RobinDoneAgentV4ConnectionContext,
-} from "#src/robindone-agent/robindoneAgentConnectionScope.js";
+  readTrustedStepvokeAgentV4Connection,
+  withTrustedStepvokeAgentV4Connection,
+  type StepvokeAgentV4ConnectionContext,
+} from "#src/stepvoke-agent/stepvokeAgentConnectionScope.js";
 import { conversationShareConnectionScopeFactory } from "#src/conversation-share/conversationShareService.js";
 
 type ConversationShareAgentService = Pick<
-  IRobinDoneAgentService,
+  IStepvokeAgentService,
   | "conversationRowsRangeV4"
   | "conversationFileChangesV4"
   | "conversationAttachmentReadV4"
@@ -35,14 +35,14 @@ export function scopeConversationShareServiceForAttachment(
   service: IConversationShareService,
   clientMode: "desktop-continuous" | "web-remote-replayable",
   agentService?: ConversationShareAgentService,
-  connection?: RobinDoneAgentV4ConnectionContext,
+  connection?: StepvokeAgentV4ConnectionContext,
 ): IConversationShareService {
   if (clientMode === "desktop-continuous") {
     // R3 Share 运行在 Source：沿同一受信 transport 传递 Desktop attachment 身份，
     // 不读取控制端 JWT，也不为 Share 另建 hello/connection/subscription。
     if (connection?.role === "trusted-host-relay") {
       const forInput = (input: unknown) => {
-        const downstream = readTrustedRobinDoneAgentV4Connection(input);
+        const downstream = readTrustedStepvokeAgentV4Connection(input);
         if (
           !downstream ||
           downstream.clientMode !== "desktop-continuous" ||
@@ -56,19 +56,19 @@ export function scopeConversationShareServiceForAttachment(
         const scopedAgent: ConversationShareAgentService = {
           conversationRowsRangeV4: (params) =>
             agentService.conversationRowsRangeV4(
-              withTrustedRobinDoneAgentV4Connection(params, downstream),
+              withTrustedStepvokeAgentV4Connection(params, downstream),
             ),
           conversationFileChangesV4: (params) =>
             agentService.conversationFileChangesV4(
-              withTrustedRobinDoneAgentV4Connection(params, downstream),
+              withTrustedStepvokeAgentV4Connection(params, downstream),
             ),
           conversationAttachmentReadV4: (params) =>
             agentService.conversationAttachmentReadV4(
-              withTrustedRobinDoneAgentV4Connection(params, downstream),
+              withTrustedStepvokeAgentV4Connection(params, downstream),
             ),
           conversationAttachmentStatV4: (params) =>
             agentService.conversationAttachmentStatV4(
-              withTrustedRobinDoneAgentV4Connection(params, downstream),
+              withTrustedStepvokeAgentV4Connection(params, downstream),
             ),
         };
         return service[conversationShareConnectionScopeFactory](scopedAgent);
@@ -90,17 +90,17 @@ export function scopeConversationShareServiceForAttachment(
       return {
         getCapabilities: () => service.getCapabilities(),
         preflight: (input) =>
-          service.preflight(withTrustedRobinDoneAgentV4Connection(input, connection)),
+          service.preflight(withTrustedStepvokeAgentV4Connection(input, connection)),
         publish: (input, id) =>
-          service.publish(withTrustedRobinDoneAgentV4Connection(input, connection), id),
+          service.publish(withTrustedStepvokeAgentV4Connection(input, connection), id),
         onDynamicPublishProgress: (id) => service.onDynamicPublishProgress(id),
         importShare: (input, id) =>
-          service.importShare(withTrustedRobinDoneAgentV4Connection(input, connection), id),
+          service.importShare(withTrustedStepvokeAgentV4Connection(input, connection), id),
         onDynamicImportProgress: (id) => service.onDynamicImportProgress(id),
         getImportedConversation: (input) => service.getImportedConversation(input),
         getPreview: (code) => service.getPreview(code),
         getContinuation: (input) =>
-          service.getContinuation(withTrustedRobinDoneAgentV4Connection(input, connection)),
+          service.getContinuation(withTrustedStepvokeAgentV4Connection(input, connection)),
       };
     }
     if (agentService) return service[conversationShareConnectionScopeFactory](agentService);

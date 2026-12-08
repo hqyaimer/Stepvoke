@@ -1,9 +1,9 @@
 import {
   getLatestAssistantContentPart,
-  type RobinDoneAssistantMessagePart,
+  type StepvokeAssistantMessagePart,
 } from "./assistant-message-parts.js";
 
-export interface RobinDoneAssistantPresentationToolCall {
+export interface StepvokeAssistantPresentationToolCall {
   toolId: string;
   parentToolUseId?: string | null;
   kind: string;
@@ -15,7 +15,7 @@ export interface RobinDoneAssistantPresentationToolCall {
   raw?: unknown;
 }
 
-export type RobinDoneAssistantPresentationBlock =
+export type StepvokeAssistantPresentationBlock =
   | {
       type: "content";
       content: string;
@@ -26,21 +26,21 @@ export type RobinDoneAssistantPresentationBlock =
     }
   | {
       type: "tool-call";
-      toolCall: RobinDoneAssistantPresentationToolCall;
+      toolCall: StepvokeAssistantPresentationToolCall;
     };
 
-export interface RobinDoneAssistantPresentation {
-  messageParts: RobinDoneAssistantMessagePart[];
-  blocks: RobinDoneAssistantPresentationBlock[];
-  latestPart: Extract<RobinDoneAssistantPresentationBlock, { type: "content" }> | null;
-  historyBlocks: RobinDoneAssistantPresentationBlock[];
+export interface StepvokeAssistantPresentation {
+  messageParts: StepvokeAssistantMessagePart[];
+  blocks: StepvokeAssistantPresentationBlock[];
+  latestPart: Extract<StepvokeAssistantPresentationBlock, { type: "content" }> | null;
+  historyBlocks: StepvokeAssistantPresentationBlock[];
 }
 
-export interface BuildRobinDoneAssistantPresentationOptions {
+export interface BuildStepvokeAssistantPresentationOptions {
   content: string;
   thought?: string;
-  toolCalls?: readonly RobinDoneAssistantPresentationToolCall[];
-  parts?: readonly RobinDoneAssistantMessagePart[];
+  toolCalls?: readonly StepvokeAssistantPresentationToolCall[];
+  parts?: readonly StepvokeAssistantMessagePart[];
   streaming?: boolean;
   interrupted?: boolean;
   settling?: boolean;
@@ -50,7 +50,7 @@ function buildFallbackAssistantParts({
   content,
   thought,
   toolCalls,
-}: Pick<BuildRobinDoneAssistantPresentationOptions, "content" | "thought" | "toolCalls">) {
+}: Pick<BuildStepvokeAssistantPresentationOptions, "content" | "thought" | "toolCalls">) {
   const rootToolCalls = (toolCalls ?? []).filter((toolCall) => {
     const parentToolUseId = toolCall.parentToolUseId ?? null;
     return (
@@ -73,7 +73,7 @@ function buildFallbackAssistantParts({
   ];
 }
 
-export function buildRobinDoneAssistantPresentation({
+export function buildStepvokeAssistantPresentation({
   content,
   thought,
   toolCalls = [],
@@ -81,14 +81,14 @@ export function buildRobinDoneAssistantPresentation({
   streaming = false,
   interrupted = false,
   settling = false,
-}: BuildRobinDoneAssistantPresentationOptions): RobinDoneAssistantPresentation {
+}: BuildStepvokeAssistantPresentationOptions): StepvokeAssistantPresentation {
   const messageParts =
     parts && parts.length > 0
       ? [...parts]
       : buildFallbackAssistantParts({ content, thought, toolCalls });
   const toolCallById = new Map(toolCalls.map((toolCall) => [toolCall.toolId, toolCall]));
   const renderedToolCallIds = new Set<string>();
-  const blocks: RobinDoneAssistantPresentationBlock[] = [];
+  const blocks: StepvokeAssistantPresentationBlock[] = [];
 
   for (const part of messageParts) {
     if (part.type === "content") {
@@ -122,12 +122,12 @@ export function buildRobinDoneAssistantPresentation({
       : getLatestAssistantContentPart(
           blocks
             .filter(
-              (block): block is Extract<RobinDoneAssistantPresentationBlock, { type: "content" }> =>
+              (block): block is Extract<StepvokeAssistantPresentationBlock, { type: "content" }> =>
                 block.type === "content",
             )
             .map((block) => ({ type: "content", content: block.content })),
         );
-  let latestPart: Extract<RobinDoneAssistantPresentationBlock, { type: "content" }> | null = null;
+  let latestPart: Extract<StepvokeAssistantPresentationBlock, { type: "content" }> | null = null;
   let latestBlockIndex = -1;
   if (latestContentPart) {
     latestBlockIndex = blocks.findLastIndex(
@@ -136,7 +136,7 @@ export function buildRobinDoneAssistantPresentation({
     latestPart =
       latestBlockIndex >= 0
         ? (blocks[latestBlockIndex] as Extract<
-            RobinDoneAssistantPresentationBlock,
+            StepvokeAssistantPresentationBlock,
             { type: "content" }
           >)
         : null;

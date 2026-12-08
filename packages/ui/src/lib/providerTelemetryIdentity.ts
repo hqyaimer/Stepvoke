@@ -1,1 +1,1 @@
-export * from "@robindone/shared/conversation-telemetry/providerTelemetryIdentity";
+export * from "@stepvoke/shared/conversation-telemetry/providerTelemetryIdentity";

@@ -13,8 +13,9 @@ import type {
   ConversationShareContinuation,
   ConversationShareRecord,
   Locale,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
+  looksLikeArtifactUri,
   projectShareToolDisplay,
   decodeConversationShareRows,
   supportsConversationShareContent,
@@ -23,18 +24,18 @@ import {
   extractConversationPreviewFileReferences,
   type ConversationPreviewArtifactCandidate,
   localizeConversationShareUrl,
-  resolveRuntimeRobinDoneEndpointOrigin,
-} from "@robindone/shared";
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
+  resolveRuntimeStepvokeEndpointOrigin,
+} from "@stepvoke/shared";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 import {
   PROTOCOL_V4_LIMITS,
-  ROBINDONE_ATTACHMENT_FAULT_CODES,
-  readRobinDoneAttachmentFaultCode,
-} from "@robindone/shared/robindone-protocol-v4";
-import { Emitter } from "@robindone/rpc";
+  STEPVOKE_ATTACHMENT_FAULT_CODES,
+  readStepvokeAttachmentFaultCode,
+} from "@stepvoke/shared/stepvoke-protocol-v4";
+import { Emitter } from "@stepvoke/rpc";
 
-import type { IRobinDoneAgentService } from "../robindone-agent/robindoneAgent.js";
-import type { IRobinDoneSessionService } from "#src/robindone-session/robindoneSession.js";
+import type { IStepvokeAgentService } from "../stepvoke-agent/stepvokeAgent.js";
+import type { IStepvokeSessionService } from "#src/stepvoke-session/stepvokeSession.js";
 import { getConversationWorkspaceDir } from "#src/paths.js";
 import { createServiceLogger, type ServiceLogger } from "#src/logger/serviceLogger.js";
 import {
@@ -169,14 +170,14 @@ function uniqueImportedFileName(
 }
 
 export interface ConversationShareServiceOptions {
-  robindoneAgentService: ConversationShareAgentService;
+  stepvokeAgentService: ConversationShareAgentService;
   client: ConversationShareHttpClient;
   artifactSource: ConversationShareArtifactSource;
   confirmPollIntervalMs?: number;
   confirmPollTimeoutMs?: number;
   now?: () => number;
   sleep?: (delayMs: number) => Promise<void>;
-  robindoneSessionService?: Pick<IRobinDoneSessionService, "createSession" | "listSessions">;
+  stepvokeSessionService?: Pick<IStepvokeSessionService, "createSession" | "listSessions">;
   download?: (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
   /** 单个 artifact 下载的超时（含读 body）；缺省 120s。 */
   downloadTimeoutMs?: number;
@@ -188,7 +189,7 @@ export interface ConversationShareServiceOptions {
 
 type ConversationShareAgentService = ShareWorkflowReader &
   Pick<
-    IRobinDoneAgentService,
+    IStepvokeAgentService,
     | "conversationRowsRangeV4"
     | "conversationFileChangesV4"
     | "conversationAttachmentReadV4"
@@ -309,7 +310,9 @@ function rowTurnOrdinal(row: ConversationRow, ordinals: Map<string, number>): nu
 }
 
 function hasUnsupportedArtifactReference(value: unknown): boolean {
-  if (typeof value === "string") return /^robindone-artifact:\/\//iu.test(value);
+  // 改名读兼容（specs/rename-stepvoke-migration.md §4.2）：闸门按代际链判定，见
+  // conversationSharePublicProjection.ts assertSafeString 的说明。
+  if (typeof value === "string") return looksLikeArtifactUri(value);
   if (Array.isArray(value)) return value.some(hasUnsupportedArtifactReference);
   if (!value || typeof value !== "object") return false;
   return Object.entries(value as Record<string, unknown>).some(([key, entry]) =>
@@ -505,14 +508,14 @@ function allowedArtifactFor(
  *
  * 不能按 `error.message` 正则分类：RPC 包装/schema 校验一变就失效——
  * 超大附件的 ZodError 曾因此被误判成「未知」并降级成 deferred，静默丢内容。
- * 仅在 fault 码缺席时保留一条 errno 文本兜底，用于尚未带结构化码的旧 robindone-cli。
+ * 仅在 fault 码缺席时保留一条 errno 文本兜底，用于尚未带结构化码的旧 stepvoke-cli。
  */
 function isDefiniteMissingAttachment(error: unknown): boolean {
-  const faultCode = readRobinDoneAttachmentFaultCode(error);
+  const faultCode = readStepvokeAttachmentFaultCode(error);
   if (faultCode) {
     return (
-      faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.shareStatNotFound ||
-      faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.statNotFile
+      faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.shareStatNotFound ||
+      faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.statNotFile
     );
   }
   const message = error instanceof Error ? error.message : String(error);
@@ -520,13 +523,13 @@ function isDefiniteMissingAttachment(error: unknown): boolean {
 }
 
 function isAttachmentAuthorizationError(error: unknown): boolean {
-  const faultCode = readRobinDoneAttachmentFaultCode(error);
+  const faultCode = readStepvokeAttachmentFaultCode(error);
   if (faultCode) {
     return (
-      faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.shareStatNotAuthorized ||
-      faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.shareReadNotAuthorized ||
-      faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.shareStatConnectionUntrusted ||
-      faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.shareReadConnectionUntrusted
+      faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.shareStatNotAuthorized ||
+      faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.shareReadNotAuthorized ||
+      faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.shareStatConnectionUntrusted ||
+      faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.shareReadConnectionUntrusted
     );
   }
   const message = error instanceof Error ? error.message : String(error);
@@ -535,10 +538,10 @@ function isAttachmentAuthorizationError(error: unknown): boolean {
 
 /** 附件体积超出协议/通道可承载范围：选择阶段就应作为确定阻断呈现。 */
 function isAttachmentTooLargeError(error: unknown): boolean {
-  const faultCode = readRobinDoneAttachmentFaultCode(error);
+  const faultCode = readStepvokeAttachmentFaultCode(error);
   return (
-    faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.shareStatTooLarge ||
-    faultCode === ROBINDONE_ATTACHMENT_FAULT_CODES.previewTooLarge
+    faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.shareStatTooLarge ||
+    faultCode === STEPVOKE_ATTACHMENT_FAULT_CODES.previewTooLarge
   );
 }
 
@@ -655,7 +658,7 @@ function selectRows(
 }
 
 export class ConversationShareService implements IConversationShareService {
-  private readonly robindoneAgentService: ConversationShareAgentService;
+  private readonly stepvokeAgentService: ConversationShareAgentService;
   private readonly client: ConversationShareHttpClient;
   private readonly artifactSource: ConversationShareArtifactSource;
   private readonly confirmPollIntervalMs: number;
@@ -667,8 +670,8 @@ export class ConversationShareService implements IConversationShareService {
     string,
     Emitter<ConversationShareImportProgress>
   >();
-  private readonly robindoneSessionService?: Pick<
-    IRobinDoneSessionService,
+  private readonly stepvokeSessionService?: Pick<
+    IStepvokeSessionService,
     "createSession" | "listSessions"
   >;
   private readonly download: (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
@@ -699,31 +702,31 @@ export class ConversationShareService implements IConversationShareService {
   private importIndexWriteChain: Promise<void> = Promise.resolve();
 
   constructor(options: ConversationShareServiceOptions) {
-    this.robindoneAgentService = options.robindoneAgentService;
+    this.stepvokeAgentService = options.stepvokeAgentService;
     this.client = options.client;
     this.artifactSource = options.artifactSource;
     this.confirmPollIntervalMs = options.confirmPollIntervalMs ?? DEFAULT_CONFIRM_POLL_INTERVAL_MS;
     this.confirmPollTimeoutMs = options.confirmPollTimeoutMs ?? DEFAULT_CONFIRM_POLL_TIMEOUT_MS;
     this.now = options.now ?? Date.now;
     this.sleep = options.sleep ?? wait;
-    this.robindoneSessionService = options.robindoneSessionService;
+    this.stepvokeSessionService = options.stepvokeSessionService;
     this.download = options.download ?? ((url, init) => fetch(url, { signal: init?.signal }));
     this.downloadTimeoutMs = options.downloadTimeoutMs ?? DOWNLOAD_TIMEOUT_MS;
     this.conversationWorkspaceRoot =
       options.conversationWorkspaceRoot ?? getConversationWorkspaceDir();
     // 兜底写死生产站 https://zcode.z.ai/cn/share，于是测试环境（API base 走
-    // 配置的 RobinDone origin）导入后回链仍指向生产站，点分割线打开的是另一个环境的分享。
-    // 改用与 API base 同一个环境解析器（buildRuntimeRobinDoneApiUrl 也走它），保证同环境。
-    // 优先级不变：显式 option > ROBINDONE_CONVERSATION_SHARE_WEB_URL > 按环境推导。
+    // 配置的 Stepvoke origin）导入后回链仍指向生产站，点分割线打开的是另一个环境的分享。
+    // 改用与 API base 同一个环境解析器（buildRuntimeStepvokeApiUrl 也走它），保证同环境。
+    // 优先级不变：显式 option > STEPVOKE_CONVERSATION_SHARE_WEB_URL > 按环境推导。
     this.shareWebUrl = (
       options.shareWebUrl ??
-      process.env.ROBINDONE_CONVERSATION_SHARE_WEB_URL ??
-      `${resolveRuntimeRobinDoneEndpointOrigin(process.env)}/cn/share`
+      process.env.STEPVOKE_CONVERSATION_SHARE_WEB_URL ??
+      `${resolveRuntimeStepvokeEndpointOrigin(process.env)}/cn/share`
     ).replace(/\/+$/u, "");
-    this.importIndexPath = join(this.conversationWorkspaceRoot, ".robindone-share-imports.json");
+    this.importIndexPath = join(this.conversationWorkspaceRoot, ".stepvoke-share-imports.json");
     this.logger = options.logger ?? createServiceLogger("conversation-share");
     this.completedImportsLoaded = this.loadCompletedImportIndex();
-    if (this.robindoneSessionService) {
+    if (this.stepvokeSessionService) {
       void this.cleanupAbandonedImports().catch(() => undefined);
     }
   }
@@ -764,7 +767,7 @@ export class ConversationShareService implements IConversationShareService {
     input: ConversationSharePreflightInput,
   ): Promise<ConversationSharePreflightResult> {
     try {
-      return await this.preflightWithAgent(input, this.robindoneAgentService);
+      return await this.preflightWithAgent(input, this.stepvokeAgentService);
     } catch (error) {
       throw normalizeConversationShareConnectionError(error);
     }
@@ -1447,7 +1450,7 @@ export class ConversationShareService implements IConversationShareService {
     input: ImportConversationShareInput,
     operationId: string,
   ): Promise<ImportConversationShareResult> {
-    if (!this.robindoneSessionService) {
+    if (!this.stepvokeSessionService) {
       throwServiceError("feature_disabled", "Conversation share import is unavailable");
     }
     // 两个摘要已在 ConversationShareHttpClient.getContinuation 里对服务端原样发来的值复核过。
@@ -1463,9 +1466,9 @@ export class ConversationShareService implements IConversationShareService {
         : this.conversationWorkspaceRoot;
     const workspaceIdentity =
       input.targetWorkspaceIdentity && !remoteTarget ? input.targetWorkspaceIdentity : undefined;
-    const shareRoot = join(workspacePath, ".robindone-share");
+    const shareRoot = join(workspacePath, ".stepvoke-share");
     const importRoot = join(shareRoot, sanitizeFileSegment(continuation.share.share_id));
-    const markerPath = join(importRoot, ".robindone-share-import.json");
+    const markerPath = join(importRoot, ".stepvoke-share-import.json");
     const stagingPath = join(importRoot, ".share-import-staging");
     const finalArtifactsPath = join(importRoot, "shared-artifacts");
     const conversationPath = join(importRoot, "shared-conversation.json");
@@ -1487,7 +1490,7 @@ export class ConversationShareService implements IConversationShareService {
         typeof existingMarker.sessionId === "string" &&
         existingMarker.sessionId.startsWith("share-import-")
       ) {
-        const sessions = await this.robindoneSessionService.listSessions({
+        const sessions = await this.stepvokeSessionService.listSessions({
           workspacePath,
           limit: 100,
         });
@@ -1625,7 +1628,7 @@ export class ConversationShareService implements IConversationShareService {
         await writeFile(join(stagingPath, fileName), bytes);
         installedArtifacts.push({
           artifactId: artifact.artifact_id,
-          workspaceRelativePath: `.robindone-share/${sanitizeFileSegment(continuation.share.share_id)}/shared-artifacts/${fileName}`,
+          workspaceRelativePath: `.stepvoke-share/${sanitizeFileSegment(continuation.share.share_id)}/shared-artifacts/${fileName}`,
           displayName: artifact.display_name,
           mimeType: artifact.mime_type,
           sha256: artifact.sha256,
@@ -1719,7 +1722,7 @@ export class ConversationShareService implements IConversationShareService {
         }),
         "utf8",
       );
-      const snapshot = await this.robindoneSessionService.createSession({
+      const snapshot = await this.stepvokeSessionService.createSession({
         workspacePath,
         ...(workspaceIdentity ? { workspaceIdentity } : {}),
         sessionId,
@@ -1786,7 +1789,7 @@ export class ConversationShareService implements IConversationShareService {
   /**
    * 按 contextId 找回导入时落盘的公开 rows。
    *
-   * 目录名用的是 share_id 而不是 contextId（二者不等价），所以扫 .robindone-share/ 下各
+   * 目录名用的是 share_id 而不是 contextId（二者不等价），所以扫 .stepvoke-share/ 下各
    * importRoot 并比对文件内的 contextId —— 不额外维护索引，历史导入也能被读到。
    * 内容来自磁盘，属跨存储边界，必须过 schema 再交给渲染层。
    */
@@ -1794,7 +1797,7 @@ export class ConversationShareService implements IConversationShareService {
     workspacePath: string;
     contextId: string;
   }): Promise<ImportedConversationShare | null> {
-    const shareRoot = join(input.workspacePath, ".robindone-share");
+    const shareRoot = join(input.workspacePath, ".stepvoke-share");
     let entries: Dirent[];
     try {
       entries = await readdir(shareRoot, { withFileTypes: true });
@@ -1913,7 +1916,7 @@ export class ConversationShareService implements IConversationShareService {
   }
 
   async publish(input: PublishTextConversationInput, operationId: string) {
-    return this.publishWithAgent(input, operationId, this.robindoneAgentService);
+    return this.publishWithAgent(input, operationId, this.stepvokeAgentService);
   }
 
   private async publishWithAgent(
@@ -1971,7 +1974,7 @@ export class ConversationShareService implements IConversationShareService {
   private async publishInternal(
     input: PublishTextConversationInput,
     operationId?: string,
-    agentService: ConversationShareAgentService = this.robindoneAgentService,
+    agentService: ConversationShareAgentService = this.stepvokeAgentService,
   ): Promise<ConversationShareRecord> {
     const report = (
       phase: ConversationSharePublishProgress["phase"],
@@ -2108,7 +2111,7 @@ export class ConversationShareService implements IConversationShareService {
       if (snapshot) preflightPreviewSnapshots.set(productTurnId, snapshot);
     }
     const artifactSnapshot = await buildConversationShareArtifactSnapshot({
-      robindoneAgentService: agentService,
+      stepvokeAgentService: agentService,
       artifactSource: this.artifactSource,
       input,
       selectedRows,
@@ -2309,16 +2312,16 @@ export class ConversationShareService implements IConversationShareService {
   }
 
   private async cleanupAbandonedImports(): Promise<void> {
-    if (!this.robindoneSessionService) return;
+    if (!this.stepvokeSessionService) return;
     await this.completedImportsLoaded;
     // 只扫描默认 conversation workspace 的 import-owned 子目录；其它 workspace 的 marker
     // 在下一次带 target 的导入请求中处理，避免启动期枚举并触碰用户项目目录。
-    const shareRoot = join(this.conversationWorkspaceRoot, ".robindone-share");
+    const shareRoot = join(this.conversationWorkspaceRoot, ".stepvoke-share");
     const imports = await readdir(shareRoot, { withFileTypes: true }).catch(() => []);
     for (const entry of imports) {
       if (!entry.isDirectory()) continue;
       const importRoot = join(shareRoot, entry.name);
-      const markerPath = join(importRoot, ".robindone-share-import.json");
+      const markerPath = join(importRoot, ".stepvoke-share-import.json");
       let marker: {
         sessionId?: unknown;
         shareCode?: unknown;
@@ -2335,7 +2338,7 @@ export class ConversationShareService implements IConversationShareService {
       if (typeof marker.sessionId !== "string" || !marker.sessionId.startsWith("share-import-"))
         continue;
       try {
-        const sessions = await this.robindoneSessionService.listSessions({
+        const sessions = await this.stepvokeSessionService.listSessions({
           workspacePath: this.conversationWorkspaceRoot,
           limit: 100,
         });

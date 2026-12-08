@@ -1,4 +1,4 @@
-import type { ISourceServerManagementService } from "@robindone/services";
+import type { ISourceServerManagementService } from "@stepvoke/services";
 import {
   buildAggregatedSourceStatusMap,
   type AggregatedSourceStatus,

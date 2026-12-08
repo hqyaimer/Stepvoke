@@ -1,8 +1,8 @@
 import { SelectionActionMenu } from "@/v4/SelectionActionMenu.js";
 import { useTextSelection } from "@/hooks/useTextSelection.js";
 import { useCallback, useRef, type RefObject } from "react";
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import {
   createConversationSelectionReference,
   type ConversationSelectionContentType,
@@ -53,7 +53,7 @@ export function ConversationSelectionTooltip({
   onAddToCurrentTask: (reference: ConversationSelectionReference) => void;
   onAskInSideChat: (reference: ConversationSelectionReference) => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   const inspectSelection = useCallback((): TooltipState | null => {

@@ -1,10 +1,10 @@
 import type {
-  RobinDonePersistedFileChange,
-  RobinDoneTaskChangeSummary,
-  RobinDoneTaskChangedFileSummary,
-  RobinDoneTaskMeta,
-} from "@robindone/shared";
-import { computeLineChangeStat } from "@robindone/shared";
+  StepvokePersistedFileChange,
+  StepvokeTaskChangeSummary,
+  StepvokeTaskChangedFileSummary,
+  StepvokeTaskMeta,
+} from "@stepvoke/shared";
+import { computeLineChangeStat } from "@stepvoke/shared";
 import { getPathLeaf } from "@/lib/path.js";
 import type { TaskChatMessage } from "@/lib/taskChatMessageTypes.js";
 import { readRawToolCallFileSummaries } from "@/ToolCallBlocks/fileSummaries.js";
@@ -26,8 +26,8 @@ function trimTrailingSeparators(path: string): string {
 }
 
 export function getTaskChangeSummary(
-  task: Pick<RobinDoneTaskMeta, "changeSummary"> | null | undefined,
-): RobinDoneTaskChangeSummary | null {
+  task: Pick<StepvokeTaskMeta, "changeSummary"> | null | undefined,
+): StepvokeTaskChangeSummary | null {
   if (!task?.changeSummary || task.changeSummary.files.length === 0) {
     return null;
   }
@@ -36,7 +36,7 @@ export function getTaskChangeSummary(
 }
 
 function formatTaskChangeStats(
-  summary: RobinDoneTaskChangeSummary,
+  summary: StepvokeTaskChangeSummary,
   intl: TaskChangeSummaryIntl,
 ): string {
   return intl.formatMessage(
@@ -50,7 +50,7 @@ function formatTaskChangeStats(
 
 export function formatTaskTitleWithChanges(
   title: string,
-  summary: RobinDoneTaskChangeSummary | null,
+  summary: StepvokeTaskChangeSummary | null,
   intl: TaskChangeSummaryIntl,
 ): string {
   if (!summary) {
@@ -84,7 +84,7 @@ export function toWorkspaceRelativePath(workspacePath: string, filePath: string)
 
 export function formatTaskChangedFileLabel(
   workspacePath: string,
-  file: RobinDoneTaskChangedFileSummary,
+  file: StepvokeTaskChangedFileSummary,
 ): string {
   const relativePath = toWorkspaceRelativePath(workspacePath, file.path);
   const statParts: string[] = [];
@@ -99,9 +99,9 @@ export function formatTaskChangedFileLabel(
 }
 
 export function buildPerTurnFileChangeMap(
-  fileChanges: readonly RobinDonePersistedFileChange[] | undefined,
-): Map<number, RobinDonePersistedFileChange> {
-  const result = new Map<number, RobinDonePersistedFileChange>();
+  fileChanges: readonly StepvokePersistedFileChange[] | undefined,
+): Map<number, StepvokePersistedFileChange> {
+  const result = new Map<number, StepvokePersistedFileChange>();
   if (!fileChanges || fileChanges.length === 0) {
     return result;
   }
@@ -118,8 +118,8 @@ export function buildPerTurnFileChangeMap(
 }
 
 export function buildTaskChangeSummary(
-  fileChanges: readonly RobinDonePersistedFileChange[] | undefined,
-): RobinDoneTaskChangeSummary | null {
+  fileChanges: readonly StepvokePersistedFileChange[] | undefined,
+): StepvokeTaskChangeSummary | null {
   if (!fileChanges || fileChanges.length === 0) {
     return null;
   }
@@ -152,7 +152,7 @@ export function buildTaskChangeSummary(
 
   let added = 0;
   let removed = 0;
-  const files: RobinDoneTaskChangedFileSummary[] = Array.from(changedFileMap.values())
+  const files: StepvokeTaskChangedFileSummary[] = Array.from(changedFileMap.values())
     .map((file) => {
       const fileStat = computeLineChangeStat(file.originalContent, file.finalContent);
       added += fileStat.added;
@@ -215,13 +215,13 @@ export function buildToolCallChangeSummary(
   turnIndex: number,
 ): {
   patchesByPath?: ReadonlyMap<string, string>;
-  summary: RobinDoneTaskChangeSummary | null;
+  summary: StepvokeTaskChangeSummary | null;
 } {
   if (message.role !== "assistant" || !message.toolCalls?.length) {
     return { summary: null };
   }
 
-  const filesByPath = new Map<string, RobinDoneTaskChangedFileSummary>();
+  const filesByPath = new Map<string, StepvokeTaskChangedFileSummary>();
   const patchesByPath = new Map<string, string>();
   for (const toolCall of message.toolCalls) {
     if (hasUnsuccessfulToolStatus(toolCall)) {
@@ -278,12 +278,12 @@ export function buildToolCallChangeSummary(
 
 export function buildTaskChangeSummaryFromToolCalls(
   messages: readonly TaskChatMessage[] | undefined,
-): RobinDoneTaskChangeSummary | null {
+): StepvokeTaskChangeSummary | null {
   if (!messages || messages.length === 0) {
     return null;
   }
 
-  const filesByPath = new Map<string, RobinDoneTaskChangedFileSummary>();
+  const filesByPath = new Map<string, StepvokeTaskChangedFileSummary>();
   for (let messageIndex = 0; messageIndex < messages.length; messageIndex++) {
     const message = messages[messageIndex]!;
     const turnIndex =
@@ -333,8 +333,8 @@ export function buildTaskChangeSummaryFromToolCalls(
 }
 
 export function buildTurnChangeSummary(
-  turn: RobinDonePersistedFileChange | null | undefined,
-): RobinDoneTaskChangeSummary | null {
+  turn: StepvokePersistedFileChange | null | undefined,
+): StepvokeTaskChangeSummary | null {
   if (!turn || turn.snapshots.length === 0) {
     return null;
   }
@@ -368,7 +368,7 @@ export function buildTurnChangeSummary(
 
   let added = 0;
   let removed = 0;
-  const files: RobinDoneTaskChangedFileSummary[] = Array.from(filesByPath.entries())
+  const files: StepvokeTaskChangedFileSummary[] = Array.from(filesByPath.entries())
     .map(([path, snapshot]) => {
       const fileStat = computeLineChangeStat(snapshot.beforeContent, snapshot.afterContent);
       added += fileStat.added;
@@ -396,9 +396,9 @@ export function buildTurnChangeSummary(
  * 用于在每条 assistant 消息下方显示该轮的文件改动。
  */
 export function buildPerTurnChangeSummaries(
-  fileChanges: readonly RobinDonePersistedFileChange[] | undefined,
-): Map<number, RobinDoneTaskChangeSummary> {
-  const result = new Map<number, RobinDoneTaskChangeSummary>();
+  fileChanges: readonly StepvokePersistedFileChange[] | undefined,
+): Map<number, StepvokeTaskChangeSummary> {
+  const result = new Map<number, StepvokeTaskChangeSummary>();
   if (!fileChanges || fileChanges.length === 0) {
     return result;
   }

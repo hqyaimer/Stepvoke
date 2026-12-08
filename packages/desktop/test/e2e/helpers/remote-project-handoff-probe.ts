@@ -1,6 +1,6 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@robindone/rpc";
-import { PlatformChannels, ServiceChannels } from "@robindone/shared";
-import type { RemoteProjectDirectory } from "@robindone/services";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@stepvoke/rpc";
+import { PlatformChannels, ServiceChannels } from "@stepvoke/shared";
+import type { RemoteProjectDirectory } from "@stepvoke/services";
 
 interface HandoffRpcProbe {
   ready: boolean;

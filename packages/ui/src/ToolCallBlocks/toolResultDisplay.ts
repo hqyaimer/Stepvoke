@@ -11,7 +11,7 @@ import {
   type ToolCallListWorkflowRunsDisplay,
   type ToolCallResumeWorkflowRunDisplay,
   type ToolCallSavedWorkflowListDisplay,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 
 export interface LocalAgentMessageToolResultDisplay {
   kind: "local_agent_message";

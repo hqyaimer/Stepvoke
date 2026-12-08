@@ -5,7 +5,7 @@
  */
 export const messageOriginModule = {
   id: "message-origin",
-  requires: ["shared", "robindone-cli"],
+  requires: ["shared", "stepvoke-cli"],
   provides: ["message-origin"],
   publicEntrypoints: ["index.ts", "contract.ts"],
 } as const;

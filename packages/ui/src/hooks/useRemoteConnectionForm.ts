@@ -5,8 +5,8 @@ import type {
   RemoteTarget,
   SSHConfigAliasOption,
   WSLDistro,
-} from "@robindone/shared";
-import { DEFAULT_REMOTE_ASSET_INSTALL_MODE } from "@robindone/shared";
+} from "@stepvoke/shared";
+import { DEFAULT_REMOTE_ASSET_INSTALL_MODE } from "@stepvoke/shared";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import {
   loadRemoteConnectionDockerOptions,

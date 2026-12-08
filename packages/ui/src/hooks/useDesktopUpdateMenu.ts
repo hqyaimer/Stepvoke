@@ -1,4 +1,4 @@
-import { DesktopCommandIds, type UpdateStatePayload } from "@robindone/shared";
+import { DesktopCommandIds, type UpdateStatePayload } from "@stepvoke/shared";
 import { useEffect, useState } from "react";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import {

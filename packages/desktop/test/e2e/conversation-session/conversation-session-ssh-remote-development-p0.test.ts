@@ -8,7 +8,7 @@ import {
   TID_WORKSPACE_FILE_TREE_REFRESH_BUTTON,
   TID_WORKSPACE_FILE_TREE_ROW,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { clearAppData, clickTestIdByDom, waitForTestIdByDom } from "../helpers/desktop-app.js";
 import { prepareV4ConversationE2E } from "../helpers/v4-conversation.js";
 import {
@@ -43,7 +43,7 @@ describe(`${CASE_MARKER}: SSH 远端开发基础能力 P0`, () => {
     // Bugfix：远端 E2E fixture 也必须落在专用隔离根目录，不能写入系统临时目录。
     fixturePath = posix.join(
       config.workspacePaths[0],
-      ".robindone-e2e",
+      ".stepvoke-e2e",
       `ssh-p0-dev-${Date.now()}`,
     );
     if (!isCaseFixturePath(fixturePath, config.workspacePaths[0])) {
@@ -58,8 +58,8 @@ describe(`${CASE_MARKER}: SSH 远端开发基础能力 P0`, () => {
         `cd '${fixturePath}'`,
         `printf '%s\\n' '${FILE_MARKER}' > README.txt`,
         "git init -q",
-        "git config user.email 'robindone-e2e@example.invalid'",
-        "git config user.name 'RobinDone E2E'",
+        "git config user.email 'stepvoke-e2e@example.invalid'",
+        "git config user.name 'Stepvoke E2E'",
         "git add README.txt",
         "git commit -qm 'test fixture baseline'",
       ].join(" && "),
@@ -281,7 +281,7 @@ async function waitForWorkspaceFileTreeRow(path: string): Promise<void> {
 
 function isCaseFixturePath(value: string, workspaceRoot: string): boolean {
   return (
-    posix.dirname(value) === posix.join(workspaceRoot, ".robindone-e2e") &&
+    posix.dirname(value) === posix.join(workspaceRoot, ".stepvoke-e2e") &&
     /^ssh-p0-dev-\d+$/u.test(posix.basename(value))
   );
 }

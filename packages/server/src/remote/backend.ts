@@ -1,4 +1,4 @@
-import type { IDisposable, Event } from "@robindone/rpc";
+import type { IDisposable, Event } from "@stepvoke/rpc";
 
 export interface RemoteEnvironment {
   platform: string; // "linux" | "darwin"

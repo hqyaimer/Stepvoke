@@ -1,8 +1,8 @@
-import type { IUsageStatsService } from "@robindone/services";
+import type { IUsageStatsService } from "@stepvoke/services";
 import type {
   CodingPlanResetOpportunityResult,
   CodingPlanResetScopeRequest,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 
 const STATUS_POLL_INTERVAL_MS = 5 * 60_000;

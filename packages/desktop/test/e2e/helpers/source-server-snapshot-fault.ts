@@ -1,5 +1,5 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@robindone/rpc";
-import { ISourceServerManagementService } from "@robindone/services";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@stepvoke/rpc";
+import { ISourceServerManagementService } from "@stepvoke/services";
 
 interface SnapshotFault {
   requests: number[][];

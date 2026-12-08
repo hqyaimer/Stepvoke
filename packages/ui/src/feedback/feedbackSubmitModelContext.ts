@@ -1,5 +1,5 @@
-import { decodeCustomModelValue } from "@robindone/shared";
-import type { RobinDoneConfigOption } from "@robindone/shared";
+import { decodeCustomModelValue } from "@stepvoke/shared";
+import type { StepvokeConfigOption } from "@stepvoke/shared";
 
 const FEEDBACK_MODEL_OPTIONS_PREVIEW_LIMIT = 12;
 
@@ -11,7 +11,7 @@ export interface FeedbackAgentModelContext {
 }
 
 export function readCurrentAgentModelContext(
-  configOptions?: readonly RobinDoneConfigOption[] | null,
+  configOptions?: readonly StepvokeConfigOption[] | null,
 ): FeedbackAgentModelContext {
   const modelOption = configOptions?.find(
     (option) => option.category === "model" && option.type === "select",

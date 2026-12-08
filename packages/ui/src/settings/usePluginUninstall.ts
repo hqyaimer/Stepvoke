@@ -1,20 +1,20 @@
 import { useCallback, useMemo, useState } from "react";
-import type { RobinDoneInstalledPluginSummary, RobinDonePluginInfo } from "@robindone/shared";
-import type { IPluginManagementService } from "@robindone/services";
+import type { StepvokeInstalledPluginSummary, StepvokePluginInfo } from "@stepvoke/shared";
+import type { IPluginManagementService } from "@stepvoke/services";
 import { usePluginManagementStore } from "@/store/pluginManagementStore.js";
 
 interface UsePluginUninstallInput {
   store?: typeof usePluginManagementStore;
   pluginService: IPluginManagementService;
-  installedPlugins: RobinDoneInstalledPluginSummary[];
-  plugins: RobinDonePluginInfo[];
+  installedPlugins: StepvokeInstalledPluginSummary[];
+  plugins: StepvokePluginInfo[];
   activeOperations: ReadonlyArray<{ id: string }>;
   // 卸载会让插件提供的技能/命令失效，调用方传入统一的「能力变更后刷新」收尾逻辑。
   onAfterUninstall: () => Promise<void>;
 }
 
 export interface PluginUninstallController {
-  pendingPlugin: RobinDonePluginInfo | RobinDoneInstalledPluginSummary | null;
+  pendingPlugin: StepvokePluginInfo | StepvokeInstalledPluginSummary | null;
   uninstalling: boolean;
   requestUninstall: (pluginId: string) => void;
   cancelUninstall: () => void;

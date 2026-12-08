@@ -6,14 +6,14 @@ import type {
   DataSyncImportResultItem,
   DataSyncListItem,
   HookDataSyncPayload,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   WORKSPACE_HOOK_EVENT_NAMES,
   workspaceHookMatcherConfigSchema,
   workspaceHooksConfigSchema,
   type WorkspaceHookDefinition,
   type WorkspaceHookEventName,
-} from "@robindone/shared/workspace-hook-discovery";
+} from "@stepvoke/shared/workspace-hook-discovery";
 import { readJsonObjectFileForUpdate, updateJsonObjectFile } from "#src/fs/atomicFileUtils.js";
 import { checkRemoteSyncDirectoryWriteAccess } from "#src/remote-sync/remoteSyncWriteAccess.js";
 import { resolveUserHomeDir } from "#src/subagents/subagentStorage.js";
@@ -35,9 +35,9 @@ interface HookEntry {
   index: number;
 }
 
-/** 只同步用户级 `~/.robindone/cli/config.json` 的 hooks；`~/.agents`、`~/.claude` 下的只读来源不读。 */
+/** 只同步用户级 `~/.stepvoke/cli/config.json` 的 hooks；`~/.agents`、`~/.claude` 下的只读来源不读。 */
 function userConfigPath(): string {
-  return join(resolveUserHomeDir(), ".robindone", "cli", "config.json");
+  return join(resolveUserHomeDir(), ".stepvoke", "cli", "config.json");
 }
 
 function sha256(value: string): string {

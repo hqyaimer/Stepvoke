@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { IServiceAccessor, ITerminalService } from "@robindone/services";
+import type { IServiceAccessor, ITerminalService } from "@stepvoke/services";
 import { TerminalSession } from "@/terminal/TerminalSession.js";
-import { RobinDoneIntlProvider } from "@/i18n/IntlProvider.js";
+import { StepvokeIntlProvider } from "@/i18n/IntlProvider.js";
 import "@/styles.css";
 
 const writes: string[] = [];
@@ -40,7 +40,7 @@ const onOpenBrowserUrl = () => {};
 function Fixture() {
   const [mounted, setMounted] = useState(true);
   return (
-    <RobinDoneIntlProvider initialLocale="zh-CN">
+    <StepvokeIntlProvider initialLocale="zh-CN">
       <button onClick={() => setMounted((value) => !value)}>Toggle</button>
       <button
         onClick={() => {
@@ -65,7 +65,7 @@ function Fixture() {
           />
         )}
       </div>
-    </RobinDoneIntlProvider>
+    </StepvokeIntlProvider>
   );
 }
 

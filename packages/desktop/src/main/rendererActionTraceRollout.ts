@@ -3,7 +3,7 @@ import {
   rendererActionTraceConfigSchema,
   rendererActionTraceGroupSchema,
   type RendererActionTraceConfigV1,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   createSingleFeatureRollout,
   type SingleFeatureRollout,

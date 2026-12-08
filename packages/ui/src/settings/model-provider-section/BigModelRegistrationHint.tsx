@@ -1,12 +1,12 @@
 import { Button } from "@/components/ui/button.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function BigModelRegistrationHint({
   onOpenRegistration,
 }: {
   onOpenRegistration?: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ui-base text-foreground-subtle">

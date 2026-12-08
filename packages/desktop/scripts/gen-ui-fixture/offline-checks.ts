@@ -14,8 +14,8 @@ export function installOfflineChecks() {
         callback({ cancel: true });
       },
     );
-    session.webRequest.onCompleted({ urls: ["robindone-sandbox://*/*"] }, (details) => {
-      if (details.url.includes("/__robindone__/vendor/")) localScripts.add(details.url);
+    session.webRequest.onCompleted({ urls: ["stepvoke-sandbox://*/*"] }, (details) => {
+      if (details.url.includes("/__stepvoke__/vendor/")) localScripts.add(details.url);
     });
   });
   return {

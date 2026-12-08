@@ -2,7 +2,7 @@
 /* off-peak 进程内 mock 网关。
    本地起 127.0.0.1 http 服务完整模拟 额度快照/取号/批量状态/结算/messages，
    真实 HTTP client 与 idle plan provider 的 baseURL 只需指到本网关 origin——生产代码路径
-   与联调完全一致，联调时删掉 ROBINDONE_OFFPEAK_MOCK 开关即可（tech-design §10 工序 3）。
+   与联调完全一致，联调时删掉 STEPVOKE_OFFPEAK_MOCK 开关即可（tech-design §10 工序 3）。
 
    ⚠ messages 端点在准入后把请求原样代理到 resolveUpstream() 指定的真实模型端点
    （通常是用户 coding plan 的 anthropic 兼容端点）——mock 模式下跑的是真模型、
@@ -65,7 +65,7 @@ interface MockTicket {
 }
 
 export function isOffPeakMockEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env["ROBINDONE_OFFPEAK_MOCK"] === "1";
+  return env["STEPVOKE_OFFPEAK_MOCK"] === "1";
 }
 
 /** 环境变量覆盖数值选项（真机演示用；测试直接传 options）。 */
@@ -76,7 +76,7 @@ function readEnvOptions(env: NodeJS.ProcessEnv): OffPeakMockGatewayOptions {
     const value = Number(raw);
     return Number.isFinite(value) && value >= 0 ? value : undefined;
   };
-  const scenarioValue = env["ROBINDONE_OFFPEAK_MOCK_SCENARIO"];
+  const scenarioValue = env["STEPVOKE_OFFPEAK_MOCK_SCENARIO"];
   const scenario =
     scenarioValue === "foreground-subagents" ||
     scenarioValue === "capture" ||
@@ -84,31 +84,31 @@ function readEnvOptions(env: NodeJS.ProcessEnv): OffPeakMockGatewayOptions {
       ? scenarioValue
       : undefined;
   return {
-    ...(num("ROBINDONE_OFFPEAK_MOCK_READY_DELAY_MS") !== undefined
-      ? { readyDelayMs: num("ROBINDONE_OFFPEAK_MOCK_READY_DELAY_MS") }
+    ...(num("STEPVOKE_OFFPEAK_MOCK_READY_DELAY_MS") !== undefined
+      ? { readyDelayMs: num("STEPVOKE_OFFPEAK_MOCK_READY_DELAY_MS") }
       : {}),
-    ...(num("ROBINDONE_OFFPEAK_MOCK_READY_TTL_MS") !== undefined
-      ? { readyTtlMs: num("ROBINDONE_OFFPEAK_MOCK_READY_TTL_MS") }
+    ...(num("STEPVOKE_OFFPEAK_MOCK_READY_TTL_MS") !== undefined
+      ? { readyTtlMs: num("STEPVOKE_OFFPEAK_MOCK_READY_TTL_MS") }
       : {}),
-    ...(num("ROBINDONE_OFFPEAK_MOCK_ACTIVE_MS") !== undefined
-      ? { activeMs: num("ROBINDONE_OFFPEAK_MOCK_ACTIVE_MS") }
+    ...(num("STEPVOKE_OFFPEAK_MOCK_ACTIVE_MS") !== undefined
+      ? { activeMs: num("STEPVOKE_OFFPEAK_MOCK_ACTIVE_MS") }
       : {}),
-    ...(num("ROBINDONE_OFFPEAK_MOCK_QUEUE_429_COUNT") !== undefined
-      ? { queue429Count: num("ROBINDONE_OFFPEAK_MOCK_QUEUE_429_COUNT") }
+    ...(num("STEPVOKE_OFFPEAK_MOCK_QUEUE_429_COUNT") !== undefined
+      ? { queue429Count: num("STEPVOKE_OFFPEAK_MOCK_QUEUE_429_COUNT") }
       : {}),
-    ...(num("ROBINDONE_OFFPEAK_MOCK_QUOTA_COUNT") !== undefined
-      ? { quotaExhaustedCount: num("ROBINDONE_OFFPEAK_MOCK_QUOTA_COUNT") }
+    ...(num("STEPVOKE_OFFPEAK_MOCK_QUOTA_COUNT") !== undefined
+      ? { quotaExhaustedCount: num("STEPVOKE_OFFPEAK_MOCK_QUOTA_COUNT") }
       : {}),
-    ...(num("ROBINDONE_OFFPEAK_MOCK_AVAILABILITY_BLOCK_MS") !== undefined
+    ...(num("STEPVOKE_OFFPEAK_MOCK_AVAILABILITY_BLOCK_MS") !== undefined
       ? {
-          availabilityBlockedMs: num("ROBINDONE_OFFPEAK_MOCK_AVAILABILITY_BLOCK_MS"),
+          availabilityBlockedMs: num("STEPVOKE_OFFPEAK_MOCK_AVAILABILITY_BLOCK_MS"),
         }
       : {}),
-    ...(num("ROBINDONE_OFFPEAK_MOCK_RETRY_AFTER_S") !== undefined
-      ? { retryAfterS: num("ROBINDONE_OFFPEAK_MOCK_RETRY_AFTER_S") }
+    ...(num("STEPVOKE_OFFPEAK_MOCK_RETRY_AFTER_S") !== undefined
+      ? { retryAfterS: num("STEPVOKE_OFFPEAK_MOCK_RETRY_AFTER_S") }
       : {}),
-    ...(num("ROBINDONE_OFFPEAK_MOCK_NEXT_POLL_S") !== undefined
-      ? { nextPollS: num("ROBINDONE_OFFPEAK_MOCK_NEXT_POLL_S") }
+    ...(num("STEPVOKE_OFFPEAK_MOCK_NEXT_POLL_S") !== undefined
+      ? { nextPollS: num("STEPVOKE_OFFPEAK_MOCK_NEXT_POLL_S") }
       : {}),
     ...(scenario ? { scenario } : {}),
   };
@@ -135,7 +135,7 @@ export interface OffPeakMockGatewayHandle {
   close: () => Promise<void>;
 }
 
-/** 固定端口（可用 ROBINDONE_OFFPEAK_MOCK_PORT 覆盖）：多窗口多 host 时共享同一份 mock 票据状态。 */
+/** 固定端口（可用 STEPVOKE_OFFPEAK_MOCK_PORT 覆盖）：多窗口多 host 时共享同一份 mock 票据状态。 */
 const DEFAULT_MOCK_PORT = 45_197;
 
 export async function startOffPeakMockGateway(
@@ -556,8 +556,8 @@ export async function startOffPeakMockGateway(
 
   const requestedPort =
     options?.port ??
-    (Number(process.env["ROBINDONE_OFFPEAK_MOCK_PORT"]) > 0
-      ? Number(process.env["ROBINDONE_OFFPEAK_MOCK_PORT"])
+    (Number(process.env["STEPVOKE_OFFPEAK_MOCK_PORT"]) > 0
+      ? Number(process.env["STEPVOKE_OFFPEAK_MOCK_PORT"])
       : DEFAULT_MOCK_PORT);
   try {
     await new Promise<void>((resolve, reject) => {

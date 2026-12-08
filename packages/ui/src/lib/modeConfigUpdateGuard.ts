@@ -1,4 +1,4 @@
-import { resolveWorkspaceStateKey } from "@/store/robindoneSessionStoreSelectors.js";
+import { resolveWorkspaceStateKey } from "@/store/stepvokeSessionStoreSelectors.js";
 
 interface PendingModeSwitchGuard {
   taskId: string;

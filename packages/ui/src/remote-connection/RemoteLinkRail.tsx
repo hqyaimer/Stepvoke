@@ -1,4 +1,4 @@
-import type { RemoteTarget } from "@robindone/shared";
+import type { RemoteTarget } from "@stepvoke/shared";
 
 export function formatRemoteLinkRailTarget(target: RemoteTarget): string {
   switch (target.kind) {

@@ -1,9 +1,9 @@
-import type { RobinDoneConfigOption } from "@robindone/shared";
-import type { SessionConfigState } from "@robindone/shared/robindone-protocol-v4";
-import { parseModelPickerValue } from "@/lib/robindoneSessionProjection.js";
+import type { StepvokeConfigOption } from "@stepvoke/shared";
+import type { SessionConfigState } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { parseModelPickerValue } from "@/lib/stepvokeSessionProjection.js";
 
 function resolveModelDisplayValue(
-  options: readonly RobinDoneConfigOption[],
+  options: readonly StepvokeConfigOption[],
   config: Pick<SessionConfigState, "provider" | "model">,
 ): string {
   const provider = config.provider.trim();
@@ -31,9 +31,9 @@ function resolveModelDisplayValue(
  * 目录项和候选列表保持原引用语义，仅替换 model/mode/thought 的 currentValue。
  */
 export function projectSessionConfigToTaskConfigOptions(
-  options: readonly RobinDoneConfigOption[],
+  options: readonly StepvokeConfigOption[],
   config: Pick<SessionConfigState, "provider" | "model" | "mode" | "thought">,
-): RobinDoneConfigOption[] {
+): StepvokeConfigOption[] {
   const modelValue = resolveModelDisplayValue(options, config);
   return options.map((option) => {
     if (option.type !== "select") {

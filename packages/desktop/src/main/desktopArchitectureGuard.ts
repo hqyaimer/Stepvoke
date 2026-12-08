@@ -1,9 +1,9 @@
 import type { BrowserWindow, NativeImage } from "electron";
 import {
-  DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
-  buildRobinDoneEndpointUrls,
+  DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
+  buildStepvokeEndpointUrls,
   type Locale,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface ArchitectureMismatch {
   /** 当前运行的二进制架构，例如 x64。 */
@@ -50,10 +50,10 @@ export function detectArchitectureMismatch(
 
 export function resolveArchitectureDownloadUrl(
   locale: Locale,
-  endpointOrigin = DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
+  endpointOrigin = DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
 ): string {
   // 与 changelog 等外链保持一致，按应用语言分流到官网下载页。
-  const origin = buildRobinDoneEndpointUrls(endpointOrigin).origin;
+  const origin = buildStepvokeEndpointUrls(endpointOrigin).origin;
   return locale === "zh-CN" ? `${origin}/cn` : `${origin}/en`;
 }
 

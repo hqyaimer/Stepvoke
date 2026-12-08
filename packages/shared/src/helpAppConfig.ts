@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { buildRobinDoneEndpointUrls } from "./robindoneEndpoint.js";
+import { buildStepvokeEndpointUrls } from "./stepvokeEndpoint.js";
 import { getCommunityUrlFromConfigs, getFeedbackUrlFromConfig } from "./remoteAppConfig.js";
 
 const helpConfigSchema = z.object({
@@ -24,7 +24,7 @@ export function buildHelpAppConfigUrl(
   version: string,
   platform?: string,
 ): string {
-  const url = new URL("/api/v1/client/configs", buildRobinDoneEndpointUrls(endpoint).origin);
+  const url = new URL("/api/v1/client/configs", buildStepvokeEndpointUrls(endpoint).origin);
   url.searchParams.set("app_version", version);
   if (platform) url.searchParams.set("platform", platform);
   return url.toString();

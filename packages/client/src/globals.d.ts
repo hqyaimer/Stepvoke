@@ -58,34 +58,34 @@ import type {
   UpdateCheckResultPayload,
   UpdateStatePayload,
   OpenInEditorOptions,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 /**
- * window.robindone 类型定义 —— 仅包含需要 main 进程参与的平台操作
+ * window.stepvoke 类型定义 —— 仅包含需要 main 进程参与的平台操作
  *
  * 凭据管理已迁移到 ICredentialService（通过 RPC），不再经过此接口。
  */
 declare global {
   interface Window {
     /** 插件 UI 沙箱 preload 命名空间；旧 preload 下为 undefined。 */
-    robindonePluginSandbox?: {
+    stepvokePluginSandbox?: {
       supportsRetainedMove?: boolean;
       setExecutionActive?(sandboxId: string, initId: number, active: boolean): Promise<void>;
       copyImage?(
-        input: import("@robindone/shared/mcp-apps").PluginSandboxCaptureRequest,
+        input: import("@stepvoke/shared/mcp-apps").PluginSandboxCaptureRequest,
       ): Promise<void>;
       getOwnerWebContentsId(): Promise<number>;
       disposeSandbox(sandboxId: string, initId?: number): Promise<void>;
       consumeUserGesture(sandboxId: string): Promise<boolean>;
     };
-    robindone: {
+    stepvoke: {
       connectRemote(
         options: RemoteTarget,
         requestId?: string,
         context?: {
           workspacePath: string;
           workspaceIdentity?: string;
-          connectTrigger?: import("@robindone/shared").RemoteWorkspaceConnectTrigger;
+          connectTrigger?: import("@stepvoke/shared").RemoteWorkspaceConnectTrigger;
         },
       ): Promise<{ success: boolean; error?: string; sessionId?: string }>;
       requestSourceSettingsAttachment?(sourceServerId: string): Promise<{ attachmentId: string }>;
@@ -100,7 +100,7 @@ declare global {
         remoteSessionId: string;
         workspacePath: string;
         workspaceIdentity?: string;
-      }): Promise<import("@robindone/shared").BindRemoteWorkspaceSessionContextIpcResult>;
+      }): Promise<import("@stepvoke/shared").BindRemoteWorkspaceSessionContextIpcResult>;
       /** 为当前 workspace 开启 Web 远程控制 */
       startWebRemoteControl(
         context: WebRemoteControlContext,
@@ -110,9 +110,9 @@ declare global {
       /** 查询当前窗口 Web 远程控制状态 */
       getWebRemoteControlStatus(): Promise<WebRemoteControlStatus>;
       /** 查询 LAN 局域网远控服务器状态（正身 docs/web-remote-control/lan-remote-control.md） */
-      getLanRemoteControlStatus?(): Promise<import("@robindone/shared").LanRemoteControlStatus>;
+      getLanRemoteControlStatus?(): Promise<import("@stepvoke/shared").LanRemoteControlStatus>;
       /** 轮换 LAN 远控配对码并返回刷新后的状态（旧收藏链接立即失效） */
-      rotateLanRemoteControlPairingCode?(): Promise<import("@robindone/shared").LanRemoteControlStatus>;
+      rotateLanRemoteControlPairingCode?(): Promise<import("@stepvoke/shared").LanRemoteControlStatus>;
       /** 订阅当前窗口 Web 远程控制状态变化 */
       onWebRemoteControlStatusChanged?(
         handler: (status: WebRemoteControlStatus) => void,
@@ -139,16 +139,16 @@ declare global {
       selectFiles?(): Promise<string[]>;
       /** 通过系统原生另存为对话框保存文件 */
       saveFile?(
-        payload: import("@robindone/shared").SaveFileRequest,
-      ): Promise<import("@robindone/shared").SaveFileResult>;
+        payload: import("@stepvoke/shared").SaveFileRequest,
+      ): Promise<import("@stepvoke/shared").SaveFileResult>;
       /** 将当前页面的 print 媒体版面导出为 PDF（Chromium 打印引擎，矢量文本） */
-      printPageToPdf?(): Promise<import("@robindone/shared").PrintPageToPdfResult>;
+      printPageToPdf?(): Promise<import("@stepvoke/shared").PrintPageToPdfResult>;
       /** 从系统拖拽/文件输入得到的 Web File 解析真实本地路径 */
       getPathForFile?(file: File): string | null;
       /** dwf 产物「作为文件打开」：把某一版的字节落成本机副本，返回其路径 */
       materializeWorkflowArtifactFile(
-        payload: import("@robindone/shared").MaterializeWorkflowArtifactFileRequest,
-      ): Promise<import("@robindone/shared").MaterializeWorkflowArtifactFileResult>;
+        payload: import("@stepvoke/shared").MaterializeWorkflowArtifactFileRequest,
+      ): Promise<import("@stepvoke/shared").MaterializeWorkflowArtifactFileResult>;
       /** 订阅当前窗口内远程连接过程日志，返回 disposer */
       onRemoteConnectionLog(handler: (entry: RemoteConnectionRuntimeLog) => void): () => void;
       /** 订阅远程 workspace session 关闭事件，返回 disposer */
@@ -179,7 +179,7 @@ declare global {
       syncAppSettings?(patch: Partial<AppSettings>): void;
       /** 查询关闭驻留托盘能力（Linux 置灰判断；spec：docs/desktop/linux-close-to-tray.md） */
       getCloseToTrayCapability?(): Promise<
-        import("@robindone/shared").DesktopCloseToTrayCapability
+        import("@stepvoke/shared").DesktopCloseToTrayCapability
       >;
       /** 注册 main 进程要求聚焦指定 workspace tab 的回调，返回 disposer */
       onFocusTab(handler: (path: string) => void): () => void;
@@ -276,7 +276,7 @@ declare global {
       openInFileManager(path: string): Promise<{ success: boolean; error?: string }>;
       /** 使用系统默认应用打开本地文件 */
       openExternalFile(path: string): Promise<{ success: boolean; error?: string }>;
-      /** 打开 RobinDone Computer Use 完整权限引导 */
+      /** 打开 Stepvoke Computer Use 完整权限引导 */
       openCuaPermissionOnboarding?(
         options?: OpenCuaPermissionOnboardingOptions,
       ): Promise<CuaAccessibilitySettingsResult>;
@@ -311,7 +311,7 @@ declare global {
       reportRendererHeapSample?(sample: RendererHeapSample): void;
       /** 触发任务状态对应的系统通知 */
       showTaskNotification(payload: TaskNotificationPayload): void;
-      /** 导出日志：打包 ~/.robindone/v2 及外部 agent 日志为 zip 并在 Finder 中显示 */
+      /** 导出日志：打包 ~/.stepvoke/v2 及外部 agent 日志为 zip 并在 Finder 中显示 */
       exportLogs(): Promise<{
         success: boolean;
         path?: string;
@@ -344,7 +344,7 @@ declare global {
       }): Promise<void>;
       /** 从自动发现的 Chrome Profile 一次性导入内置浏览器数据。 */
       importChromeBrowserData?(
-        options?: import("@robindone/shared").ChromeBrowserDataImportOptions,
+        options?: import("@stepvoke/shared").ChromeBrowserDataImportOptions,
       ): Promise<ChromeBrowserDataImportResult>;
       /** 清理内置浏览器缓存或全部站点数据。 */
       clearEmbeddedBrowserData?(mode: "cache" | "all"): Promise<EmbeddedBrowserDataClearResult>;

@@ -1,12 +1,12 @@
-import { Emitter } from "@robindone/rpc";
-import type { IRemoteBackend } from "@robindone/server/remote";
+import { Emitter } from "@stepvoke/rpc";
+import type { IRemoteBackend } from "@stepvoke/server/remote";
 import type {
   IPromptAttachmentTransferService,
   PromptAttachmentStageParams,
   PromptAttachmentStageResult,
   PromptAttachmentTransferProgress,
-} from "@robindone/services";
-import type { RobinDonePromptAttachment } from "@robindone/shared";
+} from "@stepvoke/services";
+import type { StepvokePromptAttachment } from "@stepvoke/shared";
 import {
   cleanupRemotePromptAttachment,
   cleanupStaleRemotePromptAttachments,
@@ -103,13 +103,13 @@ export function createRemotePromptAttachmentTransferService(
       try {
         if (previous) await cleanupRecord(params.operationId, previous);
         if (!isCurrent()) throw canceled();
-        const attachment: RobinDonePromptAttachment = {
+        const attachment: StepvokePromptAttachment = {
           kind: params.mime.startsWith("image/") ? "image" : "file",
           filename: params.fileName,
           localPath: params.localPath,
           mimeType: params.mime,
           sizeBytes: params.sizeBytes ?? 0,
-        } as RobinDonePromptAttachment;
+        } as StepvokePromptAttachment;
         const workspaceKey = params.workspaceIdentity?.trim() || params.workspacePath;
         const materialized = await materializeRemotePromptAttachments(
           {

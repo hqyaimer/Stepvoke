@@ -1,13 +1,13 @@
 import {
-  isRobinDoneAgentProvider,
+  isStepvokeAgentProvider,
   resolveModelProviderFamilySpecByProviderId,
-  robindoneProviderAccountAccessSchema,
-  type RobinDoneProviderAccountAccess,
-  type RobinDoneProvider,
-} from "@robindone/shared";
-import type { ModelSelectionView } from "@robindone/services";
+  stepvokeProviderAccountAccessSchema,
+  type StepvokeProviderAccountAccess,
+  type StepvokeProvider,
+} from "@stepvoke/shared";
+import type { ModelSelectionView } from "@stepvoke/services";
 import type { ModelSelectGroup } from "@/ModelConfigSelect.js";
-import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/robindoneCustomModelValue.js";
+import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/stepvokeCustomModelValue.js";
 import { shouldShowModelVisionBadge } from "@/lib/modelVisionBadge.js";
 
 export interface ModelProviderGroupLabelOptions {
@@ -22,16 +22,16 @@ export interface ModelProviderGroupLabelOptions {
 }
 
 function supportsRegistryApiFormat(
-  selectedProvider: RobinDoneProvider,
+  selectedProvider: StepvokeProvider,
   apiFormat: string | null | undefined,
 ): boolean {
   if (!apiFormat) return false;
-  // 仅剩 glm（RobinDone Agent）provider；三方 CLI 的 api format 差异已随 provider 下线。
-  return isRobinDoneAgentProvider(selectedProvider);
+  // 仅剩 glm（Stepvoke Agent）provider；三方 CLI 的 api format 差异已随 provider 下线。
+  return isStepvokeAgentProvider(selectedProvider);
 }
 
 export function buildRegistryModelSelectGroups(
-  selectedProvider: RobinDoneProvider,
+  selectedProvider: StepvokeProvider,
   view: ModelSelectionView,
   labels: ModelProviderGroupLabelOptions = {},
 ): ModelSelectGroup[] {
@@ -40,7 +40,7 @@ export function buildRegistryModelSelectGroups(
       return [];
     }
 
-    const accountAccess = robindoneProviderAccountAccessSchema.safeParse(provider.config.access);
+    const accountAccess = stepvokeProviderAccountAccessSchema.safeParse(provider.config.access);
     const accountPresentation = accountAccess.success
       ? getRegistryAccountProviderGroupPresentation(provider.providerId, accountAccess.data, labels)
       : null;
@@ -79,7 +79,7 @@ export function buildRegistryModelSelectGroups(
 
 function getRegistryAccountProviderGroupPresentation(
   providerId: string,
-  access: RobinDoneProviderAccountAccess,
+  access: StepvokeProviderAccountAccess,
   labels: ModelProviderGroupLabelOptions,
 ): Pick<ModelSelectGroup, "label" | "labelBadge"> {
   const familySpec = resolveModelProviderFamilySpecByProviderId(providerId);

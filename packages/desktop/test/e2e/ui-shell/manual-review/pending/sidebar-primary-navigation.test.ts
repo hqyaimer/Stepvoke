@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { TID_AUTOMATIONS_OPEN, TID_TASK_NEW_BUTTON } from "@robindone/shared/test-ids";
+import { TID_AUTOMATIONS_OPEN, TID_TASK_NEW_BUTTON } from "@stepvoke/shared/test-ids";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";
 
 describe("桌面侧栏主导航", () => {
@@ -47,7 +47,7 @@ describe("桌面侧栏主导航", () => {
         expect(await automation.getAttribute("aria-pressed")).toBe("false");
         await browser.saveScreenshot(
           join(
-            process.env.ROBINDONE_E2E_ARTIFACT_DIR!,
+            process.env.STEPVOKE_E2E_ARTIFACT_DIR!,
             `sidebar-navigation-${theme}-${locale}.png`,
           ),
         );

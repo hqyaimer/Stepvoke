@@ -1,7 +1,7 @@
-import type { IRemoteBackend } from "@robindone/server/remote/backend.js";
-import { buildRemoteArtifactDownloadCommand } from "@robindone/server/remote/remoteAssetInstaller.js";
-import { detectRemoteAssetTools } from "@robindone/server/remote/remoteAssetPreflight.js";
-import type { ServerReleaseAsset } from "@robindone/server/source-server/transportAdapter.js";
+import type { IRemoteBackend } from "@stepvoke/server/remote/backend.js";
+import { buildRemoteArtifactDownloadCommand } from "@stepvoke/server/remote/remoteAssetInstaller.js";
+import { detectRemoteAssetTools } from "@stepvoke/server/remote/remoteAssetPreflight.js";
+import type { ServerReleaseAsset } from "@stepvoke/server/source-server/transportAdapter.js";
 
 export async function buildSourceServerReleaseDownloadCommand(options: {
   backend: IRemoteBackend;

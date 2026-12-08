@@ -15,9 +15,9 @@ import {
   BUILTIN_MODEL_PROVIDER_IDS,
   isAutomationCreateLimitError,
   resolveWorkspaceKey,
-  type RobinDoneAutomation,
-  type RobinDoneOffPeakTask,
-} from "@robindone/shared";
+  type StepvokeAutomation,
+  type StepvokeOffPeakTask,
+} from "@stepvoke/shared";
 import {
   TID_AUTOMATION_ACTION_DELETE,
   TID_AUTOMATION_ACTION_TOGGLE,
@@ -27,7 +27,7 @@ import {
   TID_AUTOMATIONS_STATUS_FILTER,
   TID_OFFPEAK_CREATE_BUTTON,
   TID_OFFPEAK_TAB,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
 import {
   DropdownMenu,
@@ -41,7 +41,7 @@ import { toast as showToast, type ToastOptions } from "@/components/ui/toast.js"
 import { cn } from "@/components/lib/utils.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { AutomationScheduledTemplateIcon } from "@/settings/AutomationScheduledTemplateIcon.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useServices } from "@/hooks/useServices.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
@@ -192,7 +192,7 @@ function OffPeakCreateButton({
   greyTooltip?: string;
   onCreate: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   // disabled 按钮 pointer-events-none，tooltip 必须挂在外层可指针元素上。
   const button = (
     <Button
@@ -232,9 +232,9 @@ export interface AutomationDraft {
 type AutomationsView =
   | { mode: "list" }
   | { mode: "create"; draft: AutomationDraft | null }
-  | { mode: "edit"; automation: RobinDoneAutomation }
+  | { mode: "edit"; automation: StepvokeAutomation }
   | { mode: "offpeak-create"; draft?: OffPeakCreateDraft }
-  | { mode: "offpeak-edit"; task: RobinDoneOffPeakTask };
+  | { mode: "offpeak-edit"; task: StepvokeOffPeakTask };
 
 /** 主视图标签页：Scheduled 常驻，Idle-time 受灰度控制（D31）；不设 All 混排视图。 */
 export type AutomationsTab = "scheduled" | "idle";
@@ -314,13 +314,13 @@ function automationPromptSummary(prompt: string): string {
 }
 
 export function canRestartAutomation(
-  automation: Pick<RobinDoneAutomation, "lifecycleStatus">,
+  automation: Pick<StepvokeAutomation, "lifecycleStatus">,
 ): boolean {
   return automation.lifecycleStatus === "failed";
 }
 
 export function canToggleAutomation(
-  automation: Pick<RobinDoneAutomation, "lifecycleStatus">,
+  automation: Pick<StepvokeAutomation, "lifecycleStatus">,
 ): boolean {
   return automation.lifecycleStatus !== "completed" && automation.lifecycleStatus !== "failed";
 }
@@ -347,22 +347,22 @@ export function getAutomationCreateErrorToastId(error: unknown): string {
 }
 
 export function resolveAutomationDetailTarget(
-  automations: readonly RobinDoneAutomation[],
+  automations: readonly StepvokeAutomation[],
   automationId?: string | null,
-): RobinDoneAutomation | null {
+): StepvokeAutomation | null {
   const targetId = automationId?.trim();
   if (!targetId) return null;
   return automations.find((automation) => automation.automationId === targetId) ?? null;
 }
 
 export function resolveAutomationDetailNavigation(
-  automations: readonly RobinDoneAutomation[],
+  automations: readonly StepvokeAutomation[],
   automationId: string | null | undefined,
   listReady: boolean,
 ):
   | { status: "pending" }
   | { status: "missing" }
-  | { status: "found"; target: RobinDoneAutomation } {
+  | { status: "found"; target: StepvokeAutomation } {
   if (!automationId?.trim() || !listReady) return { status: "pending" };
   const target = resolveAutomationDetailTarget(automations, automationId);
   return target ? { status: "found", target } : { status: "missing" };
@@ -375,7 +375,7 @@ export function isOffPeakDetailNavigationId(automationId: string | null | undefi
 
 /** D49：闲时轮尾卡跳转的并行解析路径；与 cron 的 resolveAutomationDetailNavigation 对称。 */
 export function resolveOffPeakDetailNavigation(
-  tasks: readonly RobinDoneOffPeakTask[],
+  tasks: readonly StepvokeOffPeakTask[],
   offPeakTaskId: string | null | undefined,
   listReady: boolean,
   listError: string | null = null,
@@ -383,7 +383,7 @@ export function resolveOffPeakDetailNavigation(
   | { status: "pending" }
   | { status: "unavailable" }
   | { status: "missing" }
-  | { status: "found"; target: RobinDoneOffPeakTask } {
+  | { status: "found"; target: StepvokeOffPeakTask } {
   const targetId = offPeakTaskId?.trim();
   if (!targetId || !listReady) return { status: "pending" };
   // review：store.refresh 吞错保留旧列表；列表不可信时不能做 found/missing 终审。
@@ -393,15 +393,15 @@ export function resolveOffPeakDetailNavigation(
 }
 
 interface AutomationActionsMenuProps {
-  automation: RobinDoneAutomation;
+  automation: StepvokeAutomation;
   busy: boolean;
   canRestart: boolean;
   canToggle: boolean;
-  onRunNow: (automation: RobinDoneAutomation) => void;
-  onEdit: (automation: RobinDoneAutomation) => void;
-  onToggle: (automation: RobinDoneAutomation, enabled: boolean) => void;
-  onRestart: (automation: RobinDoneAutomation) => void;
-  onDelete: (automation: RobinDoneAutomation) => void;
+  onRunNow: (automation: StepvokeAutomation) => void;
+  onEdit: (automation: StepvokeAutomation) => void;
+  onToggle: (automation: StepvokeAutomation, enabled: boolean) => void;
+  onRestart: (automation: StepvokeAutomation) => void;
+  onDelete: (automation: StepvokeAutomation) => void;
 }
 
 function AutomationActionsMenu({
@@ -415,7 +415,7 @@ function AutomationActionsMenu({
   onRestart,
   onDelete,
 }: AutomationActionsMenuProps) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -512,7 +512,7 @@ function AutomationActionsMenu({
 
 /** 状态筛选命中 0 条时的占位；复用闲时空态卡的描边样式，文案与「还没有任务」区分开。 */
 function AutomationStatusFilterEmpty() {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <div className="rounded-[10px] border border-card-border px-3 py-3 text-ui-base text-foreground-subtle">
       {intl.formatMessage({ id: "automations.statusFilter.empty" })}
@@ -534,9 +534,9 @@ export function AutomationsSection({
   onOpenWorkflowConsumed,
   onOpenSession,
 }: AutomationsSectionProps) {
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const platform = usePlatform();
-  const { clientScenesService, offPeakTaskService, robindoneAgentService } = useServices();
+  const { clientScenesService, offPeakTaskService, stepvokeAgentService } = useServices();
   const confirmDialog = useConfirmDialog();
   const { openCodingPlanUpgrade } = useCodingPlanUpgradeDialog();
   const providerSettingsRead = useProviderSettingsView();
@@ -712,14 +712,14 @@ export function AutomationsSection({
     void initialize({
       workspacePath,
       workspaceIdentity,
-      agentService: robindoneAgentService,
+      agentService: stepvokeAgentService,
     }).then(() => {
       if (!disposed) setLoadedWorkspaceKey(workspaceKey);
     });
     return () => {
       disposed = true;
     };
-  }, [workspacePath, workspaceIdentity, robindoneAgentService, initialize]);
+  }, [workspacePath, workspaceIdentity, stepvokeAgentService, initialize]);
 
   useEffect(() => {
     const nextTab = resolveAutomationTabAfterOffPeakChange(tab, offPeakVisible);
@@ -813,7 +813,7 @@ export function AutomationsSection({
     setRefreshing(true);
     try {
       await Promise.all([
-        refresh(robindoneAgentService),
+        refresh(stepvokeAgentService),
         offPeakRefresh(offPeakTaskService),
         ...(offPeakGrayEnabled ? [offPeakRefreshCodingPlanSupport(offPeakTaskService)] : []),
       ]);
@@ -827,7 +827,7 @@ export function AutomationsSection({
     offPeakRefreshCodingPlanSupport,
     offPeakTaskService,
     refresh,
-    robindoneAgentService,
+    stepvokeAgentService,
   ]);
 
   // New task 页模板卡跳转过来：消费预填草稿 → 切 idle tab + 打开创建表单预填。
@@ -1029,7 +1029,7 @@ export function AutomationsSection({
         const ok = await updateAutomation(
           view.automation.automationId,
           input,
-          robindoneAgentService,
+          stepvokeAgentService,
         );
         if (!ok) {
           toast(
@@ -1052,7 +1052,7 @@ export function AutomationsSection({
           workspacePath: targetPath,
           workspaceIdentity: targetIdentity,
         },
-        robindoneAgentService,
+        stepvokeAgentService,
       );
       void reportAutomationCreateResult(platform, {
         automationId: created?.automationId,
@@ -1086,13 +1086,13 @@ export function AutomationsSection({
       showAutomationCreateLimitToast,
       updateAutomation,
       view,
-      robindoneAgentService,
+      stepvokeAgentService,
     ],
   );
 
   const handleToggle = useCallback(
-    async (automation: RobinDoneAutomation, enabled: boolean) => {
-      await setEnabled(automation.automationId, enabled, robindoneAgentService);
+    async (automation: StepvokeAutomation, enabled: boolean) => {
+      await setEnabled(automation.automationId, enabled, stepvokeAgentService);
       const message = useAutomationManagementStore.getState().error;
       if (message) toast(intl.formatMessage({ id: getAutomationActionErrorToastId("toggle") }));
       else {
@@ -1113,12 +1113,12 @@ export function AutomationsSection({
         setNow(Date.now());
       }
     },
-    [intl, setEnabled, robindoneAgentService],
+    [intl, setEnabled, stepvokeAgentService],
   );
 
   const handleRestart = useCallback(
-    async (automation: RobinDoneAutomation) => {
-      await restartAutomation(automation.automationId, robindoneAgentService);
+    async (automation: StepvokeAutomation) => {
+      await restartAutomation(automation.automationId, stepvokeAgentService);
       const message = useAutomationManagementStore.getState().error;
       if (message)
         toast(
@@ -1128,11 +1128,11 @@ export function AutomationsSection({
         );
       else setNow(Date.now());
     },
-    [intl, restartAutomation, robindoneAgentService],
+    [intl, restartAutomation, stepvokeAgentService],
   );
 
   const handleRunNow = useCallback(
-    async (automation: RobinDoneAutomation, source: "list" | "editor" = "list") => {
+    async (automation: StepvokeAutomation, source: "list" | "editor" = "list") => {
       logger.debug("[automations] 立即运行交互开始", {
         automationId: automation.automationId,
         source,
@@ -1143,14 +1143,14 @@ export function AutomationsSection({
         automation,
         providerSettingsView,
       });
-      const result = await runAutomationNow(automation.automationId, robindoneAgentService);
+      const result = await runAutomationNow(automation.automationId, stepvokeAgentService);
       logger.debug("[automations] 立即运行交互结束", {
         automationId: automation.automationId,
         source,
         result,
       });
       if (result === "queued") {
-        await loadRuns(automation.automationId, robindoneAgentService, true);
+        await loadRuns(automation.automationId, stepvokeAgentService, true);
         const latestSessionId = useAutomationManagementStore
           .getState()
           .runsCache[automation.automationId]?.runs?.find(
@@ -1195,12 +1195,12 @@ export function AutomationsSection({
       platform,
       providerSettingsView,
       runAutomationNow,
-      robindoneAgentService,
+      stepvokeAgentService,
     ],
   );
 
   const handleDelete = useCallback(
-    async (automation: RobinDoneAutomation, source: "list" | "editor" = "list") => {
+    async (automation: StepvokeAutomation, source: "list" | "editor" = "list") => {
       const confirmed = await confirmDialog({
         presentation: "automation-confirmation",
         title: intl.formatMessage({ id: "automations.delete.title" }),
@@ -1221,7 +1221,7 @@ export function AutomationsSection({
         automation,
         providerSettingsView,
       });
-      await deleteAutomation(automation.automationId, robindoneAgentService);
+      await deleteAutomation(automation.automationId, stepvokeAgentService);
       const message = useAutomationManagementStore.getState().error;
       if (message) toast(intl.formatMessage({ id: getAutomationActionErrorToastId("delete") }));
       // 若在编辑该任务的整页,删除后回列表。
@@ -1231,11 +1231,11 @@ export function AutomationsSection({
           : prev,
       );
     },
-    [confirmDialog, deleteAutomation, intl, platform, providerSettingsView, robindoneAgentService],
+    [confirmDialog, deleteAutomation, intl, platform, providerSettingsView, stepvokeAgentService],
   );
 
   const handleOffPeakOpenSession = useCallback(
-    (task: RobinDoneOffPeakTask) => {
+    (task: StepvokeOffPeakTask) => {
       if (!task.sessionId || !onOpenSession) return;
       onOpenSession({
         sessionId: task.sessionId,
@@ -1246,14 +1246,14 @@ export function AutomationsSection({
     [onOpenSession],
   );
 
-  const handleOffPeakOpen = useCallback((task: RobinDoneOffPeakTask) => {
+  const handleOffPeakOpen = useCallback((task: StepvokeOffPeakTask) => {
     // 有 session 的卡片主点击不能直接跳会话：会使 Settings/History
     // 无法稳定到达。卡片主路径始终进入任务详情，会话只保留为显式次级动作。
     setView({ mode: "offpeak-edit", task });
   }, []);
 
   const handleOffPeakCancel = useCallback(
-    async (task: RobinDoneOffPeakTask) => {
+    async (task: StepvokeOffPeakTask) => {
       const confirmed = await confirmDialog({
         title: intl.formatMessage({ id: "offPeak.cancel.title" }),
         description: intl.formatMessage(
@@ -1271,7 +1271,7 @@ export function AutomationsSection({
   );
 
   const handleOffPeakDelete = useCallback(
-    async (task: RobinDoneOffPeakTask) => {
+    async (task: StepvokeOffPeakTask) => {
       const confirmed = await confirmDialog({
         confirmVariant: "destructive",
         title: intl.formatMessage({ id: "offPeak.delete.title" }),
@@ -1292,7 +1292,7 @@ export function AutomationsSection({
   );
 
   const handleOffPeakDeleteHistory = useCallback(
-    async (task: RobinDoneOffPeakTask) => {
+    async (task: StepvokeOffPeakTask) => {
       await offPeakDeleteHistory(task.offPeakTaskId, offPeakTaskService);
       const message = useOffPeakTaskStore.getState().error;
       if (message) toast(message);
@@ -1440,11 +1440,11 @@ export function AutomationsSection({
           runsEntry={view.mode === "edit" ? runsCache[view.automation.automationId] : undefined}
           onLoadRuns={() => {
             if (view.mode === "edit")
-              void loadRuns(view.automation.automationId, robindoneAgentService, true);
+              void loadRuns(view.automation.automationId, stepvokeAgentService, true);
           }}
           onDeleteRun={(runId) => {
             if (view.mode === "edit") {
-              void deleteRun(view.automation.automationId, runId, robindoneAgentService);
+              void deleteRun(view.automation.automationId, runId, stepvokeAgentService);
             }
           }}
           onOpenSession={

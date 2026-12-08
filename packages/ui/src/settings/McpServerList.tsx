@@ -1,12 +1,12 @@
-import { type McpServerStatus, type RobinDoneMcpServer } from "@robindone/shared";
+import { type McpServerStatus, type StepvokeMcpServer } from "@stepvoke/shared";
 import {
   TID_MCP_OPEN_AUTHORIZATION_BUTTON,
   TID_MCP_SERVER_ROW,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { Button } from "@/components/ui/button.js";
 import { Switch } from "@/components/ui/switch.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { settingsResourceRowInteraction } from "@/settings/settingsResourceRowInteraction.js";
 import { SettingsScopeBadge } from "@/settings/SettingsScopeBadge.js";
@@ -68,18 +68,18 @@ function McpServerItem({
   onTrust,
   hideMetadata,
 }: {
-  server: RobinDoneMcpServer;
-  onEdit: (server: RobinDoneMcpServer) => void;
+  server: StepvokeMcpServer;
+  onEdit: (server: StepvokeMcpServer) => void;
   onToggle: (id: string, enabled: boolean) => void;
-  onOpenAuthorization?: (server: RobinDoneMcpServer) => void;
-  onTrust?: (server: RobinDoneMcpServer) => void;
+  onOpenAuthorization?: (server: StepvokeMcpServer) => void;
+  onTrust?: (server: StepvokeMcpServer) => void;
   hideMetadata: boolean;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const typeLabel = server.config.command
     ? "stdio"
     : (server.config.type ?? (server.config.url ? "http" : "?"));
-  const canEdit = !server.location || server.location.source === "robindone";
+  const canEdit = !server.location || server.location.source === "stepvoke";
   const canOpenAuthorization = Boolean(server.authorization?.authorizationUrl);
   const openAuthorizationLabel = intl.formatMessage({
     id: "settings.mcp.oauth.openAuthorization",
@@ -217,17 +217,17 @@ export function McpServerList({
   emptyDescription,
   hideMetadata = false,
 }: {
-  servers: RobinDoneMcpServer[];
+  servers: StepvokeMcpServer[];
   onCreate: () => void;
-  onEdit: (server: RobinDoneMcpServer) => void;
+  onEdit: (server: StepvokeMcpServer) => void;
   onToggle: (id: string, enabled: boolean) => void;
-  onOpenAuthorization?: (server: RobinDoneMcpServer) => void;
-  onTrust?: (server: RobinDoneMcpServer) => void;
+  onOpenAuthorization?: (server: StepvokeMcpServer) => void;
+  onTrust?: (server: StepvokeMcpServer) => void;
   emptyTitle: string;
   emptyDescription: string;
   hideMetadata?: boolean;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   if (servers.length === 0) {
     return (

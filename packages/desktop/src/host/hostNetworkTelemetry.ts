@@ -1,5 +1,5 @@
-import { HostResponseTypes } from "@robindone/shared";
-import { setNetworkTelemetrySink, type NetworkObservation } from "@robindone/rpc";
+import { HostResponseTypes } from "@stepvoke/shared";
+import { setNetworkTelemetrySink, type NetworkObservation } from "@stepvoke/rpc";
 
 interface HostNetworkTelemetryParentPort {
   postMessage(message: unknown): void;

@@ -1,6 +1,6 @@
-import type { Event } from "@robindone/rpc";
-import type { ConversationTelemetryFact } from "@robindone/shared/robindone-protocol-v4";
-import type { IRobinDoneAgentService } from "#src/robindone-agent/robindoneAgent.js";
+import type { Event } from "@stepvoke/rpc";
+import type { ConversationTelemetryFact } from "@stepvoke/shared/stepvoke-protocol-v4";
+import type { IStepvokeAgentService } from "#src/stepvoke-agent/stepvokeAgent.js";
 
 export interface ConversationTelemetryWorkspaceTarget {
   workspacePath: string;
@@ -16,12 +16,12 @@ export interface IConversationTelemetryService {
 }
 
 export function createConversationTelemetryService(
-  robindoneAgentService: Pick<IRobinDoneAgentService, "onDynamicConversationTelemetryFact">,
+  stepvokeAgentService: Pick<IStepvokeAgentService, "onDynamicConversationTelemetryFact">,
 ): IConversationTelemetryService {
   return {
     onFact: (target) =>
       // 带 workspace 参数的 RPC Event 必须使用 onDynamic* 命名，
       // 否则 ProxyChannel 会把它当普通 Event，并把 target 误当 listener。
-      robindoneAgentService.onDynamicConversationTelemetryFact(target),
+      stepvokeAgentService.onDynamicConversationTelemetryFact(target),
   };
 }

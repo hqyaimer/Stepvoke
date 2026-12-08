@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import type {
-  RobinDoneModelTrajectoryContentPart,
-  RobinDoneModelTrajectoryRecord,
-  RobinDoneModelTrajectoryUsage,
-} from "@robindone/services";
+  StepvokeModelTrajectoryContentPart,
+  StepvokeModelTrajectoryRecord,
+  StepvokeModelTrajectoryUsage,
+} from "@stepvoke/services";
 import { Badge } from "@/components/ui/badge.js";
 import { cn } from "@/components/lib/utils.js";
-import type { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
-type IntlShape = ReturnType<typeof useRobinDoneIntl>["intl"];
+type IntlShape = ReturnType<typeof useStepvokeIntl>["intl"];
 
 export function ContentPartView({
   part,
@@ -16,7 +16,7 @@ export function ContentPartView({
   sectionLabel,
   showToolHeader = true,
 }: {
-  part: RobinDoneModelTrajectoryContentPart;
+  part: StepvokeModelTrajectoryContentPart;
   intl: IntlShape;
   sectionLabel?: string;
   showToolHeader?: boolean;
@@ -164,7 +164,7 @@ export function UsageBadges({
   usage,
   intl,
 }: {
-  usage?: RobinDoneModelTrajectoryUsage;
+  usage?: StepvokeModelTrajectoryUsage;
   intl: IntlShape;
 }) {
   if (!usage) {
@@ -225,7 +225,7 @@ export function EmptyState({
   );
 }
 
-export function summarizeRecords(records: RobinDoneModelTrajectoryRecord[]): {
+export function summarizeRecords(records: StepvokeModelTrajectoryRecord[]): {
   totalTokens: number;
   models: string[];
 } {

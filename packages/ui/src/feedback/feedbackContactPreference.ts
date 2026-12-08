@@ -1,4 +1,4 @@
-const FEEDBACK_CONTACT_STORAGE_KEY = "robindone.feedback.contact";
+const FEEDBACK_CONTACT_STORAGE_KEY = "stepvoke.feedback.contact";
 
 function getStorage(): Storage | null {
   try {

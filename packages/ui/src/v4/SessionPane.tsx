@@ -3,7 +3,7 @@ import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useSessionRuntimeRestart } from "@/app-shell/useWorkspaceSessionReload.js";
 import { isRequestVerificationConfigNetworkError } from "@/request-security-edition/errors.js";
 import { useShallow } from "zustand/react/shallow";
-import { remoteHostIdFromWorkspaceIdentity } from "@robindone/shared";
+import { remoteHostIdFromWorkspaceIdentity } from "@stepvoke/shared";
 import { useRemoteConversationAvailable } from "@/v4/RemoteConversationAvailability.js";
 import {
   createRemoteWorkspaceDisconnectedError,
@@ -12,7 +12,7 @@ import {
 import { buildConversationShareItems } from "@/v4/conversationShareItems.js";
 import { resolveSelectionSideInheritedModel } from "@/lib/selectionSideInheritedModel.js";
 import { useStartPlanRecommendation } from "@/hooks/useStartPlanRecommendation.js";
-import type { SessionCreateSource } from "@robindone/shared";
+import type { SessionCreateSource } from "@stepvoke/shared";
 import { reportSessionCreate } from "@/lib/sessionCreateTelemetry.js";
 import { getLocalTtftObserver } from "@/v4/telemetry/local-ttft/contract.js";
 import { BotGroupDeliveryProvider } from "@/v4/BotGroupDeliveryAction.js";
@@ -36,10 +36,10 @@ import {
   isHighspeedProviderId,
   isMainAgentGroupId,
   isRemoteWorkspaceIdentity,
-  ROBINDONE_AGENT_PROVIDER,
+  STEPVOKE_AGENT_PROVIDER,
   workerGroupId,
-} from "@robindone/shared";
-import { TID_CHAT_EMPTY, TID_V4_SESSION_PANE, testId } from "@robindone/shared/test-ids";
+} from "@stepvoke/shared";
+import { TID_CHAT_EMPTY, TID_V4_SESSION_PANE, testId } from "@stepvoke/shared/test-ids";
 import type {
   ConversationShareAccessMode,
   GitChangeSourceId,
@@ -47,9 +47,9 @@ import type {
   HighspeedPrepareTurnResult,
   GitRepositorySummary,
   ModelSelection,
-  RobinDoneProvider,
-  RobinDoneTaskChangeSummary,
-} from "@robindone/shared";
+  StepvokeProvider,
+  StepvokeTaskChangeSummary,
+} from "@stepvoke/shared";
 import type {
   AttachmentRef,
   CommandAck,
@@ -60,7 +60,7 @@ import type {
   SessionErrorInfo,
   SessionModelTransition,
   V4ConversationFileChangesResult,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import { logger } from "@/logger.js";
 import {
   PluginUiSessionProvider,
@@ -73,16 +73,16 @@ import {
   resolveConversationSharePublishErrorMessageId,
   sanitizeConversationShareWarnings,
 } from "@/lib/conversationShareError.js";
-import { localizeConversationShareUrl } from "@robindone/shared";
+import { localizeConversationShareUrl } from "@stepvoke/shared";
 import type {
   ConversationShareAllowedArtifact,
   ConversationShareTurnPreflightResult,
   ImportedConversationShare,
-} from "@robindone/services";
+} from "@stepvoke/services";
 import { useCodingPlanBillingDiscountFromService } from "@/CodingPlanBillingDiscount.js";
 import { toast } from "@/components/ui/toast.js";
 import { cn } from "@/components/lib/utils.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { OpenAutomationsMain } from "@/lib/taskNavigationHistory.js";
@@ -149,16 +149,16 @@ import { useWorkflowRunJournalSummaries } from "@/hooks/useWorkflowRunJournalSum
 import { usePlanIdentitySnapshot } from "@/hooks/usePlanIdentitySnapshot.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { TASK_GROUP_COLOR_CLASS } from "@/project-sidebar/grouped/types.js";
-import type { TaskGroupColor as RobinDoneTaskGroupColor } from "@/project-sidebar/contract.js";
-import { selectGenUiModelContext } from "@robindone/shared/gen-ui";
+import type { TaskGroupColor as StepvokeTaskGroupColor } from "@/project-sidebar/contract.js";
+import { selectGenUiModelContext } from "@stepvoke/shared/gen-ui";
 import { useWorkspaceHomePath } from "@/hooks/useWorkspaceHomePath.js";
-import { prepareWorkspaceWithRobinDoneSessionService } from "@/hooks/useWorkspacePrepare.js";
+import { prepareWorkspaceWithStepvokeSessionService } from "@/hooks/useWorkspacePrepare.js";
 import {
   createCodingPlanFunnelContext,
   resolveCodingPlanEntryPlanState,
 } from "@/lib/codingPlanFunnelTelemetry.js";
-import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/robindoneCustomModelValue.js";
-import { parseModelPickerValue } from "@/lib/robindoneSessionProjection.js";
+import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/stepvokeCustomModelValue.js";
+import { parseModelPickerValue } from "@/lib/stepvokeSessionProjection.js";
 import { prepareComposerRecentReceipt } from "@/lib/composerRecent.js";
 import { useComposerClientNamespace } from "@/hooks/useServices.js";
 import {
@@ -185,8 +185,8 @@ import { projectSessionConfigToTaskConfigOptions } from "@/v4/composer/sessionCo
 import { useDraftRuntimeRebuildGate } from "@/v4/composer/useDraftRuntimeRebuildGate.js";
 import { useDraftModelReadinessGate } from "@/v4/composer/useDraftModelReadinessGate.js";
 import { useSettings } from "@/hooks/useSettingService.js";
-import { useRobinDoneStoreWithDefault } from "@/store/StoreProvider.js";
-import { useRobinDoneSessionStore } from "@/store/robindoneSessionStore.js";
+import { useStepvokeStoreWithDefault } from "@/store/StoreProvider.js";
+import { useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 import {
   DEFAULT_CONVERSATION_SHARE_ACCESS_MODE,
   DEFAULT_CONVERSATION_SHARE_DOCK_STATE,
@@ -324,7 +324,7 @@ import {
   hasChatLoadingBlockingActiveWork,
   hasChatLoadingBlockingInteraction,
 } from "@/v4/chatLoadingVisibility.js";
-import type { RobinDoneUiError } from "@/lib/robindoneUiError.js";
+import type { StepvokeUiError } from "@/lib/stepvokeUiError.js";
 import type { ChatErrorBannerModelConfigTarget } from "@/ChatErrorBanner.js";
 import { isProviderNotReadyError } from "@/lib/chatPrepareError.js";
 import { useOptionalCodingPlanUpgradeDialog } from "@/settings/CodingPlanUpgradeDialogProvider.js";
@@ -415,7 +415,7 @@ export interface SessionPaneProps {
   /** Prompt 模板埋点当前仅覆盖 Desktop；Web / 手机远控保留 UI 行为但不触发该事件。 */
   isDesktop?: boolean;
   compactForRemoteControl?: boolean;
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
   onSessionCreated?: (sessionId: string) => void;
   /** deleteSession：删除当前会话后回到 draft（shell 起新草稿）。 */
   onSessionDeleted?: () => void;
@@ -449,7 +449,7 @@ export interface SessionPaneProps {
   gitDirtyFileCount?: number;
   gitWorktreeReviewSourceId?: GitChangeSourceId | null;
   gitWorktreeChangeSummary?: { added: number; removed: number } | null;
-  activeTaskChangeSummary?: RobinDoneTaskChangeSummary | null;
+  activeTaskChangeSummary?: StepvokeTaskChangeSummary | null;
   summaryPanelVariantOverride?: ChatViewSummaryPanelVariant | null;
   onSummaryPanelVariantOverrideChange?: (variant: ChatViewSummaryPanelVariant | null) => void;
   onRefreshGit?: () => void;
@@ -508,7 +508,7 @@ const MAX_CONVERSATION_FILE_CHANGES_CACHE_ENTRIES = 20;
 function toComposerUiError(
   sessionId: string | null | undefined,
   error: SessionErrorInfo,
-): RobinDoneUiError {
+): StepvokeUiError {
   return {
     code: error.code,
     message: error.message,
@@ -606,10 +606,10 @@ export function shouldRestoreQueuedComposerFromAck(status: CommandAck["status"])
  * 半透明灰）；嵌入 pane 无服务 / 读取失败（remote 工作区）按空表渲染，徽章与块头
  * 回退中性图标。
  */
-function useAgentGroupColors(): ReadonlyMap<string, RobinDoneTaskGroupColor> {
+function useAgentGroupColors(): ReadonlyMap<string, StepvokeTaskGroupColor> {
   const services = useBaseWorkspaceServices();
   const [colorByGroupId, setColorByGroupId] = useState<
-    ReadonlyMap<string, RobinDoneTaskGroupColor>
+    ReadonlyMap<string, StepvokeTaskGroupColor>
   >(() => new Map());
   useEffect(() => {
     const service = services.taskGroupService;
@@ -619,7 +619,7 @@ function useAgentGroupColors(): ReadonlyMap<string, RobinDoneTaskGroupColor> {
       try {
         const structure = await service.read();
         if (cancelled) return;
-        const next = new Map<string, RobinDoneTaskGroupColor>();
+        const next = new Map<string, StepvokeTaskGroupColor>();
         for (const group of structure.groups) {
           next.set(group.id, group.color);
         }
@@ -767,21 +767,21 @@ export function SessionPane({
     highspeedCardService,
     modelSelectionService,
     usageStatsService,
-    robindoneSessionService,
-    robindoneTaskService,
+    stepvokeSessionService,
+    stepvokeTaskService,
   } = useServices();
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const slashCommands = useSlashCommands(workspacePath, workspaceIdentity);
   const baseWorkspaceServices = useBaseWorkspaceServices();
   const composerClientNamespace = useComposerClientNamespace();
-  const composerProjectId = useRobinDoneSessionStore(
+  const composerProjectId = useStepvokeSessionStore(
     (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).draftProjectId,
   );
   const newTaskComposerScope = useMemo(
     () => resolveComposerScope(composerProjectId, workspaceIdentity, composerClientNamespace),
     [composerProjectId, workspaceIdentity, composerClientNamespace],
   );
-  const composerDraftGeneration = useRobinDoneSessionStore(
+  const composerDraftGeneration = useStepvokeSessionStore(
     (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).draftFocusVersion,
   );
   const pendingAtEntry = useMemo(() => {
@@ -1257,7 +1257,7 @@ export function SessionPane({
     [fileChanges, sessionId, snapshot?.logEpoch],
   );
   const [dismissedErrorKeys, setDismissedErrorKeys] = useState<readonly string[]>([]);
-  const [sendSubmissionError, setSendSubmissionError] = useState<RobinDoneUiError | null>(null);
+  const [sendSubmissionError, setSendSubmissionError] = useState<StepvokeUiError | null>(null);
   const [paneLocalSummaryPanelVariantOverride, setPaneLocalSummaryPanelVariantOverride] =
     useState<ChatViewSummaryPanelVariant | null>(null);
   const [terminalSectionOpen, setTerminalSectionOpen] = useState(false);
@@ -1692,7 +1692,7 @@ export function SessionPane({
       }
     }
   }, [highspeedAutoShareClock, highspeedCardService, highspeedState, sessionId, snapshot]);
-  const workspaceConfigOptions = useRobinDoneSessionStore(
+  const workspaceConfigOptions = useStepvokeSessionStore(
     (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).configOptions,
   );
   useEffect(() => {
@@ -1708,7 +1708,7 @@ export function SessionPane({
     // Bug 原因：V4 session 配置只存在 ConversationSnapshot，legacy task 配置桶一直为空；
     // 用户从 custom model 会话新建任务时，startDraft 只能继承 workspace 默认模型。
     // 这里仅把权威配置叠到完整目录并按 task 缓存，不改变 session 或 workspace 事实源。
-    useRobinDoneSessionStore
+    useStepvokeSessionStore
       .getState()
       .setTaskConfigOptions(
         workspacePath,
@@ -1755,19 +1755,19 @@ export function SessionPane({
     // 生命周期边界，避免长时间 workbench 中 Set 随会话数增长。
     autoOpenedAssistantPptxKeysRef.current.clear();
   }, [sessionId, snapshot?.logEpoch, workspaceKey]);
-  const composerTextInsertRequest = useRobinDoneSessionStore(
+  const composerTextInsertRequest = useStepvokeSessionStore(
     (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).composerTextInsertRequest,
   );
-  const timelineBottomRequest = useRobinDoneSessionStore(
+  const timelineBottomRequest = useStepvokeSessionStore(
     (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).timelineBottomRequest,
   );
-  const draftRuntimeInvalidationVersion = useRobinDoneSessionStore(
+  const draftRuntimeInvalidationVersion = useStepvokeSessionStore(
     (store) =>
       store.getWorkspaceState(workspacePath, workspaceIdentity).draftRuntimeInvalidationVersion,
   );
   const handleExternalTextInsertApplied = useCallback(
     (requestId: number) => {
-      useRobinDoneSessionStore
+      useStepvokeSessionStore
         .getState()
         .clearComposerTextInsertRequest(workspacePath, requestId, workspaceIdentity);
     },
@@ -2013,7 +2013,7 @@ export function SessionPane({
     // Selection View。旧预热会话冻结了早期 fallback，即使最新 View 已包含当前账号连接，
     // Renderer 也会永久停在旧模型。未发送且无显式选择的草稿不是执行事实；View 更新时
     // 回收并按最新选择事实重建，已显式选择和正式会话仍保持冻结。
-    useRobinDoneSessionStore.getState().invalidateDraftRuntime(workspacePath, workspaceIdentity);
+    useStepvokeSessionStore.getState().invalidateDraftRuntime(workspacePath, workspaceIdentity);
   }, [draftConfigRef, modelSelectionView?.revision, sessionId, workspaceIdentity, workspacePath]);
   const recommendStartPlan = useStartPlanRecommendation(modelSelectionView);
   const createSubmissionFromComposer = useCallback(
@@ -2164,8 +2164,8 @@ export function SessionPane({
 
   // 注入模式对齐 PermissionDialog：theme/codePreviewSettings 在宿主取 store，
   // 经稳定引用的 rowContext 下发给 memo 行组件（MessageResponse/ToolCallBlocks）。
-  const theme = useRobinDoneStoreWithDefault((state) => state.theme, "system");
-  const codePreviewSettings = useRobinDoneStoreWithDefault(
+  const theme = useStepvokeStoreWithDefault((state) => state.theme, "system");
+  const codePreviewSettings = useStepvokeStoreWithDefault(
     (state) => state.codePreviewSettings,
     DEFAULT_CODE_PREVIEW_SETTINGS,
   );
@@ -2288,7 +2288,7 @@ export function SessionPane({
         type === "createSession"
           ? creationProjectId !== undefined
             ? creationProjectId
-            : useRobinDoneSessionStore
+            : useStepvokeSessionStore
                 .getState()
                 .getWorkspaceState(workspacePath, workspaceIdentity).draftProjectId
           : undefined;
@@ -2316,12 +2316,12 @@ export function SessionPane({
               taskGroupId:
                 creationTaskGroupId !== undefined
                   ? creationTaskGroupId
-                  : useRobinDoneSessionStore
+                  : useStepvokeSessionStore
                       .getState()
                       .getWorkspaceState(workspacePath, workspaceIdentity).draftTaskGroupId,
               sessionCreateSource:
                 sessionCreateSource ??
-                useRobinDoneSessionStore
+                useStepvokeSessionStore
                   .getState()
                   .getWorkspaceState(workspacePath, workspaceIdentity).draftCreateSource,
             }
@@ -2333,12 +2333,12 @@ export function SessionPane({
                       projectId: recentScope.projectId,
                       taskGroupId:
                         creationTaskGroupId ??
-                        useRobinDoneSessionStore
+                        useStepvokeSessionStore
                           .getState()
                           .getWorkspaceState(workspacePath, workspaceIdentity).draftTaskGroupId,
                       sessionCreateSource:
                         sessionCreateSource ??
-                        useRobinDoneSessionStore
+                        useStepvokeSessionStore
                           .getState()
                           .getWorkspaceState(workspacePath, workspaceIdentity).draftCreateSource,
                     }
@@ -2836,7 +2836,7 @@ export function SessionPane({
         let replacesChildSessionId: string | undefined;
         if (targetChildSessionId) {
           try {
-            await robindoneSessionService.readSession({
+            await stepvokeSessionService.readSession({
               workspacePath,
               ...(workspaceIdentity ? { workspaceIdentity } : {}),
               sessionId: targetChildSessionId,
@@ -2914,7 +2914,7 @@ export function SessionPane({
       workspaceIdentity,
       workspaceKey,
       workspacePath,
-      robindoneSessionService,
+      stepvokeSessionService,
     ],
   );
 
@@ -3138,7 +3138,7 @@ export function SessionPane({
   );
 
   /**
-   * 「让 RobinDone 帮我提炼保存」那条用户消息的发送口（docs/dynamic-workflow/transcript-and-notifications.md
+   * 「让 Stepvoke 帮我提炼保存」那条用户消息的发送口（docs/dynamic-workflow/transcript-and-notifications.md
    * 「The message the lead sends」）：与中枢的「提升为全局」同一条先例——GUI 写、自动发、用户不再确认。
    *
    * 经 ref 转一手而不是直接引 `handleSendText`：后者定义在本文件更下面，而 rowContext 的 memo
@@ -3149,7 +3149,7 @@ export function SessionPane({
     const send = sendTextRef.current;
     if (send === null) throw new Error("send path not mounted");
     const result = await send(text);
-    // 被挡下（会话忙着确认别的、队列暂停待确认）就不是「已交给 RobinDone」：抛回弹层，让它留在原处。
+    // 被挡下（会话忙着确认别的、队列暂停待确认）就不是「已交给 Stepvoke」：抛回弹层，让它留在原处。
     if (result !== "sent") throw new Error(`workflow save request not sent: ${result}`);
   }, []);
 
@@ -3169,7 +3169,7 @@ export function SessionPane({
             { name: conversationSender.name?.trim() || "—" },
           )
         : intl.formatMessage({ id: "chat.sender.master" });
-    let color: RobinDoneTaskGroupColor | undefined;
+    let color: StepvokeTaskGroupColor | undefined;
     if (conversationSender.kind === "worker") {
       color =
         conversationSender.workerId != null && conversationSender.workerId.trim().length > 0
@@ -3409,7 +3409,7 @@ export function SessionPane({
     prewarmBinding,
   ]);
   const openPluginUi = useOpenPluginUi();
-  const pluginUiOpenRequest = useRobinDoneSessionStore(
+  const pluginUiOpenRequest = useStepvokeSessionStore(
     (store) => store.getWorkspaceState(workspacePath, workspaceIdentity).pluginUiOpenRequest,
   );
   useEffect(() => {
@@ -3421,7 +3421,7 @@ export function SessionPane({
       readOnly
     )
       return;
-    const store = useRobinDoneSessionStore.getState();
+    const store = useStepvokeSessionStore.getState();
     // 请求归属原草稿代际；StrictMode 重放与配置变化不能让旧请求打开新会话。
     if (
       store.getWorkspaceState(workspacePath, workspaceIdentity).pluginUiOpenRequest !==
@@ -3722,7 +3722,7 @@ export function SessionPane({
   const readGroupedDraftId = useCallback(
     () =>
       String(
-        useRobinDoneSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+        useStepvokeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
           .draftFocusVersion,
       ),
     [workspacePath, workspaceIdentity],
@@ -4155,7 +4155,7 @@ export function SessionPane({
 
   const dispatchSendText = useCallback(
     (text: string, options?: ConversationComposerSendOptions) => {
-      const createSource = useRobinDoneSessionStore
+      const createSource = useStepvokeSessionStore
         .getState()
         .getWorkspaceState(workspacePath, workspaceIdentity).draftCreateSource;
       const submissionOptions = {
@@ -4167,7 +4167,7 @@ export function SessionPane({
       const highspeedOrigin = captureHighspeedPaneOrigin();
       const taskGroupId =
         sessionId === null
-          ? useRobinDoneSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+          ? useStepvokeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
               .draftTaskGroupId
           : undefined;
       // followupMode 仍通过 Session CAS 同步；模型和模式已封装进 Submission，不再
@@ -4240,7 +4240,7 @@ export function SessionPane({
         setSendSubmissionError({
           code:
             getRemoteConnectionFailureCode(error) ??
-            (runtimeModelUnavailable ? "ROBINDONE_RUNTIME_MODEL_UNAVAILABLE" : "SEND_FAILED"),
+            (runtimeModelUnavailable ? "STEPVOKE_RUNTIME_MODEL_UNAVAILABLE" : "SEND_FAILED"),
           message: runtimeModelUnavailable
             ? detail
             : intl.formatMessage({ id: "chat.error.sendFailed" }),
@@ -4308,7 +4308,7 @@ export function SessionPane({
       newText: string,
       attachments?: readonly AttachmentRef[],
       workspaceMode: "preserve" | "rewind" = "preserve",
-      conversationQuotes?: import("@robindone/shared").ConversationSelectionText[],
+      conversationQuotes?: import("@stepvoke/shared").ConversationSelectionText[],
     ) => {
       const current = snapshotRef.current;
       if (!sessionId || current === null) return false;
@@ -4760,7 +4760,7 @@ export function SessionPane({
       if (!decoded?.providerId) {
         return;
       }
-      const displayProvider = provider ?? ROBINDONE_AGENT_PROVIDER;
+      const displayProvider = provider ?? STEPVOKE_AGENT_PROVIDER;
       let modelValue = value;
       if (!decoded.modelName) {
         const fallbackModel =
@@ -4783,7 +4783,7 @@ export function SessionPane({
         provider: modelSelection.providerId,
         model: modelSelection.modelId,
       });
-      const store = useRobinDoneSessionStore.getState();
+      const store = useStepvokeSessionStore.getState();
       store.setModelSelectionResolution(
         workspacePath,
         {
@@ -4802,18 +4802,18 @@ export function SessionPane({
       });
 
       try {
-        await robindoneTaskService.restartWorkspaceProcess({
+        await stepvokeTaskService.restartWorkspaceProcess({
           workspacePath,
           workspaceIdentity,
           provider: displayProvider,
           bumpRuntimeEpoch: true,
         });
 
-        const prepareResult = await prepareWorkspaceWithRobinDoneSessionService({
+        const prepareResult = await prepareWorkspaceWithStepvokeSessionService({
           workspacePath,
           workspaceIdentity,
           provider: displayProvider,
-          robindoneSessionService,
+          stepvokeSessionService,
         });
         handleDraftSelectModel(modelSelection.providerId, modelSelection.modelId);
         store.setConfigOptions(workspacePath, prepareResult.configOptions ?? [], workspaceIdentity);
@@ -4843,8 +4843,8 @@ export function SessionPane({
       showModelChangeNotice,
       workspaceIdentity,
       workspacePath,
-      robindoneSessionService,
-      robindoneTaskService,
+      stepvokeSessionService,
+      stepvokeTaskService,
     ],
   );
 
@@ -4978,10 +4978,10 @@ export function SessionPane({
       )
         return;
       try {
-        await robindoneTaskService.restartWorkspaceProcess({
+        await stepvokeTaskService.restartWorkspaceProcess({
           workspacePath,
           workspaceIdentity,
-          provider: provider ?? ROBINDONE_AGENT_PROVIDER,
+          provider: provider ?? STEPVOKE_AGENT_PROVIDER,
           bumpRuntimeEpoch: true,
         });
         await lease?.store.retry();
@@ -4995,7 +4995,7 @@ export function SessionPane({
     state.lifecycle?.state,
     confirmLifecycleRecovery,
     intl,
-    robindoneTaskService,
+    stepvokeTaskService,
     workspacePath,
     workspaceIdentity,
     provider,
@@ -5164,7 +5164,7 @@ export function SessionPane({
       scrollToBottom();
       secondFrame = window.requestAnimationFrame(() => {
         if (!scrollToBottom()) return;
-        useRobinDoneSessionStore
+        useStepvokeSessionStore
           .getState()
           .clearTimelineBottomRequest(
             workspacePath,
@@ -5989,7 +5989,7 @@ export function SessionPane({
     ) : null
   ) : (
     <>
-      {/* RobinDone(2026-11-22): [hide-upstream-account] 隐藏「套餐额度横幅」——1005/3008 等额度错误码只来自上游
+      {/* Stepvoke(2026-11-22): [hide-upstream-account] 隐藏「套餐额度横幅」——1005/3008 等额度错误码只来自上游
           Coding Plan 账号（无登录不会出现），升级弹窗 Provider 也已摘除。恢复时取消本段注释
       {quotaBanner.state.visible &&
       !quotaBanner.dismissed &&
@@ -6009,7 +6009,7 @@ export function SessionPane({
         />
       ) : null}
       */}
-      {/* RobinDone(2026-11-22): [hide-upstream-account] 隐藏结束 */}
+      {/* Stepvoke(2026-11-22): [hide-upstream-account] 隐藏结束 */}
       {recoverableCommand ? (
         <PendingCommandRecoveryBanner
           entry={recoverableCommand}
@@ -6324,7 +6324,7 @@ export function SessionPane({
                   backgroundScrollLocked={false}
                   headerSlot={
                     // unsupportedRowCount 也要开这个门：整份副本的行都被本 build 跳过时
-                    // rows 为空，但只读块必须留下来显示「需要更新 RobinDone」，不能整块消失。
+                    // rows 为空，但只读块必须留下来显示「需要更新 Stepvoke」，不能整块消失。
                     importedShare &&
                     (importedShare.rows.length > 0 || importedShare.unsupportedRowCount > 0) ? (
                       <ConversationShareImportNotice

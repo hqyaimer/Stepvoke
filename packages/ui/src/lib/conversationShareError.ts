@@ -1,8 +1,8 @@
-import type { ConversationShareFailureIssue } from "@robindone/services";
+import type { ConversationShareFailureIssue } from "@stepvoke/services";
 import {
   conversationShareRejectionSchema,
   type ConversationShareRejection,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface ConversationShareErrorDetails {
   name: string;

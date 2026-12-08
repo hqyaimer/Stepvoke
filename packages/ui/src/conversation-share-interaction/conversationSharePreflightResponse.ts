@@ -2,7 +2,7 @@ import type {
   ConversationSharePreflightResult,
   ConversationShareTurnPreflightResult,
 } from "@/conversation-share-interaction/contract.js";
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { logger } from "@/logger.js";
 import {
   getConversationShareErrorDetails,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BotContextState } from "@robindone/shared";
+import type { BotContextState } from "@stepvoke/shared";
 import { useServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 

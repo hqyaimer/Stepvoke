@@ -1,5 +1,5 @@
-import type { IPluginManagementService } from "@robindone/services";
-import type { RobinDonePluginScope } from "@robindone/shared";
+import type { IPluginManagementService } from "@stepvoke/services";
+import type { StepvokePluginScope } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import {
   buildWorkspaceKey,
@@ -19,7 +19,7 @@ function buildToggleRequestKey(input: {
   workspacePath: string;
   workspaceIdentity: string | null;
   authorityKey: string | null;
-  configScope: RobinDonePluginScope | null;
+  configScope: StepvokePluginScope | null;
   pluginId: string;
 }): string {
   const workspaceKey = buildWorkspaceKey(
@@ -36,7 +36,7 @@ export async function setPluginEnabledOptimistically(
   pluginId: string,
   enabled: boolean,
   pluginService: IPluginManagementService,
-  scope: RobinDonePluginScope = "user",
+  scope: StepvokePluginScope = "user",
 ): Promise<boolean> {
   const { workspacePath, workspaceIdentity, authorityKey, configScope } = get();
   if (!workspacePath) return false;

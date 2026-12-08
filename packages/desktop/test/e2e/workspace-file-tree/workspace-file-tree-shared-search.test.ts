@@ -5,7 +5,7 @@ import {
   TID_WORKSPACE_FILE_TREE_PANEL,
   TID_WORKSPACE_FILE_TREE_ROW,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,

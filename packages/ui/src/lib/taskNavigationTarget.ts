@@ -1,12 +1,12 @@
-import type { RobinDoneTaskMeta } from "@robindone/shared";
+import type { StepvokeTaskMeta } from "@stepvoke/shared";
 import type { TaskNavEntry } from "@/lib/taskNavigationHistory.js";
 import type { TaskEntityKey } from "@/lib/taskQueryCache.js";
 import { buildTaskEntityKey } from "@/lib/taskQueryCache.js";
 
 export function taskNavigationTargetExists(params: {
   entry: TaskNavEntry;
-  visibleTasks: readonly Pick<RobinDoneTaskMeta, "taskId">[];
-  taskMetaByEntityKey: Record<TaskEntityKey, RobinDoneTaskMeta>;
+  visibleTasks: readonly Pick<StepvokeTaskMeta, "taskId">[];
+  taskMetaByEntityKey: Record<TaskEntityKey, StepvokeTaskMeta>;
 }): boolean {
   if (params.visibleTasks.some((task) => task.taskId === params.entry.taskId)) {
     return true;

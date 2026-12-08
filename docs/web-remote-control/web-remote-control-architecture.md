@@ -2,7 +2,7 @@
 
 本文描述当前有效实现。旧的仓库内 relay、窗口 control socket、bridge token、HTTP bootstrap API 已移除，不再作为兼容路径。
 
-> **RobinDone LAN 模式（2026-11-29）**：本项目新增局域网远控模式——桌面进程自带本地 mini-relay 与手机页静态托管，手机经局域网直连，不经外部 relay 与账号体系。协议面与本文 V2 契约一致，差异与装配规则见 [LAN 局域网远控](./lan-remote-control.md)。本文其余章节描述的云端链路在 RobinDone 中作为上游基线保留。
+> **Stepvoke LAN 模式（2026-11-29）**：本项目新增局域网远控模式——桌面进程自带本地 mini-relay 与手机页静态托管，手机经局域网直连，不经外部 relay 与账号体系。协议面与本文 V2 契约一致，差异与装配规则见 [LAN 局域网远控](./lan-remote-control.md)。本文其余章节描述的云端链路在 Stepvoke 中作为上游基线保留。
 
 ## 产品概览
 

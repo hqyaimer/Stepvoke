@@ -1,9 +1,9 @@
-import type { RobinDoneStreamEvent, RobinDoneTaskRuntimeStatus } from "@robindone/shared";
+import type { StepvokeStreamEvent, StepvokeTaskRuntimeStatus } from "@stepvoke/shared";
 import type { TaskChatMessage } from "@/lib/taskChatMessageTypes.js";
-import { hasRunningRobinDoneTimeline } from "@/lib/robindoneTimelineRuntime.js";
+import { hasRunningStepvokeTimeline } from "@/lib/stepvokeTimelineRuntime.js";
 
 type TaskStreamMirrorBatchEvent = Extract<
-  RobinDoneStreamEvent,
+  StepvokeStreamEvent,
   { type: "task_stream_mirror_batch" }
 >;
 type TaskStreamMirrorOp = TaskStreamMirrorBatchEvent["ops"][number];
@@ -22,7 +22,7 @@ export function shouldMarkMainActiveFromStreamMirrorOps(
   });
 }
 
-export function shouldMarkMainActiveFromStreamEvent(event: RobinDoneStreamEvent): boolean {
+export function shouldMarkMainActiveFromStreamEvent(event: StepvokeStreamEvent): boolean {
   switch (event.type) {
     case "task_run_started":
     case "goal_iteration_started":
@@ -58,19 +58,19 @@ function isTaskChatTimelineMessage(message: TaskChatMessage): boolean {
   );
 }
 
-function isTaskRuntimeBusy(taskStatus: RobinDoneTaskRuntimeStatus): boolean {
+function isTaskRuntimeBusy(taskStatus: StepvokeTaskRuntimeStatus): boolean {
   return taskStatus === "creating" || taskStatus === "restoring" || taskStatus === "streaming";
 }
 
 export function hasForegroundActivityFromMessages(messages: readonly TaskChatMessage[]): boolean {
-  return hasForegroundStreamingAssistantMessage(messages) || hasRunningRobinDoneTimeline(messages);
+  return hasForegroundStreamingAssistantMessage(messages) || hasRunningStepvokeTimeline(messages);
 }
 
 export function isMainActivityRuntimeBusy(params: {
   currentStatus?: "idle" | "submitting" | "streaming" | "error";
   runtimeState?: {
     activeInputId?: unknown;
-    status: RobinDoneTaskRuntimeStatus;
+    status: StepvokeTaskRuntimeStatus;
   } | null;
   isMainActive: boolean;
   hasForegroundActivity?: boolean;
@@ -95,7 +95,7 @@ export function isMainActivityRuntimeBusy(params: {
 
 function isMainAgentStreamEvent(
   event: Extract<
-    RobinDoneStreamEvent,
+    StepvokeStreamEvent,
     { type: "agent_message_chunk" | "agent_thought_chunk" | "tool_call" | "tool_call_update" }
   >,
 ): boolean {

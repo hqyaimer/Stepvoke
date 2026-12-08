@@ -1,5 +1,5 @@
 import { MessageResponse } from "@/components/ai-elements/message.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import type { ToolCallBlockRenderContext } from "../shared.js";
 import { formatAgentMessage } from "./agentHelpers.js";
 
@@ -20,7 +20,7 @@ export function AgentPromptSection({
   onOpenFileLink?: ToolCallBlockRenderContext["onOpenFileLink"];
   onOpenBrowserUrl?: ToolCallBlockRenderContext["onOpenBrowserUrl"];
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const promptLabel = formatAgentMessage(intl, "chat.toolCall.agent.prompt", "Prompt");
 
   return (

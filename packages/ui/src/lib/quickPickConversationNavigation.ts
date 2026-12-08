@@ -1,4 +1,4 @@
-import type { RobinDoneTaskMeta } from "@robindone/shared";
+import type { StepvokeTaskMeta } from "@stepvoke/shared";
 import type { CachedTaskListResult, TaskEntityKey } from "@/lib/taskQueryCache.js";
 import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 
@@ -32,7 +32,7 @@ export function selectQuickPickConversationTaskIds(params: {
   workspacePath: string;
   workspaceIdentity?: string;
   resultsByQueryKey: Record<string, CachedTaskListResult>;
-  taskMetaByEntityKey: Record<TaskEntityKey, RobinDoneTaskMeta>;
+  taskMetaByEntityKey: Record<TaskEntityKey, StepvokeTaskMeta>;
   fallbackTaskIds: readonly string[];
 }): string[] {
   const workspaceKey = buildTaskWorkspaceKey(params.workspacePath, params.workspaceIdentity);
@@ -76,7 +76,7 @@ export function selectQuickPickConversationTaskIds(params: {
     }
   }
 
-  // quickpick 的上/下一个任务以前只读 robindoneSessionStore.taskListCache。
+  // quickpick 的上/下一个任务以前只读 stepvokeSessionStore.taskListCache。
   // 任务列表迁到 task query cache 后，旧缓存可能为空或顺序过期；只有新缓存还没到时才走旧路径兜底。
   return [...params.fallbackTaskIds];
 }

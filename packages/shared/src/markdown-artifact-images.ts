@@ -1,7 +1,19 @@
-const ARTIFACT_IMAGE_RENDER_PREFIX = "/__robindone_artifact_image__/";
+// 改名读兼容（specs/rename-stepvoke-migration.md §4.2）：markdown 正文里的 artifact 图片引用随消息
+// 落盘，历史代品牌写的是旧 scheme；正则与解码都从 artifact-uri.ts 的代际链派生——漏认旧代的
+// 后果是存量会话里的图片全部渲染成裂图。
+import { ARTIFACT_URI_PREFIXES, isArtifactUri } from "./artifact-uri.js";
+
+const ARTIFACT_IMAGE_RENDER_PREFIX = "/__stepvoke_artifact_image__/";
 const FENCE_PATTERN = /^( {0,3})(`{3,}|~{3,})(.*)$/u;
-const ARTIFACT_IMAGE_PATTERN =
-  /!\[[^\]\n]*\]\(\s*(?:<)?(robindone-artifact:\/\/[^\s)>]+)(?:>)?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/gu;
+const ARTIFACT_SCHEME_ALTERNATION = ARTIFACT_URI_PREFIXES.map(escapeRegExp).join("|");
+const ARTIFACT_IMAGE_PATTERN = new RegExp(
+  String.raw`!\[[^\]\n]*\]\(\s*(?:<)?((?:${ARTIFACT_SCHEME_ALTERNATION})[^\s)>]+)(?:>)?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`,
+  "gu",
+);
+
+function escapeRegExp(value: string): string {
+  return value.replaceAll(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
 
 function mapOutsideMarkdownFences(markdown: string, transform: (line: string) => string): string {
   let activeMarker: "`" | "~" | null = null;
@@ -51,7 +63,7 @@ export function decodeMarkdownArtifactImageSource(source: string): string | null
   if (!source.startsWith(ARTIFACT_IMAGE_RENDER_PREFIX)) return null;
   try {
     const ref = decodeURIComponent(source.slice(ARTIFACT_IMAGE_RENDER_PREFIX.length));
-    return ref.startsWith("robindone-artifact://") ? ref : null;
+    return isArtifactUri(ref) ? ref : null;
   } catch {
     return null;
   }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { parseTriggerSessionKey } from "@robindone/shared";
-import type { TriggerEntry, TriggerRouting } from "@robindone/shared";
+import { parseTriggerSessionKey } from "@stepvoke/shared";
+import type { TriggerEntry, TriggerRouting } from "@stepvoke/shared";
 import type { TriggerEvent, TriggerEventBatch } from "./contract.js";
 
 /**

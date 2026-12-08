@@ -1,4 +1,4 @@
-import type { BotProvider, RobinDoneStreamEvent } from "@robindone/shared";
+import type { BotProvider, StepvokeStreamEvent } from "@stepvoke/shared";
 import {
   createBotsServiceHarness,
   createFeishuConfig,
@@ -72,13 +72,13 @@ describe("BOT-E2E-PS-01 private task output subscription", () => {
           type: "task_run_started",
           startedAt: Date.now(),
           inputOrigin,
-        } as RobinDoneStreamEvent);
-        await emit({ ...base, type: "agent_message_chunk", content: id } as RobinDoneStreamEvent);
+        } as StepvokeStreamEvent);
+        await emit({ ...base, type: "agent_message_chunk", content: id } as StepvokeStreamEvent);
         await emit({
           ...base,
           type: "task_complete",
           stopReason: "end_turn",
-        } as RobinDoneStreamEvent);
+        } as StepvokeStreamEvent);
       };
       await run("IM_REPLY", "desktop");
       await run("DESKTOP_REPLY", "desktop");

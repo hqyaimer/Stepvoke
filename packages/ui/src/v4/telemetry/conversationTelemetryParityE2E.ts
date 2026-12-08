@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- 测试桥只负责把统一的 19 个场景输入翻译成 V4 live fact，集中映射便于隐私审计。 */
-import type { IPlatformService } from "@robindone/shared";
-import type { ConversationTelemetryFact } from "@robindone/shared/robindone-protocol-v4";
+import type { IPlatformService } from "@stepvoke/shared";
+import type { ConversationTelemetryFact } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { reportAppTelemetryEvent } from "@/lib/appTelemetry.js";
 import {
   getConversationTelemetryParityScenario,
@@ -33,7 +33,7 @@ export interface ConversationTelemetryParityScenarioResult {
 
 declare global {
   interface Window {
-    __robindoneConversationTelemetryParityE2E?: {
+    __stepvokeConversationTelemetryParityE2E?: {
       variant: "current" | "legacy";
       run(caseId: string): Promise<ConversationTelemetryParityScenarioResult>;
     };
@@ -52,10 +52,10 @@ export function installConversationTelemetryParityE2EBridge(input: {
     variant: "current" as const,
     run: (caseId: string) => runCurrentScenario(input.platform, caseId),
   };
-  window.__robindoneConversationTelemetryParityE2E = bridge;
+  window.__stepvokeConversationTelemetryParityE2E = bridge;
   return () => {
-    if (window.__robindoneConversationTelemetryParityE2E === bridge) {
-      delete window.__robindoneConversationTelemetryParityE2E;
+    if (window.__stepvokeConversationTelemetryParityE2E === bridge) {
+      delete window.__stepvokeConversationTelemetryParityE2E;
     }
   };
 }

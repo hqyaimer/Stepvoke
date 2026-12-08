@@ -1,15 +1,15 @@
-import type { RobinDoneAutomationBotDeliveryTarget } from "@robindone/shared";
+import type { StepvokeAutomationBotDeliveryTarget } from "@stepvoke/shared";
 
 interface CronBotDeliveryRepo {
   getBotDeliveryTarget(
     automationId: string,
     workspaceKey?: string,
-  ): Promise<RobinDoneAutomationBotDeliveryTarget | undefined>;
+  ): Promise<StepvokeAutomationBotDeliveryTarget | undefined>;
 }
 
 interface CronBotDeliveryService {
   watchAutomationRun(params: {
-    target: RobinDoneAutomationBotDeliveryTarget;
+    target: StepvokeAutomationBotDeliveryTarget;
     runId?: string;
     taskId: string;
     workspacePath: string;

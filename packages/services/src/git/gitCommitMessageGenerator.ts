@@ -3,8 +3,8 @@ import type {
   GitDiffResult,
   GitFileChange,
   Locale,
-  RobinDoneWorkspaceGenerateTextParams,
-} from "@robindone/shared";
+  StepvokeWorkspaceGenerateTextParams,
+} from "@stepvoke/shared";
 import type { ServiceLogger } from "#src/logger/serviceLogger.js";
 
 const MAX_PROMPT_FILES = 20;
@@ -24,17 +24,17 @@ export interface GitCommitMessageCurrentModelProvider {
   readCurrentModel(params: {
     workspacePath: string;
     workspaceIdentity?: string;
-  }): Promise<RobinDoneWorkspaceGenerateTextParams["selection"] | null>;
+  }): Promise<StepvokeWorkspaceGenerateTextParams["selection"] | null>;
 }
 
 export interface GitCommitMessageTextGenerator {
   generateText(params: {
     workspacePath: string;
     workspaceIdentity?: string;
-    selection: RobinDoneWorkspaceGenerateTextParams["selection"];
+    selection: StepvokeWorkspaceGenerateTextParams["selection"];
     prompt: string;
     querySource: string;
-  }): Promise<{ text: string; selection: RobinDoneWorkspaceGenerateTextParams["selection"] }>;
+  }): Promise<{ text: string; selection: StepvokeWorkspaceGenerateTextParams["selection"] }>;
 }
 
 export interface GitCommitMessageGeneratorOptions {
@@ -120,7 +120,7 @@ export class GitCommitMessageGenerator {
   private async resolveCurrentModel(params: {
     workspacePath: string;
     workspaceIdentity?: string;
-  }): Promise<RobinDoneWorkspaceGenerateTextParams["selection"]> {
+  }): Promise<StepvokeWorkspaceGenerateTextParams["selection"]> {
     const currentModel = await this.options.currentModelProvider.readCurrentModel({
       workspacePath: params.workspacePath,
       workspaceIdentity: params.workspaceIdentity,
@@ -147,7 +147,7 @@ export class GitCommitMessageGenerator {
   private async complete(params: {
     workspacePath: string;
     workspaceIdentity?: string;
-    selection: RobinDoneWorkspaceGenerateTextParams["selection"];
+    selection: StepvokeWorkspaceGenerateTextParams["selection"];
     prompt: string;
   }): Promise<string> {
     try {

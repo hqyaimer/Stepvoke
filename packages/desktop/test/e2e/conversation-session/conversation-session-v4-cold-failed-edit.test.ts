@@ -6,7 +6,7 @@ import {
   TID_V4_EDIT_SUBMIT,
   TID_V4_ROW,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import {
   clearAppData,
   clickTestIdByDom,

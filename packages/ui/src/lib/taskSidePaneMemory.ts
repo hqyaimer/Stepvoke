@@ -1,4 +1,4 @@
-import type { GitChangeSourceId } from "@robindone/shared";
+import type { GitChangeSourceId } from "@stepvoke/shared";
 import type { SidePaneFullViewState } from "@/side-pane-full-view/contract.js";
 import {
   normalizeWorkspaceSidePaneState,

@@ -7,19 +7,19 @@ import {
   type RefObject,
 } from "react";
 import {
-  robindoneProviderRuntimeHeadersErrorCode,
-  type RobinDoneApiRetryStatus,
-  type RobinDoneConfigOption,
-  type RobinDoneConfigSelectValue,
-  type RobinDoneProvider,
-} from "@robindone/shared";
+  stepvokeProviderRuntimeHeadersErrorCode,
+  type StepvokeApiRetryStatus,
+  type StepvokeConfigOption,
+  type StepvokeConfigSelectValue,
+  type StepvokeProvider,
+} from "@stepvoke/shared";
 import {
   TID_CHAT_MODE_SELECT_ITEM,
   TID_CHAT_MODE_SELECT_TRIGGER,
   TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM,
   TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import {
   Select,
@@ -33,7 +33,7 @@ import {
   shouldRestoreChatInputFocusAfterPickerClose,
 } from "@/lib/pickerFocus.js";
 import { cn } from "@/components/lib/utils.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import {
   ChevronDownIcon,
@@ -44,8 +44,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  ROBINDONE_MODE_OPTION_DESCRIPTION_IDS,
-  ROBINDONE_MODE_OPTION_LABEL_IDS,
+  STEPVOKE_MODE_OPTION_DESCRIPTION_IDS,
+  STEPVOKE_MODE_OPTION_LABEL_IDS,
 } from "./display-help.js";
 import { RollingToolbarLabel } from "@/chat-input-toolbar/RollingToolbarLabel.js";
 
@@ -62,7 +62,7 @@ type ConfigSelectTriggerVariant = ComponentProps<typeof SelectTrigger>["variant"
  * 系统事件误当成用户选择（如 Automations 编辑页仅打开详情就被标记未保存修改）。
  * 用户只能点到已渲染的 option，值域外的选择回调一律丢弃。 */
 export function isConfigSelectValueInOptions(
-  option: RobinDoneConfigOption,
+  option: StepvokeConfigOption,
   value: string,
 ): boolean {
   return option.options?.some((entry) => String(entry.value) === value) ?? false;
@@ -77,7 +77,7 @@ const HIGH_PERMISSION_MODE_VALUES = new Set([
   "yolo",
 ]);
 
-function getConfigSelectTriggerTestId(option: RobinDoneConfigOption): string | undefined {
+function getConfigSelectTriggerTestId(option: StepvokeConfigOption): string | undefined {
   if (option.category === "thought_level") {
     return TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER;
   }
@@ -90,8 +90,8 @@ function getConfigSelectTriggerTestId(option: RobinDoneConfigOption): string | u
 }
 
 function getConfigSelectItemTestId(
-  option: RobinDoneConfigOption,
-  entry: RobinDoneConfigSelectValue,
+  option: StepvokeConfigOption,
+  entry: StepvokeConfigSelectValue,
 ): string | undefined {
   if (option.category === "thought_level") {
     return testId(TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM, entry.value);
@@ -127,8 +127,8 @@ export function ChatApiRetryStatus({
   intl,
   locale,
 }: {
-  apiRetry: RobinDoneApiRetryStatus | null;
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"];
+  apiRetry: StepvokeApiRetryStatus | null;
+  intl: ReturnType<typeof useStepvokeIntl>["intl"];
   locale: string;
 }) {
   const retryLabel = useMemo(() => {
@@ -136,14 +136,14 @@ export function ChatApiRetryStatus({
       return null;
     }
 
-    // 当前 RobinDone Agent 只会推送某一刻的 retryDelayMs 快照，不会每秒递减。
+    // 当前 Stepvoke Agent 只会推送某一刻的 retryDelayMs 快照，不会每秒递减。
     // 继续把这个值渲染成“X 秒后继续”会给用户造成倒计时在卡住的错觉。
     // 这里先收敛成稳定的重试状态文案，只展示第几次重试。
     const formatter = new Intl.NumberFormat(locale);
     return intl.formatMessage(
       {
         id:
-          apiRetry.error === robindoneProviderRuntimeHeadersErrorCode.configNetwork
+          apiRetry.error === stepvokeProviderRuntimeHeadersErrorCode.configNetwork
             ? "chat.configReadRetryStatus"
             : "chat.apiRetryStatus",
       },
@@ -176,9 +176,9 @@ export function ChatApiRetryStatus({
 }
 
 export function getModeOptionDisplayLabel(
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"],
-  provider: RobinDoneProvider | undefined,
-  entry: Pick<RobinDoneConfigSelectValue, "name" | "value">,
+  intl: ReturnType<typeof useStepvokeIntl>["intl"],
+  provider: StepvokeProvider | undefined,
+  entry: Pick<StepvokeConfigSelectValue, "name" | "value">,
 ): string {
   const labelMessageId = getModeOptionLabelMessageId(provider, entry);
   if (!labelMessageId) {
@@ -189,32 +189,32 @@ export function getModeOptionDisplayLabel(
 }
 
 export function getModeOptionLabelMessageId(
-  provider: RobinDoneProvider | undefined,
-  entry: Pick<RobinDoneConfigSelectValue, "value">,
+  provider: StepvokeProvider | undefined,
+  entry: Pick<StepvokeConfigSelectValue, "value">,
 ): string | null {
   if (!provider) {
     return null;
   }
 
-  return ROBINDONE_MODE_OPTION_LABEL_IDS[provider]?.[entry.value] ?? null;
+  return STEPVOKE_MODE_OPTION_LABEL_IDS[provider]?.[entry.value] ?? null;
 }
 
 export function getModeOptionDescriptionMessageId(
-  provider: RobinDoneProvider | undefined,
-  entry: Pick<RobinDoneConfigSelectValue, "value">,
+  provider: StepvokeProvider | undefined,
+  entry: Pick<StepvokeConfigSelectValue, "value">,
 ): string | null {
   if (!provider) {
     return null;
   }
 
-  return ROBINDONE_MODE_OPTION_DESCRIPTION_IDS[provider]?.[entry.value] ?? null;
+  return STEPVOKE_MODE_OPTION_DESCRIPTION_IDS[provider]?.[entry.value] ?? null;
 }
 
 export function getConfigOptionEntryLabel(
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"],
-  provider: RobinDoneProvider | undefined,
-  option: RobinDoneConfigOption,
-  entry: RobinDoneConfigSelectValue,
+  intl: ReturnType<typeof useStepvokeIntl>["intl"],
+  provider: StepvokeProvider | undefined,
+  option: StepvokeConfigOption,
+  entry: StepvokeConfigSelectValue,
 ): string {
   if (option.category === "mode") {
     return getModeOptionDisplayLabel(intl, provider, entry);
@@ -224,10 +224,10 @@ export function getConfigOptionEntryLabel(
 }
 
 export function getConfigOptionEntryDescription(
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"],
-  provider: RobinDoneProvider | undefined,
-  option: RobinDoneConfigOption,
-  entry: RobinDoneConfigSelectValue,
+  intl: ReturnType<typeof useStepvokeIntl>["intl"],
+  provider: StepvokeProvider | undefined,
+  option: StepvokeConfigOption,
+  entry: StepvokeConfigSelectValue,
 ): string | undefined {
   if (option.category !== "mode") {
     return entry.description;
@@ -282,7 +282,7 @@ export function ConfigSelect({
   provider,
   restoreFocusSelector = '[data-testid="chat-input"]',
 }: {
-  option: RobinDoneConfigOption;
+  option: StepvokeConfigOption;
   onValueChange: (value: string) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -296,10 +296,10 @@ export function ConfigSelect({
   triggerSize?: ConfigSelectTriggerSize;
   leadingIcon?: LucideIcon;
   labelVisibilityClassName?: string;
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
   restoreFocusSelector?: string | null;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   // 注意：handleContentKeyDown 必须在 early return 之前调用。
   // 之前 `if (option.type !== "select" ...) return null` 写在 useCallback 之前，

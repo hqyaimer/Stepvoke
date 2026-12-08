@@ -7,7 +7,7 @@ import {
   type DatabaseStartupState,
   type DatabaseMigrationFacts,
   type StartupDiskSummary,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 type Report = (
   phase: DatabaseStartupState["phase"],

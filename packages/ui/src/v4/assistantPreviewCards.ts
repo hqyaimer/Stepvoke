@@ -1,4 +1,4 @@
-import type { AssistantTextRow } from "@robindone/shared/robindone-protocol-v4";
+import type { AssistantTextRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 import {
   buildAssistantPreviewCards,
   type AssistantPreviewCard,

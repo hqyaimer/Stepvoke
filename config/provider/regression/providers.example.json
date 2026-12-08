@@ -1,5 +1,5 @@
 {
-  "builtinFile": "../robindone-builtin.json",
+  "builtinFile": "../stepvoke-builtin.json",
   "providerRules": [
     {
       "providerId": "test-minimax-api",

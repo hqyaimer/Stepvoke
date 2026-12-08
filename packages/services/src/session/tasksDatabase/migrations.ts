@@ -6,14 +6,22 @@ import { PROGRESS_SCHEMA_SQL } from "#src/ops-panel/migration-v10.js";
 import { OPS_PANEL_WORK_ITEMS_SCHEMA_SQL } from "#src/ops-panel/migration-v12.js";
 import { PROJECT_ENV_SCHEMA_SQL } from "#src/project-env/migration-v13.js";
 import {
+  BRAND_GROUP_PREFIX_RENAME_V2_CHECKSUM_INPUT,
+  renameBrandGroupPrefixesV2,
+} from "#src/task-groups/migration-v14.js";
+import {
   BRAND_GROUP_PREFIX_RENAME_CHECKSUM_INPUT,
   renameBrandGroupPrefixes,
 } from "#src/task-groups/migration-v11.js";
 import { basename, dirname, join } from "node:path";
 import { createHash } from "node:crypto";
-import { databaseMigrationIdSchema, type DatabaseMigrationFacts } from "@robindone/shared";
+import { databaseMigrationIdSchema, type DatabaseMigrationFacts } from "@stepvoke/shared";
 import type { DatabaseSync } from "node:sqlite";
-import { sqliteMigrations, type SqliteMigration } from "@robindone/shared/sqlite-migrations";
+import {
+  brandMigrationChecksumVariants,
+  sqliteMigrations,
+  type SqliteMigration,
+} from "@stepvoke/shared/sqlite-migrations";
 import {
   AUTOMATION_SCHEMA,
   OFF_PEAK_SCHEMA,
@@ -129,7 +137,7 @@ const definitions = [
     apply: (db: DatabaseSync) => db.exec(TASK_GROUP_ADMISSIONS_SQL),
   },
   {
-    // 智能体绑定项目（RobinDone 产品模型：项目 → 智能体 → 会话 三级组织）。
+    // 智能体绑定项目（Stepvoke 产品模型：项目 → 智能体 → 会话 三级组织）。
     // 列只增可空；数据回填走 TaskIndexRepo.initialize 的启动对账（项目表此时已就绪）。
     id: "0007_task_group_project_binding",
     touchedTables: ["task_groups"],
@@ -186,6 +194,20 @@ const definitions = [
     touchedTables: ["project_env_vars"],
     checksumInput: [PROJECT_ENV_SCHEMA_SQL],
     apply: (db: DatabaseSync) => db.exec(PROJECT_ENV_SCHEMA_SQL),
+  },
+  {
+    // RobinDone→Stepvoke 改名（2026-12-07，specs/rename-stepvoke-migration.md §3.4）：确定性
+    // 分组 id 前缀第二次改写（0011 的 robinrun- → robindone- 之后，robindone- → stepvoke-）。
+    // 0011 原样不动；范围在其三表之外补上被它遗漏的 task_group_workspace_bootstraps。
+    id: "0014_brand_group_prefix_rename_2",
+    touchedTables: [
+      "task_groups",
+      "task_group_members",
+      "task_group_view_node_orders",
+      "task_group_workspace_bootstraps",
+    ],
+    checksumInput: [BRAND_GROUP_PREFIX_RENAME_V2_CHECKSUM_INPUT],
+    apply: renameBrandGroupPrefixesV2,
   },
 ] as const;
 
@@ -250,8 +272,12 @@ export async function runTasksDatabaseMigrations(
       : scopeOrOptions;
   const scope = options.scope ?? "base";
   const migrations = prepareMigrations(scope);
-  if (!options.transactionOpen && areTasksDatabaseMigrationsApplied(db, scope))
-    return { applied: [], backupSkipped: false };
+  if (!options.transactionOpen && areTasksDatabaseMigrationsApplied(db, scope)) {
+    // 全部已应用。只有账本与当前 checksum **逐项相等**才直接返回：存在品牌代际变体的行要继续走
+    // runner，由它在事务内把账本 heal 到当前 checksum（调和只发生一次，见 isMigrationApplied）。
+    const exact = migrations.every(({ id, checksum }) => readLedgerChecksum(db, id) === checksum);
+    if (exact) return { applied: [], backupSkipped: false };
+  }
   const facts = options.migration ?? {
     kind: inspectTasksMigrationKind(db, scope),
     executedCount: 0,
@@ -311,15 +337,35 @@ export async function runTasksDatabaseMigrations(
   }
 }
 
-function isMigrationApplied(db: DatabaseSync, id: string, checksum: string): boolean {
+function isMigrationApplied(
+  db: DatabaseSync,
+  id: string,
+  checksum: string,
+  sql?: string,
+): boolean {
   const applied = db.prepare("SELECT checksum FROM tasks_schema_migration WHERE id=?").get(id);
   if (!applied) return false;
-  if (applied.checksum !== checksum)
-    throw Object.assign(new Error(`Task database migration checksum mismatch: ${id}`), {
-      kind: "checksum_mismatch",
-      migrationId: id,
-    });
+  if (applied.checksum !== checksum) {
+    // 改名读兼容（specs/rename-stepvoke-migration.md §4.1）：账本记的是迁移文本在**其他品牌代际**下
+    // 的 checksum（2026-11-28 事故：sweep 误伤冻结迁移 SQL）时视为已应用，与共享 runner 的调和同规。
+    // 上次只在 runner 与 CLI 预检接了调和，这里的逐字相等仍会把这类账本判成 checksum_mismatch，
+    // 启动在进入 runner 之前就被预检拦死。本函数只读不 heal：heal 由 runTasksDatabaseMigrations
+    // 在事务内交给 runner 完成。
+    const reconciled =
+      sql !== undefined &&
+      brandMigrationChecksumVariants(sql).includes(String(applied.checksum));
+    if (!reconciled)
+      throw Object.assign(new Error(`Task database migration checksum mismatch: ${id}`), {
+        kind: "checksum_mismatch",
+        migrationId: id,
+      });
+  }
   return true;
+}
+
+function readLedgerChecksum(db: DatabaseSync, id: string): string | undefined {
+  const row = db.prepare("SELECT checksum FROM tasks_schema_migration WHERE id=?").get(id);
+  return row ? String(row.checksum) : undefined;
 }
 
 /** 交接只复用已完成初始化；每个新连接按冻结账本确认，替换/清空文件不能假 ready。 */
@@ -333,7 +379,9 @@ export function areTasksDatabaseMigrationsApplied(
       .get()
   )
     return false;
-  return prepareMigrations(scope).every(({ id, checksum }) => isMigrationApplied(db, id, checksum));
+  return prepareMigrations(scope).every(({ id, checksum, sql }) =>
+    isMigrationApplied(db, id, checksum, sql),
+  );
 }
 
 /** 只读账本的展示预检，不授权执行；runner 拿锁后仍复查每一项。 */
@@ -345,8 +393,8 @@ export function inspectTasksMigrationKind(
     .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks_schema_migration'")
     .get();
   let pending = false;
-  for (const { id, checksum } of prepareMigrations(scope)) {
-    if (!hasLedger || !isMigrationApplied(db, id, checksum)) pending = true;
+  for (const { id, checksum, sql } of prepareMigrations(scope)) {
+    if (!hasLedger || !isMigrationApplied(db, id, checksum, sql)) pending = true;
   }
   if (!pending) return "none";
   return db

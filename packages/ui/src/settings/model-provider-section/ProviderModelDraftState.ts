@@ -1,5 +1,5 @@
 import type { ProviderSettingsFormModel } from "@/lib/providerSettingsFormTypes.js";
-import { clearManualModelConfig } from "@robindone/provider";
+import { clearManualModelConfig } from "@stepvoke/provider";
 import {
   createProviderModelDraftValues,
   type ProviderModelDraftValues,

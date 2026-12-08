@@ -3,7 +3,7 @@ import type {
   CodingPlanToolData,
   CodingPlanUsageDetailMetric,
   CodingPlanUsageDetailSubject,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 type CodingPlanLineChartSeries = Array<{
   name: string;

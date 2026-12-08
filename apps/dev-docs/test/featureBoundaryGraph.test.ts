@@ -104,7 +104,7 @@ describe("feature boundary graph helpers", () => {
     const source = await readFile(
       resolve(
         process.cwd(),
-        "../../.agents/skills/feature-boundary-planner/references/robindone-feature-graph.yaml",
+        "../../.agents/skills/feature-boundary-planner/references/stepvoke-feature-graph.yaml",
       ),
       "utf8",
     );

@@ -1,4 +1,4 @@
-import { sanitizeRemoteConnectionLog } from "@robindone/shared";
+import { sanitizeRemoteConnectionLog } from "@stepvoke/shared";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export type RemoteConnectionProgressLevel = "info" | "warn" | "error";

@@ -3,16 +3,16 @@ import type {
   McpServerConfig,
   McpSource,
   NativeMcpServerRecord,
-  RobinDoneMcpServer,
-} from "@robindone/shared";
+  StepvokeMcpServer,
+} from "@stepvoke/shared";
 
-export const MCP_CONFIG_KEY = "robindone-mcp-config";
-export const MCP_ENABLED_STATES_KEY = "robindone-mcp-enabled-states";
-export const MCP_DELETED_PRELOAD_KEY = "robindone-mcp-deleted-preload";
+export const MCP_CONFIG_KEY = "stepvoke-mcp-config";
+export const MCP_ENABLED_STATES_KEY = "stepvoke-mcp-enabled-states";
+export const MCP_DELETED_PRELOAD_KEY = "stepvoke-mcp-deleted-preload";
 
 export const DEFAULT_MCP_CONFIG: McpConfig = {
   mcp: { mcpServers: {} },
-  robindoneagentmcp: { mcpServers: {}, projects: {} },
+  stepvokeagentmcp: { mcpServers: {}, projects: {} },
   claudeclimcp: { mcpServers: {}, projects: {} },
   geminiclimcp: { mcpServers: {}, projects: {} },
   codexclimcp: { mcpServers: {}, projects: {} },
@@ -95,7 +95,7 @@ export function makeServerId(
   directorySource?: NonNullable<NativeMcpServerRecord["location"]>["source"],
 ): string {
   const sourceKey =
-    source === "robindoneagentmcp" && directorySource && directorySource !== "robindone"
+    source === "stepvokeagentmcp" && directorySource && directorySource !== "stepvoke"
       ? `${source}-${directorySource}`
       : source;
   return `${sourceKey}-${toIdKey(toScopeKey(projectPath))}-${toIdKey(name)}`;
@@ -106,8 +106,8 @@ export function buildServerList(
   nativeServers: NativeMcpServerRecord[],
   enabledStates: Record<string, boolean>,
   deletedPreload: Set<string>,
-  existingServers: RobinDoneMcpServer[],
-): RobinDoneMcpServer[] {
+  existingServers: StepvokeMcpServer[],
+): StepvokeMcpServer[] {
   const existingById = new Map(existingServers.map((s) => [s.id, s]));
 
   function makeServer(
@@ -115,12 +115,12 @@ export function buildServerList(
     name: string,
     serverConfig: McpServerConfig,
     source: McpSource,
-    scope: RobinDoneMcpServer["scope"],
+    scope: StepvokeMcpServer["scope"],
     enabledBySource?: boolean,
     projectPath?: string,
-    file?: RobinDoneMcpServer["file"],
-    location?: RobinDoneMcpServer["location"],
-  ): RobinDoneMcpServer {
+    file?: StepvokeMcpServer["file"],
+    location?: StepvokeMcpServer["location"],
+  ): StepvokeMcpServer {
     const prev = existingById.get(serverId);
     const configChanged = prev ? !isSameMcpServerConfig(prev.config, serverConfig) : true;
     return {
@@ -143,7 +143,7 @@ export function buildServerList(
     };
   }
 
-  const servers: RobinDoneMcpServer[] = [];
+  const servers: StepvokeMcpServer[] = [];
 
   for (const server of nativeServers) {
     const serverId = makeServerId(
@@ -176,7 +176,7 @@ function isSameMcpServerConfig(left: McpServerConfig, right: McpServerConfig): b
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-export function getServerPriority(server: RobinDoneMcpServer): number {
+export function getServerPriority(server: StepvokeMcpServer): number {
   if (server.scope === "workspace") return 2;
   if (server.scope === "user") return 1;
   return 0;

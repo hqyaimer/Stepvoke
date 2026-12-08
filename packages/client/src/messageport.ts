@@ -1,5 +1,5 @@
-import { MessagePortProtocol, ChannelClient } from "@robindone/rpc";
-import type { IServiceAccessor } from "@robindone/services";
+import { MessagePortProtocol, ChannelClient } from "@stepvoke/rpc";
+import type { IServiceAccessor } from "@stepvoke/services";
 import { RemoteServiceAccess } from "./remoteServiceAccess.js";
 import { isRendererProductionBuild } from "./rendererLoggingEnv.js";
 

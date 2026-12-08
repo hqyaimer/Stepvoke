@@ -1,4 +1,4 @@
-import type { BotOutboundMessage } from "@robindone/shared";
+import type { BotOutboundMessage } from "@stepvoke/shared";
 
 type ReplyTarget = Pick<BotOutboundMessage, "replyToMessageId" | "threadId" | "rootMessageId">;
 

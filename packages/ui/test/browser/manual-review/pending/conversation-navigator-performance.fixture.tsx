@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { ConversationRow } from "@robindone/shared/robindone-protocol-v4";
+import type { ConversationRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { ConversationTimeline } from "@/v4/ConversationTimeline.js";
-import { RobinDoneIntlProvider } from "@/i18n/IntlProvider.js";
+import { StepvokeIntlProvider } from "@/i18n/IntlProvider.js";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
 import "@/styles.css";
@@ -93,7 +93,7 @@ function Fixture() {
   });
   return (
     <TooltipProvider>
-      <RobinDoneIntlProvider initialLocale={params.get("mobile") === "true" ? "en-US" : "zh-CN"}>
+      <StepvokeIntlProvider initialLocale={params.get("mobile") === "true" ? "en-US" : "zh-CN"}>
         <div className="@container/conversation flex h-dvh min-w-0 flex-col bg-background text-foreground">
           <ConversationTimeline
             rows={rows}
@@ -112,7 +112,7 @@ function Fixture() {
             }
           />
         </div>
-      </RobinDoneIntlProvider>
+      </StepvokeIntlProvider>
     </TooltipProvider>
   );
 }

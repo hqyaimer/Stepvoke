@@ -1,5 +1,5 @@
-import type { IServiceAccessor } from "@robindone/services";
-import { createUuid } from "@robindone/shared";
+import type { IServiceAccessor } from "@stepvoke/services";
+import { createUuid } from "@stepvoke/shared";
 
 export interface TerminalSessionDescriptor {
   id: string;

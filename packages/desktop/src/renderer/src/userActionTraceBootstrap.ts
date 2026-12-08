@@ -1,12 +1,12 @@
 import {
   DISABLED_RENDERER_ACTION_TRACE_CONFIG,
   RENDERER_ACTION_TRACE_SERVICE_NAME,
-  ROBINDONE_ENV,
-  ROBINDONE_VERSION,
+  STEPVOKE_ENV,
+  STEPVOKE_VERSION,
   type IPlatformService,
   type RendererActionTraceConfigV1,
-} from "@robindone/shared";
-import { RendererUserActionTelemetry, setUserActionTelemetry } from "@robindone/ui";
+} from "@stepvoke/shared";
+import { RendererUserActionTelemetry, setUserActionTelemetry } from "@stepvoke/ui";
 
 export function initializeDesktopUserActionTrace(options: {
   platform: IPlatformService;
@@ -24,8 +24,8 @@ export function initializeDesktopUserActionTrace(options: {
     config: DISABLED_RENDERER_ACTION_TRACE_CONFIG,
     resource: {
       serviceName: RENDERER_ACTION_TRACE_SERVICE_NAME,
-      serviceVersion: ROBINDONE_VERSION || "unknown",
-      deploymentEnvironment: options.isLocalDevelopmentRuntime ? "development" : ROBINDONE_ENV,
+      serviceVersion: STEPVOKE_VERSION || "unknown",
+      deploymentEnvironment: options.isLocalDevelopmentRuntime ? "development" : STEPVOKE_ENV,
       rendererInstanceId,
     },
     sendBatch: (batch) => sendBatch(batch),

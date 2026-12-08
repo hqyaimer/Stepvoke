@@ -2,7 +2,7 @@ import {
   TID_CHAT_ASSISTANT_MESSAGE,
   TID_CHAT_MESSAGE_FORK_BUTTON,
   TID_CHAT_USER_MESSAGE,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { clickTestIdByDom } from "./desktop-app.js";
 
 export interface ForkButtonSnapshot {

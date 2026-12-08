@@ -1,4 +1,4 @@
-import type { CuaPermissionKind, Locale } from "@robindone/shared";
+import type { CuaPermissionKind, Locale } from "@stepvoke/shared";
 
 export interface CuaPermissionPanelMessages {
   documentTitle: string;
@@ -14,7 +14,7 @@ const MESSAGES: Record<
   Omit<CuaPermissionPanelMessages, "permissionLabel"> & Record<CuaPermissionKind, string>
 > = {
   "zh-CN": {
-    documentTitle: "RobinDone Computer Use 权限",
+    documentTitle: "Stepvoke Computer Use 权限",
     dragTitle: "拖动我到上面的权限列表",
     hintPrefix: "把左边的图标拖进上方的",
     hintSuffix: "列表",
@@ -23,7 +23,7 @@ const MESSAGES: Record<
     screen_recording: "屏幕录制",
   },
   "en-US": {
-    documentTitle: "RobinDone Computer Use Permissions",
+    documentTitle: "Stepvoke Computer Use Permissions",
     dragTitle: "Drag me to the permission list above",
     hintPrefix: "Drag the icon on the left into the ",
     hintSuffix: " list above",

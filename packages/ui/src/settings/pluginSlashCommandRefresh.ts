@@ -1,4 +1,4 @@
-import type { RobinDoneCommand, RobinDoneSlashCommand } from "@robindone/shared";
+import type { StepvokeCommand, StepvokeSlashCommand } from "@stepvoke/shared";
 
 function normalizeSlashCommandName(name: string): string {
   return name.trim().replace(/^\/+/, "");
@@ -8,7 +8,7 @@ function slashCommandKey(name: string): string {
   return normalizeSlashCommandName(name).toLowerCase();
 }
 
-function commandToSlashCommand(command: RobinDoneCommand): RobinDoneSlashCommand | null {
+function commandToSlashCommand(command: StepvokeCommand): StepvokeSlashCommand | null {
   if (!command.enabled) {
     return null;
   }
@@ -27,14 +27,14 @@ function commandToSlashCommand(command: RobinDoneCommand): RobinDoneSlashCommand
 }
 
 export function mergeSlashCommandsAfterCommandRefresh(
-  currentSlashCommands: readonly RobinDoneSlashCommand[],
-  refreshedCommands: readonly RobinDoneCommand[],
-): RobinDoneSlashCommand[] {
+  currentSlashCommands: readonly StepvokeSlashCommand[],
+  refreshedCommands: readonly StepvokeCommand[],
+): StepvokeSlashCommand[] {
   const preservedCommands = currentSlashCommands.filter((command) => command.source !== "custom");
   const preservedNames = new Set(
     preservedCommands.map((command) => slashCommandKey(command.name)).filter(Boolean),
   );
-  const customCommands: RobinDoneSlashCommand[] = [];
+  const customCommands: StepvokeSlashCommand[] = [];
   const seenCustomNames = new Set<string>();
 
   for (const command of refreshedCommands) {

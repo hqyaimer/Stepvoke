@@ -4,8 +4,8 @@ import type { ConnectConfig } from "ssh2";
 import { createReadStream } from "node:fs";
 import type { Duplex } from "node:stream";
 import { posix } from "node:path";
-import { Emitter } from "@robindone/rpc";
-import { resolveRobinDoneRuntimeEnv } from "@robindone/shared";
+import { Emitter } from "@stepvoke/rpc";
+import { resolveStepvokeRuntimeEnv } from "@stepvoke/shared";
 import type {
   IRemoteBackend,
   RemoteDisconnectEvent,
@@ -13,32 +13,32 @@ import type {
   RemoteEnvironment,
   RemoteUploadOptions,
   StdioStream,
-} from "@robindone/server/remote/backend.js";
+} from "@stepvoke/server/remote/backend.js";
 import {
   normalizeRemoteArch,
   normalizeRemotePlatform,
   resolveRemotePlatform,
-} from "@robindone/server/remote/detectEnv.js";
+} from "@stepvoke/server/remote/detectEnv.js";
 import {
   createCloseEventController,
   resolveRemoteExitCode,
-} from "@robindone/server/remote/closeEvent.js";
+} from "@stepvoke/server/remote/closeEvent.js";
 import {
   buildPosixShellExecCommand,
   quotePosixShellArg,
   resolvePosixHomePath,
-} from "@robindone/server/remote/posixShell.js";
+} from "@stepvoke/server/remote/posixShell.js";
 import {
   buildSSHConnectConfig,
   createKeyboardInteractiveResponder,
   normalizeSSHConnectError,
-} from "@robindone/server/remote/sshAuth.js";
+} from "@stepvoke/server/remote/sshAuth.js";
 import {
   createSSHUploadProgressReporter,
   formatSSHUploadError,
   formatSSHUploadLabel,
   readLocalFileSize,
-} from "@robindone/server/remote/sshUploadProgress.js";
+} from "@stepvoke/server/remote/sshUploadProgress.js";
 
 export interface SSHBackendOptions {
   host: string;
@@ -149,7 +149,7 @@ export class SSHBackend implements IRemoteBackend {
       password: options.password,
       agent: options.agent,
     });
-    if (resolveRobinDoneRuntimeEnv(process.env) === "development") {
+    if (resolveStepvokeRuntimeEnv(process.env) === "development") {
       this.config.debug = (message: string) => {
         // SSH ready 超时只暴露 client-timeout 时无法判断卡在 TCP、协商还是认证。
         // 仅开发环境输出 ssh2 握手细节；CHANNEL_DATA / EXTENDED_DATA 是命令 stdout/stderr 数据包，

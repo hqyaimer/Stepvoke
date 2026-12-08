@@ -7,8 +7,8 @@ import {
   ProviderConfigMap,
   ProviderConfigResolver,
   ProviderRegistry,
-} from "@robindone/provider";
-import { decodeProviderConfigFile } from "@robindone/provider-node";
+} from "@stepvoke/provider";
+import { decodeProviderConfigFile } from "@stepvoke/provider-node";
 
 describe("custom OpenAI Provider E2E seed", () => {
   afterEach(() => {
@@ -17,13 +17,13 @@ describe("custom OpenAI Provider E2E seed", () => {
   });
 
   it("只写版本化 Personal Config，不再制造旧 Provider 事实来源", async () => {
-    const homeDir = await mkdtemp(join(tmpdir(), "robindone-provider-seed-"));
-    const cliConfigFile = join(homeDir, ".robindone", "cli", "config.json");
+    const homeDir = await mkdtemp(join(tmpdir(), "stepvoke-provider-seed-"));
+    const cliConfigFile = join(homeDir, ".stepvoke", "cli", "config.json");
     await writeFileWithParents(
       cliConfigFile,
       JSON.stringify({ mcp: { example: { command: "example" } } }),
     );
-    vi.stubEnv("ROBINDONE_E2E_HOME_DIR", homeDir);
+    vi.stubEnv("STEPVOKE_E2E_HOME_DIR", homeDir);
     vi.stubEnv("E2E_PROVIDER_RUNTIME_BASE_URL", "http://127.0.0.1:43123");
 
     const { seedCustomOpenAIChatCompletionsProvider } =
@@ -36,13 +36,13 @@ describe("custom OpenAI Provider E2E seed", () => {
     });
 
     const personalConfig = JSON.parse(
-      await readFile(join(homeDir, ".robindone", "v2", "provider_config.json"), "utf-8"),
+      await readFile(join(homeDir, ".stepvoke", "v2", "provider_config.json"), "utf-8"),
     ) as { config: { modelConfigRules: unknown } };
     const personal = decodeProviderConfigFile(personalConfig);
     const resolved = new ProviderConfigResolver().resolve({
-      robindoneBuiltinProviders: new ProviderConfigMap(),
+      stepvokeBuiltinProviders: new ProviderConfigMap(),
       accountProviders: new ProviderConfigMap(),
-      robindoneBuiltinModelRules: new ModelConfigRules(),
+      stepvokeBuiltinModelRules: new ModelConfigRules(),
       personalProviders: personal.providers,
       personalModels: personal.models,
     });
@@ -92,7 +92,7 @@ describe("custom OpenAI Provider E2E seed", () => {
     );
 
     await expect(
-      stat(join(homeDir, ".robindone", "v2", "model-providers.json")),
+      stat(join(homeDir, ".stepvoke", "v2", "model-providers.json")),
     ).rejects.toMatchObject({ code: "ENOENT" });
     expect(JSON.parse(await readFile(cliConfigFile, "utf-8"))).toEqual({
       mcp: { example: { command: "example" } },
@@ -118,10 +118,10 @@ describe("custom OpenAI Provider E2E seed", () => {
   });
 
   it("E2E 观察保留 Coding Plan API Key，而不把已保存凭据投影为空", async () => {
-    const homeDir = await mkdtemp(join(tmpdir(), "robindone-provider-key-read-"));
-    vi.stubEnv("ROBINDONE_E2E_HOME_DIR", homeDir);
+    const homeDir = await mkdtemp(join(tmpdir(), "stepvoke-provider-key-read-"));
+    vi.stubEnv("STEPVOKE_E2E_HOME_DIR", homeDir);
     await writeFileWithParents(
-      join(homeDir, ".robindone", "v2", "provider_config.json"),
+      join(homeDir, ".stepvoke", "v2", "provider_config.json"),
       JSON.stringify({
         schemaVersion: 1,
         config: {
@@ -151,9 +151,9 @@ describe("custom OpenAI Provider E2E seed", () => {
   });
 
   it("E2E 诊断不再读取旧 Provider Store", async () => {
-    const homeDir = await mkdtemp(join(tmpdir(), "robindone-provider-read-"));
+    const homeDir = await mkdtemp(join(tmpdir(), "stepvoke-provider-read-"));
     await writeFileWithParents(
-      join(homeDir, ".robindone", "v2", "model-providers.json"),
+      join(homeDir, ".stepvoke", "v2", "model-providers.json"),
       JSON.stringify([
         {
           id: "legacy-provider",
@@ -162,7 +162,7 @@ describe("custom OpenAI Provider E2E seed", () => {
         },
       ]),
     );
-    vi.stubEnv("ROBINDONE_E2E_HOME_DIR", homeDir);
+    vi.stubEnv("STEPVOKE_E2E_HOME_DIR", homeDir);
 
     const { readModelProviders } = await import("./e2e/helpers/desktop-app.js");
     expect(await readModelProviders()).toEqual([]);

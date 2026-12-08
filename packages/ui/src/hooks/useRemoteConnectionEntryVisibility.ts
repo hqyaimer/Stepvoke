@@ -1,7 +1,7 @@
-import type { RobinDoneEnv } from "@robindone/shared";
+import type { StepvokeEnv } from "@stepvoke/shared";
 
 export function shouldShowRemoteConnectionEntry(params: {
-  env: RobinDoneEnv;
+  env: StepvokeEnv;
   isIntranet: boolean;
 }): boolean {
   void params;

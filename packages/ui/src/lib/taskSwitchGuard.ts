@@ -1,4 +1,4 @@
-import type { ModelSwitchStage } from "@/store/robindoneSessionStoreTypes.js";
+import type { ModelSwitchStage } from "@/store/stepvokeSessionStoreTypes.js";
 
 export function shouldBlockTaskSelectionDuringModelRestart(
   modelSwitchPending: boolean,

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect } from "react";
-import type { SessionSummary } from "@robindone/shared/robindone-protocol-v4";
+import type { SessionSummary } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { useServices } from "@/hooks/useServices.js";
 import {
   acquireSessionsIndex,
@@ -22,7 +22,7 @@ export function useMarketingTaskCompletionRefresh({
   rpcReady: boolean;
 }): void {
   const refresh = useContext(MarketingRefreshContext);
-  const { robindoneAgentService } = useServices();
+  const { stepvokeAgentService } = useServices();
   useEffect(() => {
     if (!refresh || !rpcReady) return;
     const identity = workspaceIdentity?.trim();
@@ -32,7 +32,7 @@ export function useMarketingTaskCompletionRefresh({
       ...(identity ? { workspaceIdentity: identity } : {}),
       ...(endpointKey ? { endpointKey } : {}),
     };
-    const store = acquireSessionsIndex(scope, robindoneAgentService);
+    const store = acquireSessionsIndex(scope, stepvokeAgentService);
     let previous: Map<string, SessionSummary["phase"]> | null = null;
     const observe = () => {
       // 初次历史与断连恢复只建立基线，避免把旧完成状态当成新完成事件。
@@ -58,5 +58,5 @@ export function useMarketingTaskCompletionRefresh({
       unsubscribe();
       releaseSessionsIndex(scope, store);
     };
-  }, [endpointKey, refresh, rpcReady, workspaceIdentity, workspacePath, robindoneAgentService]);
+  }, [endpointKey, refresh, rpcReady, workspaceIdentity, workspacePath, stepvokeAgentService]);
 }

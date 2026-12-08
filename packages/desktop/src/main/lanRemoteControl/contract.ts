@@ -1,4 +1,4 @@
-import type { WebRemoteControlRelayV2Meta } from "@robindone/shared/web-remote-relay";
+import type { WebRemoteControlRelayV2Meta } from "@stepvoke/shared/web-remote-relay";
 
 /**
  * LAN 局域网远控契约（正身 docs/web-remote-control/lan-remote-control.md）。

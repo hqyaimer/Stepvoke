@@ -1,17 +1,17 @@
-import type { RobinDoneTaskMode } from "./robindone-task-types-core.js";
+import type { StepvokeTaskMode } from "./stepvoke-task-types-core.js";
 import type { ModelSelection } from "./model-selection.js";
 
 // ---- 闲时任务(Off-Peak Task)领域类型 ----
 // off_peak_tasks 存 tasks-index.sqlite。
 // 与 automation 共用 scheduler 进程与派发管道，但数据表、消息类型、状态机全部独立，
-// 禁止往 RobinDoneAutomation 上加字段。sqlite 列名 snake_case，此处为跨域 camelCase 领域类型。
+// 禁止往 StepvokeAutomation 上加字段。sqlite 列名 snake_case，此处为跨域 camelCase 领域类型。
 
 /**
  * 客户端执行态六态（服务端准入态 queued/ready/active/expired/settled 是另一轴）：
  * queued=排队等服务端 ready；paused=用户 Pause 停止派发；running=执行中；
  * permission/elicitation 在普通 session 内等待且聚合态保持 running；completed/failed/cancelled=终态。
  */
-export type RobinDoneOffPeakTaskStatus =
+export type StepvokeOffPeakTaskStatus =
   | "queued"
   | "paused"
   | "running"
@@ -23,7 +23,7 @@ export type RobinDoneOffPeakTaskStatus =
 export const OFF_PEAK_TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 
 export function isOffPeakTerminalStatus(
-  status: RobinDoneOffPeakTaskStatus,
+  status: StepvokeOffPeakTaskStatus,
 ): status is "completed" | "failed" | "cancelled" {
   return (OFF_PEAK_TERMINAL_STATUSES as readonly string[]).includes(status);
 }
@@ -98,7 +98,7 @@ export function isOffPeakTicketExpiredError(message: string | undefined): boolea
 }
 
 /** 一条闲时任务：表单创建即取号排队，派发时 createTask 新建 session。 */
-export interface RobinDoneOffPeakTask {
+export interface StepvokeOffPeakTask {
   projectId?: string | null;
   hostId?: string;
   /** 创建定义时固化，之后不跟随虚拟项目 roots 编辑。 */
@@ -120,8 +120,8 @@ export interface RobinDoneOffPeakTask {
   sessionTitle?: string;
   /** 表单 Instructions。 */
   prompt: string;
-  /** 权限四档全开放，映射现有 RobinDoneTaskMode，默认 "default"（Ask for approval）。 */
-  permissionMode: RobinDoneTaskMode;
+  /** 权限四档全开放，映射现有 StepvokeTaskMode，默认 "default"（Ask for approval）。 */
+  permissionMode: StepvokeTaskMode;
   /**
    * 创建被接受时固定的结构化 Submission 选择。
    *
@@ -139,7 +139,7 @@ export interface RobinDoneOffPeakTask {
   workspaceKey: string;
   workspacePath: string;
   workspaceIdentity?: string;
-  status: RobinDoneOffPeakTaskStatus;
+  status: StepvokeOffPeakTaskStatus;
   /** FIFO 序依据（服务端权威序由取号顺序决定，本地仅展示/派发排序用）。 */
   queuedAt: number;
   startedAt?: number;
@@ -168,14 +168,14 @@ export interface RobinDoneOffPeakTask {
 }
 
 /** 创建闲时任务的入参（workspace 由调用方从上下文注入；取号在 service 层先行，成功才落库）。 */
-export interface RobinDoneOffPeakTaskCreateParams {
+export interface StepvokeOffPeakTaskCreateParams {
   projectId?: string | null;
   hostId?: string;
   /** 创建定义时固化，之后不跟随虚拟项目 roots 编辑。 */
   additionalDirectories?: string[];
   title: string;
   prompt: string;
-  permissionMode: RobinDoneTaskMode;
+  permissionMode: StepvokeTaskMode;
   modelSelection: ModelSelection;
   workspacePath: string;
   workspaceIdentity?: string;
@@ -213,7 +213,7 @@ export type OffPeakTaskCreateErrorCategory =
 export type OffPeakTaskCreateResult =
   | {
       ok: true;
-      task: RobinDoneOffPeakTask;
+      task: StepvokeOffPeakTask;
       ticketInitialState: OffPeakTaskTicketInitialState;
       queuePosition?: number;
       providerName: string;

@@ -5,14 +5,14 @@ import type {
   OAuthProviderId,
   OAuthSessionCallbackResult,
   UserInfo,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   resolveProviderFamilyDomainFromOAuthProvider,
-  ROBINDONE_JWT_INVALID_BROADCAST_CHANNEL,
-} from "@robindone/shared";
-import type { IServiceAccessor } from "@robindone/services";
+  STEPVOKE_JWT_INVALID_BROADCAST_CHANNEL,
+} from "@stepvoke/shared";
+import type { IServiceAccessor } from "@stepvoke/services";
 import { useAlertDialog } from "@/hooks/useAlertDialog.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { reportAppTelemetryEvent, resolveProviderTelemetryLabel } from "@/lib/appTelemetry.js";
 import { logger } from "@/logger.js";
 import { setProviderFamilyDomain } from "@/lib/providerFamilyDomainSettings.js";
@@ -134,7 +134,7 @@ export function useRootOAuthEffects({
 }) {
   useAccountConnectionLossNotification(services, accountIntentKey, refreshAppSettings);
   const requestAlert = useAlertDialog();
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const oauthLoginSucceededRef = useRef(false);
   const oauthLoginSuccessInFlightRef = useRef(false);
   const oauthLoginSuccessOwnerRef = useRef<"polling" | "deep-link" | null>(null);
@@ -220,7 +220,7 @@ export function useRootOAuthEffects({
     let promptPending = false;
     const disposable = services.broadcastService.onMessage((message) => {
       if (
-        message.channel !== ROBINDONE_JWT_INVALID_BROADCAST_CHANNEL ||
+        message.channel !== STEPVOKE_JWT_INVALID_BROADCAST_CHANNEL ||
         disposed ||
         promptPending
       ) {

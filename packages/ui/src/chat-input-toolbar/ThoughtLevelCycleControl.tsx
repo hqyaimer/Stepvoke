@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { type RobinDoneConfigOption, type RobinDoneProvider } from "@robindone/shared";
+import { type StepvokeConfigOption, type StepvokeProvider } from "@stepvoke/shared";
 import {
   TID_CHAT_THOUGHT_LEVEL_SELECT_ITEM,
   TID_CHAT_THOUGHT_LEVEL_SELECT_TRIGGER,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { BrainIcon, ChevronDownIcon } from "lucide-react";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select.js";
-import type { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import {
   isCoarseTouchDevice,
   shouldRestoreChatInputFocusAfterPickerClose,
@@ -49,10 +49,10 @@ export function ThoughtLevelCycleControl({
   composerCollapsePriority?: number;
   interactionMode?: ThoughtLevelInteractionMode;
   indicatorClassName?: string;
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"];
+  intl: ReturnType<typeof useStepvokeIntl>["intl"];
   labelVisibilityClassName?: string;
-  option: RobinDoneConfigOption;
-  provider?: RobinDoneProvider;
+  option: StepvokeConfigOption;
+  provider?: StepvokeProvider;
   showInvalidCurrentValue?: boolean;
   restoreFocusSelector?: string | null;
   shortcutLabel?: string;

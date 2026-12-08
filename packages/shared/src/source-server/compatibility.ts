@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { ROBINDONE_VERSION } from "../version.js";
+import { STEPVOKE_VERSION } from "../version.js";
 
-declare const __ROBINDONE_MIN_COMPATIBLE_VERSION__: string;
+declare const __STEPVOKE_MIN_COMPATIBLE_VERSION__: string;
 
-export const ROBINDONE_MIN_COMPATIBLE_VERSION =
-  typeof __ROBINDONE_MIN_COMPATIBLE_VERSION__ !== "undefined"
-    ? __ROBINDONE_MIN_COMPATIBLE_VERSION__
-    : ROBINDONE_VERSION;
+export const STEPVOKE_MIN_COMPATIBLE_VERSION =
+  typeof __STEPVOKE_MIN_COMPATIBLE_VERSION__ !== "undefined"
+    ? __STEPVOKE_MIN_COMPATIBLE_VERSION__
+    : STEPVOKE_VERSION;
 
 /**
- * 远端服务支持设备卡停止 / 重启合同（`robindone stop --wait` 等，RDLC-01）的首个版本，桌面端据此做版本门禁。
+ * 远端服务支持设备卡停止 / 重启合同（`stepvoke stop --wait` 等，RDLC-01）的首个版本，桌面端据此做版本门禁。
  * 取首个包含本合同的正式版 3.17.0。不提升最低兼容版本。
  *
  * Bug 原因：曾先后取 3.16.2（根版本占位）和 3.16.3（假设下一次发版包含本合同）。实际 v3.16.3 从 release 分支发布、
@@ -30,8 +30,8 @@ export const compatibilityManifestSchema = z
 export type CompatibilityManifest = z.infer<typeof compatibilityManifestSchema>;
 
 export function createCompatibilityManifest(
-  productVersion = ROBINDONE_VERSION,
-  minCompatibleVersion = ROBINDONE_MIN_COMPATIBLE_VERSION,
+  productVersion = STEPVOKE_VERSION,
+  minCompatibleVersion = STEPVOKE_MIN_COMPATIBLE_VERSION,
 ): CompatibilityManifest {
   return compatibilityManifestSchema.parse({
     schemaVersion: 1,
@@ -40,7 +40,7 @@ export function createCompatibilityManifest(
   });
 }
 
-export const ROBINDONE_COMPATIBILITY_MANIFEST = Object.freeze(createCompatibilityManifest());
+export const STEPVOKE_COMPATIBILITY_MANIFEST = Object.freeze(createCompatibilityManifest());
 
 interface ParsedVersion {
   major: number;

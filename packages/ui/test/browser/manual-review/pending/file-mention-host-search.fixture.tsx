@@ -8,13 +8,13 @@ import { MentionPlugin } from "@/mentions/MentionPlugin.js";
 import { PromptMentionNode } from "@/mentions/nodes/PromptMentionNode.js";
 import { ServiceProvider } from "@/hooks/useServices.js";
 import { StoreContext } from "@/store/StoreProvider.js";
-import { createRobinDoneStore } from "@/store/index.js";
-import { RobinDoneIntlProvider } from "@/i18n/IntlProvider.js";
+import { createStepvokeStore } from "@/store/index.js";
+import { StepvokeIntlProvider } from "@/i18n/IntlProvider.js";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
-import type { IBroadcastService, IServiceAccessor } from "@robindone/services";
+import type { IBroadcastService, IServiceAccessor } from "@stepvoke/services";
 import "@/styles.css";
 const params = new URLSearchParams(location.search);
-const store = createRobinDoneStore({
+const store = createStepvokeStore({
   send: async () => {},
   onMessage: () => ({ dispose() {} }),
 } as unknown as IBroadcastService);
@@ -56,7 +56,7 @@ function Fixture() {
           <MentionPlugin
             workspacePath={params.get("workspace")!}
             workspaceIdentity="ssh:test-host"
-            provider="robindone"
+            provider="stepvoke"
             container={container}
           />
         </LexicalComposer>
@@ -67,11 +67,11 @@ function Fixture() {
 createRoot(document.getElementById("root")!).render(
   <ServiceProvider services={services}>
     <StoreContext.Provider value={store}>
-      <RobinDoneIntlProvider initialLocale={params.get("locale") === "zh-CN" ? "zh-CN" : "en-US"}>
+      <StepvokeIntlProvider initialLocale={params.get("locale") === "zh-CN" ? "zh-CN" : "en-US"}>
         <TooltipProvider>
           <Fixture />
         </TooltipProvider>
-      </RobinDoneIntlProvider>
+      </StepvokeIntlProvider>
     </StoreContext.Provider>
   </ServiceProvider>,
 );

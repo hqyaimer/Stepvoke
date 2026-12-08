@@ -1,5 +1,5 @@
-import type { SkillDataSyncPayload } from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+import type { SkillDataSyncPayload } from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 import type { IDataSyncCategoryService } from "../data-sync/contract.js";
 

@@ -3,17 +3,17 @@ import type { UtilityProcess as ElectronUtilityProcess } from "electron";
 import os from "node:os";
 import { join } from "node:path";
 import {
-  formatRobinDoneAgentProcessName,
-  formatRobinDoneGpuProcessName,
-  formatRobinDoneHostProcessName,
-  formatRobinDoneMainProcessName,
-  formatRobinDoneRendererProcessName,
-  formatRobinDoneUtilityProcessName,
+  formatStepvokeAgentProcessName,
+  formatStepvokeGpuProcessName,
+  formatStepvokeHostProcessName,
+  formatStepvokeMainProcessName,
+  formatStepvokeRendererProcessName,
+  formatStepvokeUtilityProcessName,
   type HostResourceUsageProcess,
   type ResourceUsageProcess,
   type ResourceUsageSnapshot,
-  type RobinDoneProvider,
-} from "@robindone/shared";
+  type StepvokeProvider,
+} from "@stepvoke/shared";
 import { logger } from "./logger.js";
 import { configureNetworkCaptureHost, observeNetworkWindow } from "./resourceManagerNetwork.js";
 import { normalizeElectronCpuToMachinePercent } from "./electronCpuNormalization.js";
@@ -113,7 +113,7 @@ const hostProcesses = new Map<string, ElectronUtilityProcess>();
 
 interface RegisteredAgentProcess {
   pid: number;
-  provider: RobinDoneProvider;
+  provider: StepvokeProvider;
   workspacePath: string;
   command: string;
   args: string[];
@@ -345,7 +345,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
   push(
     baseProcess(
       process.pid,
-      formatRobinDoneMainProcessName(),
+      formatStepvokeMainProcessName(),
       "main",
       mainMetrics.cpuPercent,
       mainMetrics.memoryBytes,
@@ -355,7 +355,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
   for (const m of metrics) {
     if (m.type === "GPU") {
       const { cpuPercent, memoryBytes } = metricsOf(m.pid);
-      push(baseProcess(m.pid, formatRobinDoneGpuProcessName(), "gpu", cpuPercent, memoryBytes));
+      push(baseProcess(m.pid, formatStepvokeGpuProcessName(), "gpu", cpuPercent, memoryBytes));
     }
   }
 
@@ -368,7 +368,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
     push(
       baseProcess(
         rendererPid,
-        formatRobinDoneRendererProcessName(win.getTitle() || `Window ${win.id}`),
+        formatStepvokeRendererProcessName(win.getTitle() || `Window ${win.id}`),
         "renderer",
         cpuPercent,
         memoryBytes,
@@ -407,7 +407,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
     push(
       baseProcess(
         child.pid,
-        formatRobinDoneHostProcessName(label),
+        formatStepvokeHostProcessName(label),
         "host",
         cpuPercent,
         memoryBytes,
@@ -422,8 +422,8 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
       baseProcess(
         m.pid,
         m.type === "Utility"
-          ? formatRobinDoneUtilityProcessName(m.name || String(m.pid))
-          : formatRobinDoneUtilityProcessName(m.type, "process"),
+          ? formatStepvokeUtilityProcessName(m.name || String(m.pid))
+          : formatStepvokeUtilityProcessName(m.type, "process"),
         "utility",
         cpuPercent,
         memoryBytes,
@@ -453,7 +453,7 @@ function collectUnsampledAgentProcesses(sampledPids: Set<number>): ResourceUsage
       if (sampledPids.has(agent.pid)) continue;
       rows.push({
         pid: agent.pid,
-        name: formatRobinDoneAgentProcessName(agent.provider, agent.workspacePath),
+        name: formatStepvokeAgentProcessName(agent.provider, agent.workspacePath),
         category: "base",
         groupKey: "cli",
         groupLabel: "cli",

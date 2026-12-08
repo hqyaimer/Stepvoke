@@ -1,5 +1,5 @@
-import type { ProviderProvisioningLaneStatus } from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+import type { ProviderProvisioningLaneStatus } from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**

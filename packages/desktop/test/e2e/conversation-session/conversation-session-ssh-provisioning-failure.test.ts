@@ -1,6 +1,6 @@
 import { withCredentialFault } from "#e2e/helpers/credential-fault";
-import { NodePersonalProviderConfigRepository } from "@robindone/provider-node";
-import { parseRemoteWorkspaceIdentity } from "@robindone/shared";
+import { NodePersonalProviderConfigRepository } from "@stepvoke/provider-node";
+import { parseRemoteWorkspaceIdentity } from "@stepvoke/shared";
 import { clearAppData, getE2EAppDataPaths, waitForWorkspaceApp } from "../helpers/desktop-app.js";
 import { prepareV4ConversationE2E } from "../helpers/v4-conversation.js";
 import {

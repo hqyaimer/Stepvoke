@@ -1,5 +1,5 @@
 import { SidebarNativeTooltip } from "@/ControlHintTooltip.js";
-import type { ProjectTask as RobinDoneTaskMeta } from "@/project-sidebar/contract.js";
+import type { ProjectTask as StepvokeTaskMeta } from "@/project-sidebar/contract.js";
 
 import {
   ContextMenuContent,
@@ -32,7 +32,7 @@ export function GroupedTaskContextMenuContent({
   onOpenTaskFeedback,
   disabledReason,
 }: {
-  task: RobinDoneTaskMeta;
+  task: StepvokeTaskMeta;
   currentGroupId?: string;
   groups: TaskGroupMenuItem[];
   intl: {
@@ -42,11 +42,11 @@ export function GroupedTaskContextMenuContent({
   taskSessionFile: { loading: boolean; path: string | null };
   taskNativeSessionLogFile: { loading: boolean; path: string | null };
   providerConfigFile: { loading: boolean; path: string | null };
-  onMoveTaskToGroup: (task: RobinDoneTaskMeta, groupId: string | null) => void;
-  onMoveTaskToTop: (task: RobinDoneTaskMeta) => void;
-  onStartRenameTask: (task: RobinDoneTaskMeta) => void;
-  onArchiveTask: (task: RobinDoneTaskMeta) => void;
-  onMarkTaskAsUnread: (task: RobinDoneTaskMeta) => void;
+  onMoveTaskToGroup: (task: StepvokeTaskMeta, groupId: string | null) => void;
+  onMoveTaskToTop: (task: StepvokeTaskMeta) => void;
+  onStartRenameTask: (task: StepvokeTaskMeta) => void;
+  onArchiveTask: (task: StepvokeTaskMeta) => void;
+  onMarkTaskAsUnread: (task: StepvokeTaskMeta) => void;
   onOpenTaskPathInFileManager: () => void;
   onCopyText: (label: string, text: string | null) => void;
   onOpenProviderConfig: () => void;

@@ -1,29 +1,29 @@
 import { Eye, EyeOff, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type {
-  RobinDonePluginInfo,
-  RobinDonePluginScope,
-  RobinDonePluginUserConfigOption,
-} from "@robindone/shared";
+  StepvokePluginInfo,
+  StepvokePluginScope,
+  StepvokePluginUserConfigOption,
+} from "@stepvoke/shared";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { SettingsScopeBadge } from "@/settings/SettingsScopeBadge.js";
 
 interface PluginConfigControlsProps {
   getValue: (
-    plugin: RobinDonePluginInfo,
+    plugin: StepvokePluginInfo,
     key: string,
-    option: RobinDonePluginUserConfigOption,
+    option: StepvokePluginUserConfigOption,
   ) => string | number | boolean;
   isOptionClearPending?: (pluginId: string, key: string) => boolean;
   onClearOption?: (pluginId: string, key: string, clear: boolean) => void;
-  onSave: (plugin: RobinDonePluginInfo) => void;
+  onSave: (plugin: StepvokePluginInfo) => void;
   onSetDraft: (pluginId: string, key: string, value: string | number | boolean) => void;
   activeOperations: ReadonlyArray<{ id: string }>;
-  plugin: RobinDonePluginInfo;
-  scope: RobinDonePluginScope;
+  plugin: StepvokePluginInfo;
+  scope: StepvokePluginScope;
 }
 
 export function PluginConfigControls({
@@ -36,7 +36,7 @@ export function PluginConfigControls({
   plugin,
   scope,
 }: PluginConfigControlsProps) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
   const entries = Object.entries(plugin.userConfig ?? {});
   if (entries.length === 0) return null;

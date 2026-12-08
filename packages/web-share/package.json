@@ -1,5 +1,5 @@
 {
-  "name": "@robindone/web-share",
+  "name": "@stepvoke/web-share",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,8 +8,8 @@
     "lint": "oxlint"
   },
   "dependencies": {
-    "@robindone/share-ui": "workspace:*",
-    "@robindone/shared": "workspace:*",
+    "@stepvoke/share-ui": "workspace:*",
+    "@stepvoke/shared": "workspace:*",
     "lucide-react": "^1.17.0",
     "react": "19.2.7",
     "react-dom": "19.2.7"

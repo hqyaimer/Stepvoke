@@ -15,8 +15,8 @@
 //    不再往草稿 intent 写种子：intent 保持空 = 持续跟随；提交经
 //    createComposerSubmissionConfig 冻结派生结果，与显式选择同一出口。
 
-import { resolvePresetSlot, type ModelPreset, type ModelSelection } from "@robindone/shared";
-import type { ModelSelectionView } from "@robindone/services";
+import { resolvePresetSlot, type ModelPreset, type ModelSelection } from "@stepvoke/shared";
+import type { ModelSelectionView } from "@stepvoke/services";
 
 /** 选中槽位模型仍存在于目录时才返回完整选择；目录不可达时按身份返回（由提交门禁兜底）。 */
 function withViewValidation(

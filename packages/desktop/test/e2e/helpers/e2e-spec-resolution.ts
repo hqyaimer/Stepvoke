@@ -46,7 +46,7 @@ export function assertNonEmptyE2EScheduledSpecFiles(
       `specs=${JSON.stringify(options.specs)}`,
       `exclude=${JSON.stringify(options.exclude)}`,
       `requestedSpecs=${JSON.stringify(options.requestedSpecs)}`,
-      `ROBINDONE_E2E_SPEC=${options.envSpec ?? ""}`,
+      `STEPVOKE_E2E_SPEC=${options.envSpec ?? ""}`,
       `argv=${JSON.stringify(options.argv)}`,
     ].join("\n"),
   );

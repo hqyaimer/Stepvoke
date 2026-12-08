@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import type { DeviceSyncResult, SourceServerWorkspaceHistoryEntry } from "@robindone/shared";
+import type { DeviceSyncResult, SourceServerWorkspaceHistoryEntry } from "@stepvoke/shared";
 import {
   formatRemoteConnectionDescription,
   formatRemoteDeviceName,

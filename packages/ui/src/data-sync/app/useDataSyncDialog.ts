@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { IServiceAccessor } from "@robindone/services";
+import type { IServiceAccessor } from "@stepvoke/services";
 import type {
   DataSyncImportItem,
   DataSyncImportResultItem,
@@ -7,7 +7,7 @@ import type {
   DataSyncWorkspaceMapping,
   DeviceSyncResult,
   SourceServerWorkspaceHistoryEntry,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import type {
   DataSyncAfterPushContext,

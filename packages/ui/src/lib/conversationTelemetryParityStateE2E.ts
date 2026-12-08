@@ -1,4 +1,4 @@
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@robindone/shared";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@stepvoke/shared";
 import {
   buildSessionQuotaBannerDismissKey,
   buildSessionQuotaBannerState,

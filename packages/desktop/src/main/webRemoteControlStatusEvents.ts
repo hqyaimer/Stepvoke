@@ -1,4 +1,4 @@
-import { PlatformChannels, type WebRemoteControlStatus } from "@robindone/shared";
+import { PlatformChannels, type WebRemoteControlStatus } from "@stepvoke/shared";
 
 interface WebRemoteControlStatusEventTarget {
   isDestroyed(): boolean;

@@ -1,15 +1,15 @@
-import type { RobinDoneContextCompactionTimelineMeta } from "@robindone/shared";
+import type { StepvokeContextCompactionTimelineMeta } from "@stepvoke/shared";
 
 const RUNNING_CONTEXT_COMPACTION_STATUSES = new Set(["started", "retrying"]);
 
 export function isRunningContextCompactionTimeline(
-  timeline: RobinDoneContextCompactionTimelineMeta,
+  timeline: StepvokeContextCompactionTimelineMeta,
 ): boolean {
   return RUNNING_CONTEXT_COMPACTION_STATUSES.has(timeline.status);
 }
 
 export function shouldContextCompactionTimelineCompleteTask(
-  timeline: RobinDoneContextCompactionTimelineMeta,
+  timeline: StepvokeContextCompactionTimelineMeta,
 ): boolean {
   if (isRunningContextCompactionTimeline(timeline)) {
     return false;

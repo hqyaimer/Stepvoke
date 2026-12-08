@@ -1,4 +1,4 @@
-import type { WorkflowRunState } from "@robindone/shared/robindone-protocol-v4";
+import type { WorkflowRunState } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { phaseBinder } from "./instance-phases.js";
 import { aggregateRunStatuses, statusOfRunNode } from "./run-status.js";
 import {

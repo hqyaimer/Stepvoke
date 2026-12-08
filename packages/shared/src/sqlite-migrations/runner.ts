@@ -7,37 +7,48 @@ import { identifier } from "./table-snapshot.js";
 
 const flights = new Map<string, Promise<MigrationResult>>();
 
-// RobinDone(2026-11-28) 改名调和（specs/rename-robindone-migration.md 事故追记）：
-// 改名 sweep 曾改动冻结迁移 SQL 里的品牌字面量，两个方向的账本错位都要调和：
-// ①正向（0006_default_workspace_tasks）：文本已回退为旧文案，装过首版 v0.0.4 的机器账本
-//   记的是 swept 文本 checksum —— 用「当前 SQL 的品牌替换变体」匹配；
-// ②反向（0024_session_database_identity）：文本保持 swept 文案（新表名），0.0.1-0.0.3
-//   时代账本记的是 sweep 前文本 checksum —— 用「当前 SQL 的反向品牌替换变体」匹配。
-// 两个方向的变体与当前文本语义等价（唯一差异是机械品牌替换，可证），接受为已应用并把
-// 账本 heal 到当前 checksum；其余 mismatch 仍拒绝，不放宽真实定义漂移的防护。
-const BRAND_RENAME_PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ["RobinRun", "RobinDone"],
-  ["Robinrun", "Robindone"],
-  ["ROBINRUN", "ROBINDONE"],
-  ["robinrun", "robindone"],
-];
+// 品牌改名账本调和（供 shared runner、CLI 预检与 legacy 快路径共用同一候选集）。
+//
+// 背景：历次改名的 sweep 曾改动冻结迁移 SQL 里的品牌字面量，不同时代发布的构建在同一迁移
+// id 上留下了不同的 checksum：
+// - RobinRun→RobinDone（2026-11-27/28，specs/rename-robindone-migration.md §0.5 两轮真机事故）：
+//   0006 文本已回退为旧文案，装过首版 v0.0.4 的机器账本记的是 swept 文案 checksum（正向
+//   错位）；0024 文本保持 swept 文案，≤v0.0.3 账本记的是 sweep 前文案 checksum（反向错位）。
+// - RobinDone→Stepvoke（2026-12-07，specs/rename-stepvoke-migration.md §4.1）：冻结文本这次
+//   不再改动，但 v0.0.4/v0.0.5 存量账本携带的是 RobinDone 代文案——候选集若只写死「上一代↔
+//   当前代」就会漏掉它（机械 sweep 正是把旧候选集改成了这样，等于重演事故二）。
+//
+// 规则：按品牌代际链枚举——把 SQL 中出现的任一品牌代际字面量替换为其他代际，得到全部变体。
+// 任一变体命中即视为已应用并把账本 heal 到当前 checksum；其余 mismatch 仍拒绝，不放宽对
+// 真实定义漂移的防护。变体之间只差机械品牌替换，语义等价可证。
+// 新增一代品牌时只需在 BRAND_GENERATION_NAMES 追加，候选集自动覆盖全部历史账本。
+const BRAND_GENERATION_NAMES = ["RobinRun", "RobinDone", "Stepvoke"] as const;
 
-function brandRenameVariant(sql: string): string {
+/** 每代的四种大小写变体，下标对齐：[Pascal, UPPER, lower, 首字母大写其余小写]。 */
+const BRAND_GENERATIONS: ReadonlyArray<readonly string[]> = BRAND_GENERATION_NAMES.map((name) => [
+  name,
+  name.toUpperCase(),
+  name.toLowerCase(),
+  name[0]!.toUpperCase() + name.slice(1).toLowerCase(),
+]);
+
+function replaceBrand(sql: string, from: readonly string[], to: readonly string[]): string {
   let out = sql;
-  for (const [from, to] of BRAND_RENAME_PAIRS) out = out.split(from).join(to);
+  for (const [index, variant] of from.entries()) out = out.split(variant).join(to[index]!);
   return out;
 }
 
-// 反向变体：把当前文本里的 RobinDone 系字面量还原成 RobinRun 系，得到 sweep 前的发布文本。
-function brandRenameLegacyVariant(sql: string): string {
-  let out = sql;
-  for (const [from, to] of [...BRAND_RENAME_PAIRS].reverse()) out = out.split(to).join(from);
-  return out;
-}
-
-/** 改名调和候选集：当前 checksum + 正向变体 + 反向变体（供各 runner 预检共用同一规则）。 */
+/** 改名调和候选集：当前 checksum + 全部品牌代际变体（供各 runner 预检共用同一规则）。 */
 export function brandMigrationChecksumVariants(sql: string): string[] {
-  return [checksum(sql), checksum(brandRenameVariant(sql)), checksum(brandRenameLegacyVariant(sql))];
+  const candidates = new Set<string>([checksum(sql)]);
+  for (const from of BRAND_GENERATIONS) {
+    if (!from.some((variant) => sql.includes(variant))) continue;
+    for (const to of BRAND_GENERATIONS) {
+      if (to === from) continue;
+      candidates.add(checksum(replaceBrand(sql, from, to)));
+    }
+  }
+  return [...candidates];
 }
 
 export async function migrate(

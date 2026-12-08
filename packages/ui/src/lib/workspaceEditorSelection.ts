@@ -1,4 +1,4 @@
-import type { EditorInfo, OpenInEditorRemoteTarget, RemoteTarget } from "@robindone/shared";
+import type { EditorInfo, OpenInEditorRemoteTarget, RemoteTarget } from "@stepvoke/shared";
 import { sortInstalledEditorsForOpenWith } from "@/lib/openWithEditors.js";
 
 const REMOTE_SSH_EDITOR_IDS = ["vscode", "vscode-insiders"];

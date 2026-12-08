@@ -1,4 +1,4 @@
-import type { RobinDoneAutomationRunOutcome, RobinDoneAutomationTrigger } from "@robindone/shared";
+import type { StepvokeAutomationRunOutcome, StepvokeAutomationTrigger } from "@stepvoke/shared";
 
 export interface CronRunLifecycleRepo {
   ensureRunClaimed(params: {
@@ -6,11 +6,11 @@ export interface CronRunLifecycleRepo {
     automationId: string;
     workspaceKey: string;
     scheduledAt: number | null;
-    trigger: RobinDoneAutomationTrigger;
+    trigger: StepvokeAutomationTrigger;
   }): Promise<void>;
   markRunOutcome(
     runId: string,
-    outcome: RobinDoneAutomationRunOutcome,
+    outcome: StepvokeAutomationRunOutcome,
     error?: string,
   ): Promise<void>;
   markRunDispatch(params: {
@@ -27,7 +27,7 @@ export interface CronRunLifecycleIdentity {
   automationId: string;
   workspaceKey: string;
   scheduledAt: number | null;
-  trigger: RobinDoneAutomationTrigger;
+  trigger: StepvokeAutomationTrigger;
 }
 
 type LogWarn = (message: string, error: unknown) => void;
@@ -57,7 +57,7 @@ export function startManualClaimHeartbeat(
 export async function recordCronRunOutcomeBestEffort(
   params: CronRunLifecycleIdentity & {
     repo: CronRunLifecycleRepo;
-    outcome: RobinDoneAutomationRunOutcome;
+    outcome: StepvokeAutomationRunOutcome;
     error?: string;
     logWarn: LogWarn;
   },
@@ -120,7 +120,7 @@ export async function settleManualDispatchFailureBestEffort(
 export async function settleCronRunTerminalOutcome(
   params: CronRunLifecycleIdentity & {
     repo: CronRunLifecycleRepo;
-    outcome: Exclude<RobinDoneAutomationRunOutcome, "running">;
+    outcome: Exclude<StepvokeAutomationRunOutcome, "running">;
     error?: string;
     logWarn: LogWarn;
   },

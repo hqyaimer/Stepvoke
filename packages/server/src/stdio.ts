@@ -6,12 +6,12 @@ import {
   ChannelServer,
   ChannelClient,
   type ISocket,
-} from "@robindone/rpc";
+} from "@stepvoke/rpc";
 import {
-  IRobinDoneAgentService,
-  createRobinDoneAgentConnectionScope,
+  IStepvokeAgentService,
+  createStepvokeAgentConnectionScope,
   type ServiceCollection,
-} from "@robindone/services";
+} from "@stepvoke/services";
 
 /**
  * Wrap process.stdin/stdout as an ISocket for RPC communication.
@@ -69,9 +69,9 @@ export function createStdioServer(
   const channelServer = new ChannelServer(protocol, "stdio");
   const reverseClient = onReverseClientReady ? new ChannelClient(protocol) : undefined;
   if (reverseClient) onReverseClientReady?.(reverseClient);
-  const agentService = services.getOptional(IRobinDoneAgentService);
+  const agentService = services.getOptional(IStepvokeAgentService);
   const connectionScope = agentService
-    ? createRobinDoneAgentConnectionScope(agentService, {
+    ? createStepvokeAgentConnectionScope(agentService, {
         connectionId: `server-stdio-${randomUUID()}`,
         clientMode: "desktop-continuous",
         role: "trusted-host-relay",
@@ -80,7 +80,7 @@ export function createStdioServer(
   services.exposeOnChannelServer(
     channelServer,
     connectionScope
-      ? new Map([[IRobinDoneAgentService.channelName, connectionScope.service]])
+      ? new Map([[IStepvokeAgentService.channelName, connectionScope.service]])
       : new Map(),
   );
   let stopPromise: Promise<void> | undefined;

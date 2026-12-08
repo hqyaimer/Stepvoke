@@ -4,22 +4,22 @@ import type {
   IntegratedTerminalShellOption,
   IntegratedTerminalShellSelection,
   LocalePreference,
-  RobinDoneInteractionBehavior,
-} from "@robindone/shared";
-import { appToolSearchModeSchema } from "@robindone/shared";
+  StepvokeInteractionBehavior,
+} from "@stepvoke/shared";
+import { appToolSearchModeSchema } from "@stepvoke/shared";
 import {
   TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
   TID_SETTINGS_TOOL_SEARCH_SELECT,
   TID_SETTINGS_TOOL_SEARCH_OPTION,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { useState, useCallback, useEffect } from "react";
-import type { IPlatformService } from "@robindone/shared";
+import type { IPlatformService } from "@stepvoke/shared";
 import {
   TID_SETTINGS_LOCALE_SELECT_ITEM,
   TID_SETTINGS_LOCALE_SELECT_TRIGGER,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import {
   Select,
   SelectContent,
@@ -32,7 +32,7 @@ import { Input } from "@/components/ui/input.js";
 import { Button } from "@/components/ui/button.js";
 import { SettingsBadge, SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 import { DataBaseDirControl } from "@/settings/DataBaseDirControl.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useOptionalServices } from "@/hooks/useServices.js";
 import { ProactiveSuggestionsSetting } from "@/settings/ProactiveSuggestionsSetting.js";
 import { DynamicWorkflowModeSetting } from "@/settings/DynamicWorkflowModeSetting.js";
@@ -46,14 +46,14 @@ import {
   type SettingsSectionId,
 } from "@/settings/settingsPageConfig.js";
 
-export type { Locale, LocalePreference } from "@robindone/shared";
+export type { Locale, LocalePreference } from "@stepvoke/shared";
 export { type SettingsSectionId };
 export { createSettingsPageConfig, resolveSettingsSectionForPlatform };
 export { SETTINGS_SECTION_GROUPS, SETTINGS_SECTIONS };
 export { isSettingsSectionAvailable };
 
 const TASK_AUTO_ARCHIVE_DAY_OPTIONS = [3, 7, 14, 30] as const;
-const ROBINDONE_INTERACTION_BEHAVIOR_OPTIONS: readonly RobinDoneInteractionBehavior[] = [
+const STEPVOKE_INTERACTION_BEHAVIOR_OPTIONS: readonly StepvokeInteractionBehavior[] = [
   "queue",
   "guide",
 ];
@@ -73,7 +73,7 @@ export function TaskAutoArchiveSettings({
   onTaskAutoArchiveEnabledChange: (enabled: boolean) => Promise<void>;
   onTaskAutoArchiveOlderThanDaysChange: (days: number) => Promise<void>;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <SettingsGroupCard>
       <SettingsRow
@@ -166,7 +166,7 @@ export function GeneralSectionContent({
   toolGroupingExploreEnabled,
   toolGroupingTerminalEnabled,
   toolGroupingChangesEnabled,
-  robindoneInteractionBehavior,
+  stepvokeInteractionBehavior,
   askUserQuestionAutoResolutionEnabled = true,
   modelIoFullRetentionEnabled = false,
   onDataBaseDirChange,
@@ -188,7 +188,7 @@ export function GeneralSectionContent({
   onToolGroupingExploreEnabledChange,
   onToolGroupingTerminalEnabledChange,
   onToolGroupingChangesEnabledChange,
-  onRobinDoneInteractionBehaviorChange,
+  onStepvokeInteractionBehaviorChange,
   onAskUserQuestionAutoResolutionEnabledChange = async () => {},
   onModelIoFullRetentionEnabledChange = async () => {},
   onOpenOnboardingDialog,
@@ -238,7 +238,7 @@ export function GeneralSectionContent({
   toolGroupingExploreEnabled: boolean;
   toolGroupingTerminalEnabled: boolean;
   toolGroupingChangesEnabled: boolean;
-  robindoneInteractionBehavior: RobinDoneInteractionBehavior;
+  stepvokeInteractionBehavior: StepvokeInteractionBehavior;
   askUserQuestionAutoResolutionEnabled?: boolean;
   modelIoFullRetentionEnabled?: boolean;
   onDataBaseDirChange: (dir: string) => Promise<void>;
@@ -260,13 +260,13 @@ export function GeneralSectionContent({
   onToolGroupingExploreEnabledChange: (enabled: boolean) => Promise<void>;
   onToolGroupingTerminalEnabledChange: (enabled: boolean) => Promise<void>;
   onToolGroupingChangesEnabledChange: (enabled: boolean) => Promise<void>;
-  onRobinDoneInteractionBehaviorChange: (behavior: RobinDoneInteractionBehavior) => Promise<void>;
+  onStepvokeInteractionBehaviorChange: (behavior: StepvokeInteractionBehavior) => Promise<void>;
   onAskUserQuestionAutoResolutionEnabledChange?: (enabled: boolean) => Promise<void>;
   onModelIoFullRetentionEnabledChange?: (enabled: boolean) => Promise<void>;
-  // RobinDone(2026-11-22): [hide-upstream-account] 打开引导入口已隐藏，prop 降级可选；恢复时改回必选并还原设置行
+  // Stepvoke(2026-11-22): [hide-upstream-account] 打开引导入口已隐藏，prop 降级可选；恢复时改回必选并还原设置行
   onOpenOnboardingDialog?: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const hasServices = Boolean(useOptionalServices());
   // 部分 SSR 单测会用精简 props 直接渲染本组件，新增终端设置项后旧 helper 未必同步传值。
   // 这里把运行时缺省值兜到“继承系统 profile”，避免 undefined.trim() 把无关测试打断。
@@ -814,25 +814,25 @@ export function GeneralSectionContent({
 
       <SettingsGroupCard>
         <SettingsRow
-          label={intl.formatMessage({ id: "settings.robindoneInteractionBehavior" })}
+          label={intl.formatMessage({ id: "settings.stepvokeInteractionBehavior" })}
           description={intl.formatMessage({
-            id: "settings.robindoneInteractionBehaviorDescription",
+            id: "settings.stepvokeInteractionBehaviorDescription",
           })}
           control={
             <Select
-              value={robindoneInteractionBehavior}
+              value={stepvokeInteractionBehavior}
               onValueChange={(value) => {
-                void onRobinDoneInteractionBehaviorChange(value as RobinDoneInteractionBehavior);
+                void onStepvokeInteractionBehaviorChange(value as StepvokeInteractionBehavior);
               }}
             >
               <SelectTrigger size="lg" className="w-[260px] min-w-0 justify-between">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ROBINDONE_INTERACTION_BEHAVIOR_OPTIONS.map((behavior) => (
+                {STEPVOKE_INTERACTION_BEHAVIOR_OPTIONS.map((behavior) => (
                   <SelectItem key={behavior} value={behavior}>
                     {intl.formatMessage({
-                      id: `settings.robindoneInteractionBehavior.option.${behavior}`,
+                      id: `settings.stepvokeInteractionBehavior.option.${behavior}`,
                     })}
                   </SelectItem>
                 ))}
@@ -971,7 +971,7 @@ export function GeneralSectionContent({
         />
       </SettingsGroupCard>
 
-      {/* RobinDone(2026-11-22): [hide-upstream-account] 隐藏「打开引导」设置行——职业引导壳已摘除，恢复时取消本段注释 */}
+      {/* Stepvoke(2026-11-22): [hide-upstream-account] 隐藏「打开引导」设置行——职业引导壳已摘除，恢复时取消本段注释 */}
       {/* <SettingsGroupCard>
         <SettingsRow
           label={intl.formatMessage({ id: "settings.onboarding" })}
@@ -985,13 +985,13 @@ export function GeneralSectionContent({
           }
         />
       </SettingsGroupCard> */}
-      {/* RobinDone(2026-11-22): [hide-upstream-account] 隐藏结束 */}
+      {/* Stepvoke(2026-11-22): [hide-upstream-account] 隐藏结束 */}
     </div>
   );
 }
 
 export function GeneralSectionHeader({ localePreference }: { localePreference: LocalePreference }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   return (
     <div className="mt-4 flex flex-wrap gap-2">

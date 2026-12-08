@@ -1,5 +1,5 @@
 import { app } from "electron";
-import { getAppConfigDir } from "@robindone/services/node";
+import { getAppConfigDir } from "@stepvoke/services/node";
 
 export type ElectronAppPathName = "appData" | "userData";
 

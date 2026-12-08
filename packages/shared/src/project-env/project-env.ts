@@ -20,7 +20,7 @@ export const PROJECT_ENV_MAX_VALUE_BYTES = 8_192;
 
 /**
  * 禁用名清单（specs §9）：引擎托管 env 名与系统关键名——写入侧拒绝，保证注入叠加
- * 不与引擎/系统变量冲突。`ROBINDONE_` 前缀在 validateProjectEnvKey 单独拦截
+ * 不与引擎/系统变量冲突。`STEPVOKE_` 前缀在 validateProjectEnvKey 单独拦截
  * （前缀规则无法穷举进本清单）。
  */
 export const PROJECT_ENV_RESERVED_KEYS = [
@@ -49,7 +49,7 @@ export type ProjectEnvKeyValidation =
   | { ok: false; error: string };
 
 /**
- * 变量名唯一校验收口：归一化 + pattern + 禁用名（`ROBINDONE_` 前缀 + 保留名）。
+ * 变量名唯一校验收口：归一化 + pattern + 禁用名（`STEPVOKE_` 前缀 + 保留名）。
  * 服务写入与工具面输入共用（错误文案直出给模型/用户）。
  */
 export function validateProjectEnvKey(rawKey: string): ProjectEnvKeyValidation {
@@ -62,8 +62,8 @@ export function validateProjectEnvKey(rawKey: string): ProjectEnvKeyValidation {
       error: `环境变量名不合法：${key}（须以大写字母或下划线开头，仅含大写字母、数字与下划线）`,
     };
   }
-  if (key.startsWith("ROBINDONE_")) {
-    return { ok: false, error: `环境变量名不能使用引擎保留前缀 ROBINDONE_：${key}` };
+  if (key.startsWith("STEPVOKE_")) {
+    return { ok: false, error: `环境变量名不能使用引擎保留前缀 STEPVOKE_：${key}` };
   }
   if ((PROJECT_ENV_RESERVED_KEYS as readonly string[]).includes(key)) {
     return { ok: false, error: `环境变量名为系统/引擎保留名，不允许使用：${key}` };

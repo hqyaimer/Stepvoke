@@ -1,6 +1,6 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { RobinDoneSessionFile } from "@robindone/shared";
+import type { StepvokeSessionFile } from "@stepvoke/shared";
 import { getLegacyTaskSessionSnapshotPath } from "#src/paths.js";
 import {
   parseLegacyTaskSessionFile,
@@ -10,7 +10,7 @@ import {
 const TASK_SEARCH_TEXT_MAX_CHARS = 200_000;
 
 export function buildSearchableTextFromMessages(
-  messages: RobinDoneSessionFile["messages"],
+  messages: StepvokeSessionFile["messages"],
 ): string {
   const parts: string[] = [];
   let total = 0;
@@ -54,7 +54,7 @@ export async function writeImportedClaudeTaskSnapshot(params: {
   );
 
   // legacy ACP 下线后 importClaudeSessions 变成空桩，导入虽复制了 jsonl 却没有写
-  // ~/.robindone/v2/sessions/{hash}/{taskId}.json。现在真实 RobinDone session 承担续聊，legacy snapshot
+  // ~/.stepvoke/v2/sessions/{hash}/{taskId}.json。现在真实 Stepvoke session 承担续聊，legacy snapshot
   // 只保存过滤后的迁移备份，避免 Claude 来源运行态污染当前模型选择。
   await writeSessionFileAtomic(filePath, parsed);
 }

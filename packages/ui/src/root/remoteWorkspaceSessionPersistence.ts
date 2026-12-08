@@ -1,5 +1,5 @@
-import type { AppSettings, RemoteWorkspaceSessionEntry } from "@robindone/shared";
-import { parseRemoteWorkspaceIdentity } from "@robindone/shared";
+import type { AppSettings, RemoteWorkspaceSessionEntry } from "@stepvoke/shared";
+import { parseRemoteWorkspaceIdentity } from "@stepvoke/shared";
 import {
   buildWorkspaceSessionKey,
   readPersistedWorkspaceSessionEntries,

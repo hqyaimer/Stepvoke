@@ -9,21 +9,22 @@ import type {
   FileMediaPreview,
   FileTextSlice,
   WorkspaceFileEntry,
-} from "@robindone/shared";
-import { getMediaPreviewFormat, REMOTE_WORKSPACE_PREPARATION_TIMEOUT_MS } from "@robindone/shared";
-import { packWorkspaceFileEntries } from "@robindone/shared/workspaceFileEntriesCodec";
+} from "@stepvoke/shared";
+import { getMediaPreviewFormat, REMOTE_WORKSPACE_PREPARATION_TIMEOUT_MS } from "@stepvoke/shared";
+import { packWorkspaceFileEntries } from "@stepvoke/shared/workspaceFileEntriesCodec";
 import type { IFileService, WorkspaceFileSearchParams } from "./file.js";
-import { WORKSPACE_FILE_SEARCH_DISPLAY_CAP } from "@robindone/shared/workspaceFileSearch";
+import { WORKSPACE_FILE_SEARCH_DISPLAY_CAP } from "@stepvoke/shared/workspaceFileSearch";
 import { buildHostFileSearchCandidates, searchHostFileCandidates } from "./workspaceFileSearch.js";
 import {
   defaultWorkspaceFileSearchFilter,
   type WorkspaceFileSearchFilter,
 } from "./workspaceFileMentionFilter.js";
 import {
-  WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME,
+  WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAMES,
   isWorkspaceFileSearchPathIgnored,
   loadWorkspaceFileSearchIgnoreRules,
   readWorkspaceFileSearchIgnore,
+  resolveWorkspaceFileSearchIgnoreFilePath,
   transformWorkspaceFileSearchIgnore,
   writeWorkspaceFileSearchIgnore,
 } from "./workspaceFileIgnore.js";
@@ -101,7 +102,7 @@ function isProbablyBinary(buffer: Buffer): boolean {
   }
   return suspiciousBytes / buffer.length > 0.3;
 }
-const SCRATCH_WORKSPACE_ROOT_NAME = "RobinDoneProject";
+const SCRATCH_WORKSPACE_ROOT_NAME = "StepvokeProject";
 function validateScratchWorkspaceName(name: string): string {
   const trimmedName = name.trim();
   if (!trimmedName) {
@@ -203,7 +204,7 @@ export interface CreateFileServiceOptions {
  * 37 万文件 workspace 的全仓扫描即使并发化也要数秒，同一 workspace 的
  * 反复打开（@ 面板关闭即清理的 renderer 语义、Command Center、文件树）
  * 不应每次都重扫。服务内按 workspaceIdentity（缺省为 rootPath）隔离，
- * 校验 rootPath + .robindoneignore 的 mtime/size 指纹；规则编辑后缓存失效，
+ * 校验 rootPath + .stepvokeignore 的 mtime/size 指纹；规则编辑后缓存失效，
  * 保持"编辑规则后下次使用生效"的契约。
  */
 const WORKSPACE_FILE_LIST_CACHE_TTL_MS = 60_000;
@@ -218,7 +219,9 @@ interface WorkspaceFileIndex {
 
 async function statWorkspaceFileSearchIgnoreFingerprint(rootPath: string): Promise<string> {
   try {
-    const fileStat = await stat(join(rootPath, WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME));
+    // 指纹跟随实际生效的规则文件（当前名缺失时回退到上一代文件名），否则用户手改历史代
+    // 规则文件后缓存不会失效。
+    const fileStat = await stat(await resolveWorkspaceFileSearchIgnoreFilePath(rootPath));
     return `${fileStat.mtimeMs}:${fileStat.size}`;
   } catch {
     return "none";
@@ -283,7 +286,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
     return check;
   };
 
-  // 全量扫描 + 打包（带 60s TTL / .robindoneignore 指纹缓存）。分块 RPC 共享同一份 packed。
+  // 全量扫描 + 打包（带 60s TTL / .stepvokeignore 指纹缓存）。分块 RPC 共享同一份 packed。
   const workspaceFileListScanning = new Map<
     string,
     { signature: string; promise: Promise<WorkspaceFileIndex> }
@@ -333,7 +336,7 @@ export function createFileService(options: CreateFileServiceOptions = {}): IFile
           for (const entry of children) {
             const entryPath = join(currentPath, entry.name);
             const relativePath = normalizeRelativePath(rootPath, entryPath);
-            if (relativePath === WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAME) {
+            if (WORKSPACE_FILE_SEARCH_IGNORE_FILE_NAMES.includes(relativePath)) {
               continue;
             }
             const type = await resolveReaddirEntryType(

@@ -1,4 +1,4 @@
-import { resolveWorkspaceKey, type RemoteTarget, type WorkspacePurpose } from "@robindone/shared";
+import { resolveWorkspaceKey, type RemoteTarget, type WorkspacePurpose } from "@stepvoke/shared";
 
 export interface AutomationWorkspaceOption {
   projectId?: string | null;

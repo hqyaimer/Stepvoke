@@ -9,7 +9,7 @@ import type {
   GitPushResult,
   GitRepositorySummary,
   GitWorkspaceRepositoryInfo,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface GitLineStat {
   added: number;

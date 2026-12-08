@@ -9,7 +9,7 @@ import {
   type ProgressView,
   type ReviewItem,
   type ReviewItemDecision,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 /**
@@ -34,7 +34,7 @@ export interface OpsReviewItemDecisionInput {
 }
 
 /** 一次串行唤醒投递的载荷（协议类型在 shared ops-panel 定义；此处 re-export 供装配面使用）。 */
-export type { OpsPanelWakeupRequest } from "@robindone/shared";
+export type { OpsPanelWakeupRequest } from "@stepvoke/shared";
 
 /** 服务 → host 的唤醒投递端口（host 装配注入：解析系统订阅绑定会话 + sendPrompt）。 */
 export interface OpsPanelDispatchPort {

@@ -8,8 +8,8 @@ import {
   type DataSyncImportResultItem,
   type DataSyncListItem,
   type SubagentDataSyncPayload,
-} from "@robindone/shared";
-import { migrateSubagentStateFile, migrateUserSubagentMarkdown } from "@robindone/shared/node";
+} from "@stepvoke/shared";
+import { migrateSubagentStateFile, migrateUserSubagentMarkdown } from "@stepvoke/shared/node";
 import { pathExists, updateJsonObjectFile, writeFileAtomically } from "#src/fs/atomicFileUtils.js";
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
 import { checkRemoteSyncDirectoriesWriteAccess } from "#src/remote-sync/remoteSyncWriteAccess.js";

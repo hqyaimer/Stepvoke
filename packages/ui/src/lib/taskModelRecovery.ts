@@ -1,6 +1,6 @@
-import type { RobinDoneConfigOption, RobinDoneTaskMeta } from "@robindone/shared";
-import { getRobinDoneAgentModeSelectOptions } from "@robindone/shared";
-import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/robindoneCustomModelValue.js";
+import type { StepvokeConfigOption, StepvokeTaskMeta } from "@stepvoke/shared";
+import { getStepvokeAgentModeSelectOptions } from "@stepvoke/shared";
+import { decodeCustomModelValue, encodeCustomModelValue } from "@/lib/stepvokeCustomModelValue.js";
 
 function parseProviderQualifiedModel(
   model: string,
@@ -47,7 +47,7 @@ export function resolveGlmRecoveredTaskModelValue(taskModel: string | undefined)
 }
 
 export function resolveRecoveredTaskModelValue(
-  taskMeta: Pick<RobinDoneTaskMeta, "provider" | "model">,
+  taskMeta: Pick<StepvokeTaskMeta, "provider" | "model">,
 ): string | null {
   const normalizedTaskModel = taskMeta.model?.trim();
   if (!normalizedTaskModel || isSyntheticModelPlaceholder(normalizedTaskModel)) {
@@ -68,9 +68,9 @@ function resolveModelOptionName(modelValue: string): string {
 }
 
 function ensureModelOptionValue(
-  option: RobinDoneConfigOption,
+  option: StepvokeConfigOption,
   modelValue: string,
-): RobinDoneConfigOption {
+): StepvokeConfigOption {
   const options = option.options ?? [];
   const hasOption = options.some((candidate) => candidate.value === modelValue);
   if (hasOption && option.currentValue === modelValue) {
@@ -92,7 +92,7 @@ function ensureModelOptionValue(
   };
 }
 
-function createRecoveredModelOption(modelValue: string): RobinDoneConfigOption {
+function createRecoveredModelOption(modelValue: string): StepvokeConfigOption {
   return {
     category: "model",
     currentValue: modelValue,
@@ -108,18 +108,18 @@ function createRecoveredModelOption(modelValue: string): RobinDoneConfigOption {
   };
 }
 
-function createRecoveredModeOption(modeValue: string): RobinDoneConfigOption {
+function createRecoveredModeOption(modeValue: string): StepvokeConfigOption {
   return {
     category: "mode",
     currentValue: modeValue,
     id: "mode",
     name: "Mode",
-    options: getRobinDoneAgentModeSelectOptions(),
+    options: getStepvokeAgentModeSelectOptions(),
     type: "select",
   };
 }
 
-function createRecoveredThoughtLevelOption(thoughtLevel: string): RobinDoneConfigOption {
+function createRecoveredThoughtLevelOption(thoughtLevel: string): StepvokeConfigOption {
   return {
     category: "thought_level",
     currentValue: thoughtLevel,
@@ -136,9 +136,9 @@ function createRecoveredThoughtLevelOption(thoughtLevel: string): RobinDoneConfi
 }
 
 function ensureSelectOptionCurrentValue(
-  option: RobinDoneConfigOption,
+  option: StepvokeConfigOption,
   value: string,
-): RobinDoneConfigOption {
+): StepvokeConfigOption {
   const options = option.options ?? [];
   const hasOption = options.some((candidate) => candidate.value === value);
   if (hasOption && option.currentValue === value) {
@@ -164,9 +164,9 @@ export function mergeRecoveredTaskModelConfigOptions({
   taskMeta,
   configOptions,
 }: {
-  taskMeta: Pick<RobinDoneTaskMeta, "provider" | "model">;
-  configOptions: readonly RobinDoneConfigOption[];
-}): RobinDoneConfigOption[] | null {
+  taskMeta: Pick<StepvokeTaskMeta, "provider" | "model">;
+  configOptions: readonly StepvokeConfigOption[];
+}): StepvokeConfigOption[] | null {
   const recoveredModelValue = resolveRecoveredTaskModelValue(taskMeta);
   if (!recoveredModelValue) {
     return null;
@@ -201,10 +201,10 @@ export function resolveTaskRestorePreloadConfigOptions({
   taskMeta,
   cachedTaskConfigOptions,
 }: {
-  taskMeta: Pick<RobinDoneTaskMeta, "provider" | "model"> &
-    Partial<Pick<RobinDoneTaskMeta, "mode" | "thoughtLevel">>;
-  cachedTaskConfigOptions?: readonly RobinDoneConfigOption[];
-}): RobinDoneConfigOption[] {
+  taskMeta: Pick<StepvokeTaskMeta, "provider" | "model"> &
+    Partial<Pick<StepvokeTaskMeta, "mode" | "thoughtLevel">>;
+  cachedTaskConfigOptions?: readonly StepvokeConfigOption[];
+}): StepvokeConfigOption[] {
   let cachedOptions = [...(cachedTaskConfigOptions ?? [])];
   const recoveredOptions = mergeRecoveredTaskModelConfigOptions({
     taskMeta,
@@ -260,9 +260,9 @@ export function mergeGlmRecoveredTaskModelConfigOptions({
   taskMeta,
   configOptions,
 }: {
-  taskMeta: Pick<RobinDoneTaskMeta, "provider" | "model">;
-  configOptions: readonly RobinDoneConfigOption[];
-}): RobinDoneConfigOption[] | null {
+  taskMeta: Pick<StepvokeTaskMeta, "provider" | "model">;
+  configOptions: readonly StepvokeConfigOption[];
+}): StepvokeConfigOption[] | null {
   if (taskMeta.provider !== "glm") {
     return null;
   }

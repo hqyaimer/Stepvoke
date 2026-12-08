@@ -57,6 +57,7 @@ export {
 export {
   BRAND_DATA_DIR_NAME,
   LEGACY_BRAND_DATA_DIR_NAME,
+  LEGACY_BRAND_DATA_DIR_NAMES,
   migrateBrandDataRoot,
   type BrandDataRootMigrationResult,
   type BrandDataRootMigrationStatus,

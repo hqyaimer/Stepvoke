@@ -1,4 +1,4 @@
-import type { TelemetryRendererContext } from "@robindone/shared";
+import type { TelemetryRendererContext } from "@stepvoke/shared";
 
 interface StartupCoordinatorLike {
   onRendererReady(input: { hasPendingOAuthCallback: boolean; rendererId: number }): boolean;

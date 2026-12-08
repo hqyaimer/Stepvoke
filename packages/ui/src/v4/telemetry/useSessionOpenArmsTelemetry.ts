@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
-import { createSessionTraceId } from "@robindone/shared";
+import { createSessionTraceId } from "@stepvoke/shared";
 import type {
   ConversationOpenTiming,
   ConversationSnapshot,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import {
   reportSessionOpenResult,
   reportSessionOpenStart,

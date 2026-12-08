@@ -30,7 +30,7 @@ import {
   type ProgressEntry,
   type ProgressView,
   type ReviewItem,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type {
   IOpsPanelService,
   OpsEntryAuthorOverride,

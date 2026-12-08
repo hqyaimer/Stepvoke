@@ -1,4 +1,4 @@
-import type { ApiClient, ProviderFamilyDomain } from "@robindone/shared";
+import type { ApiClient, ProviderFamilyDomain } from "@stepvoke/shared";
 import {
   fetchPersonalCodingPlanEntitlement,
   fetchTeamCodingPlanEntitlement,

@@ -1,4 +1,4 @@
-import type { CommandEnvelope } from "@robindone/shared/robindone-protocol-v4";
+import type { CommandEnvelope } from "@stepvoke/shared/stepvoke-protocol-v4";
 
 export type PendingCommandReplay =
   | {

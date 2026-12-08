@@ -1,5 +1,5 @@
-import type { IServiceAccessor } from "@robindone/services";
-import { Event, ProxyChannel, type IChannel } from "@robindone/rpc";
+import type { IServiceAccessor } from "@stepvoke/services";
+import { Event, ProxyChannel, type IChannel } from "@stepvoke/rpc";
 import { useMemo } from "react";
 import { useOptionalServices, useServices } from "@/hooks/useServices.js";
 import {

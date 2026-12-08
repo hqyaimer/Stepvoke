@@ -14,7 +14,7 @@ import {
   LOCAL_TTFT_BUCKETS_MS,
   localTtftBatchSchema,
   type LocalTtftBatch,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   createRendererActionTraceExporter,
   parseRendererActionTraceHeaders,
@@ -40,10 +40,10 @@ export function createLocalTtftExporter(options: {
         : undefined,
     );
   const resource = resourceFromAttributes({
-    "service.name": "robindone-local-ttft",
+    "service.name": "stepvoke-local-ttft",
     "service.version": options.version,
     "os.type": process.platform,
-    "robindone.telemetry.schema_version": 1,
+    "stepvoke.telemetry.schema_version": 1,
   });
   const meterProvider = new MeterProvider({
     resource,
@@ -66,7 +66,7 @@ export function createLocalTtftExporter(options: {
       : [],
     views: [
       {
-        instrumentName: "robindone.local_ttft.*",
+        instrumentName: "stepvoke.local_ttft.*",
         aggregation: {
           type: AggregationType.EXPLICIT_BUCKET_HISTOGRAM,
           options: { boundaries: LOCAL_TTFT_BUCKETS_MS },
@@ -75,45 +75,45 @@ export function createLocalTtftExporter(options: {
         aggregationCardinalityLimit: 256,
       },
       {
-        instrumentName: "robindone.local_ttft.*",
+        instrumentName: "stepvoke.local_ttft.*",
         instrumentType: InstrumentType.COUNTER,
         aggregationCardinalityLimit: 256,
       },
     ],
   });
-  const meter = meterProvider.getMeter("@robindone/local-ttft", "1");
-  const duration = meter.createHistogram("robindone.local_ttft.duration", { unit: "ms" });
-  const stageDuration = meter.createHistogram("robindone.local_ttft.stage.duration", {
+  const meter = meterProvider.getMeter("@stepvoke/local-ttft", "1");
+  const duration = meter.createHistogram("stepvoke.local_ttft.duration", { unit: "ms" });
+  const stageDuration = meter.createHistogram("stepvoke.local_ttft.stage.duration", {
     unit: "ms",
   });
   const stageObservation = meter.createHistogram(
-    "robindone.local_ttft.stage.observation.duration",
+    "stepvoke.local_ttft.stage.observation.duration",
     {
       unit: "ms",
     },
   );
   const preparationObservation = meter.createHistogram(
-    "robindone.local_ttft.preparation.observation.duration",
+    "stepvoke.local_ttft.preparation.observation.duration",
     { unit: "ms" },
   );
-  const systemDuration = meter.createHistogram("robindone.local_ttft.system.duration", {
+  const systemDuration = meter.createHistogram("stepvoke.local_ttft.system.duration", {
     unit: "ms",
   });
-  const preparationDuration = meter.createHistogram("robindone.local_ttft.preparation.duration", {
+  const preparationDuration = meter.createHistogram("stepvoke.local_ttft.preparation.duration", {
     unit: "ms",
   });
-  const attemptDuration = meter.createHistogram("robindone.local_ttft.attempt.duration", {
+  const attemptDuration = meter.createHistogram("stepvoke.local_ttft.attempt.duration", {
     unit: "ms",
   });
-  const executionDuration = meter.createHistogram("robindone.local_ttft.execution.duration", {
+  const executionDuration = meter.createHistogram("stepvoke.local_ttft.execution.duration", {
     unit: "ms",
   });
-  const failureWait = meter.createHistogram("robindone.local_ttft.no_output.wait", { unit: "ms" });
-  const textDuration = meter.createHistogram("robindone.local_ttft.first_text.duration", {
+  const failureWait = meter.createHistogram("stepvoke.local_ttft.no_output.wait", { unit: "ms" });
+  const textDuration = meter.createHistogram("stepvoke.local_ttft.first_text.duration", {
     unit: "ms",
   });
-  const outcomes = meter.createCounter("robindone.local_ttft.records");
-  const drops = meter.createCounter("robindone.local_ttft.dropped");
+  const outcomes = meter.createCounter("stepvoke.local_ttft.records");
+  const drops = meter.createCounter("stepvoke.local_ttft.dropped");
   const queue: LocalTtftBatch[] = [];
   const dedupe = new LocalTtftExportDedupe(options.now);
   const modelLabels = new Set<string>();

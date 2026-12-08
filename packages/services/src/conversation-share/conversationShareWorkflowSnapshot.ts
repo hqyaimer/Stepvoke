@@ -7,19 +7,19 @@ import {
   type ShareWorkflowPayload,
   type ShareWorkflowArtifact,
   type ConversationShareCapabilities,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   reduceWorkflowRunsState,
   type ConversationRow,
   type ArtifactRow,
   type WorkflowRunsState,
   type ToolCallCreateWorkflowCausalityGraph,
-} from "@robindone/shared/robindone-protocol-v4";
-import type { IRobinDoneAgentService } from "../robindone-agent/robindoneAgent.js";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
+import type { IStepvokeAgentService } from "../stepvoke-agent/stepvokeAgent.js";
 import type { PublishTextConversationInput } from "./conversationShare.js";
 
 export type ShareWorkflowReader = Pick<
-  IRobinDoneAgentService,
+  IStepvokeAgentService,
   | "conversationWorkflowRunsV4"
   | "conversationWorkflowRunEventsV4"
   | "conversationWorkflowRunArtifactsV4"

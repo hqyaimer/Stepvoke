@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   completeModelConfigDataSchema,
   modelConfigDataSchema,
-} from "@robindone/shared/model-config";
+} from "@stepvoke/shared/model-config";
 
 const complete = completeModelConfigDataSchema.shape;
 // 手动模式只冻结产品明确开放的叶子；新增系统字段默认不属于个人手动配置。

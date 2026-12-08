@@ -4,10 +4,10 @@ import {
   sanitizeTelemetryErrorMessage,
   type IPlatformService,
   type ModelSelection,
-  type RobinDoneAutomation,
-} from "@robindone/shared";
-import type { ProviderSettingsView } from "@robindone/services";
-import { isApiKeyAccess } from "@robindone/provider";
+  type StepvokeAutomation,
+} from "@stepvoke/shared";
+import type { ProviderSettingsView } from "@stepvoke/services";
+import { isApiKeyAccess } from "@stepvoke/provider";
 import { reportAppTelemetryEvent } from "@/lib/appTelemetry.js";
 import { legacyTelemetryProviderId } from "@/lib/providerTelemetryIdentity.js";
 
@@ -135,7 +135,7 @@ export function reportAutomationActionClick(
   params: {
     action: "run_now" | "delete";
     source: "list" | "editor";
-    automation: RobinDoneAutomation;
+    automation: StepvokeAutomation;
     providerSettingsView: ProviderSettingsView | null;
   },
 ): Promise<void> {

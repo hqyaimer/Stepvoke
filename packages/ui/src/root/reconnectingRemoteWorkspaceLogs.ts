@@ -1,4 +1,4 @@
-import type { RemoteWorkspaceSessionEntry } from "@robindone/shared";
+import type { RemoteWorkspaceSessionEntry } from "@stepvoke/shared";
 
 interface ReconnectingRemoteWorkspaceEntry {
   workspaceKey?: string;

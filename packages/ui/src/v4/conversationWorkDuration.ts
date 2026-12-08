@@ -1,4 +1,4 @@
-import type { Locale } from "@robindone/shared";
+import type { Locale } from "@stepvoke/shared";
 import type { IntlInstance } from "@/i18n/IntlProvider.js";
 
 function formatDurationUnit(

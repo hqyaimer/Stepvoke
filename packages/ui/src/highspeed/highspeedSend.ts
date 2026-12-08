@@ -3,8 +3,8 @@ import type {
   HighspeedMessageMeta,
   HighspeedPrepareTurnResult,
   ModelSelection,
-} from "@robindone/shared";
-import type { CommandPayloadMap } from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared";
+import type { CommandPayloadMap } from "@stepvoke/shared/stepvoke-protocol-v4";
 
 /** 与协议 payload 同源，避免 Renderer 再维护一份执行材料形状。 */
 type HighspeedModelExecution = NonNullable<CommandPayloadMap["sendText"]["modelExecution"]>;

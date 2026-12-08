@@ -1,22 +1,22 @@
 import type {
-  RobinDoneTaskMeta,
-  RobinDoneProvider,
-  RobinDoneTaskChangeSummary,
+  StepvokeTaskMeta,
+  StepvokeProvider,
+  StepvokeTaskChangeSummary,
   EditorInfo,
   GitRepositorySummary,
   RemoteTarget,
   UserInfo,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface WorkspaceHeaderState {
-  selectedProvider: RobinDoneProvider;
+  selectedProvider: StepvokeProvider;
 }
 
 export type WorkspaceHeaderVariant = "task" | "draft";
 
 export interface WorkspaceHeaderReloadSessionOptions {
   resumeTaskId?: string | null;
-  provider?: RobinDoneProvider | null;
+  provider?: StepvokeProvider | null;
 }
 
 export interface WorkspaceHeaderTitleSectionProps {
@@ -29,16 +29,16 @@ export interface WorkspaceHeaderTitleSectionProps {
   localWorkspacePath?: string;
   projectName: string;
   activeTaskTitle: string;
-  activeTaskChangeSummary?: RobinDoneTaskChangeSummary | null;
+  activeTaskChangeSummary?: StepvokeTaskChangeSummary | null;
   activeTaskId: string | null;
   activeTraceId: string | null;
   activeSessionId: string | null;
-  activeTaskProvider: RobinDoneProvider | null;
-  resolvedActiveTaskMeta?: RobinDoneTaskMeta | null;
+  activeTaskProvider: StepvokeProvider | null;
+  resolvedActiveTaskMeta?: StepvokeTaskMeta | null;
   gitSummary: GitRepositorySummary;
   gitDirtyFileCount: number;
   sessionLogPath: string | null;
-  nativeSessionLogProvider: RobinDoneProvider | null;
+  nativeSessionLogProvider: StepvokeProvider | null;
   nativeSessionLogPath: string | null;
   nativeSessionLogExists: boolean;
   nativeSessionLogLoading: boolean;

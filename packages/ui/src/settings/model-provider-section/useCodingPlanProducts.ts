@@ -9,7 +9,7 @@ import {
   type CodingPlanStaticProductsConfig,
   type StartPlanPreviewConfig,
   isZaiCodingPlanProviderId,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { useOptionalServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 import {

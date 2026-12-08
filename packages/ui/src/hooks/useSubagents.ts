@@ -1,4 +1,4 @@
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeProvider } from "@stepvoke/shared";
 import { useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useServices } from "./useServices.js";
@@ -11,7 +11,7 @@ import { useSubagentsStore } from "@/store/subagentsStore.js";
 
 export function useSubagents(
   workspacePath: string | null,
-  provider: RobinDoneProvider,
+  provider: StepvokeProvider,
   explicitWorkspaceIdentity?: string,
 ) {
   const { subagentsService } = useServices();

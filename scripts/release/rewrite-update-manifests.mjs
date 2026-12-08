@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// RobinDone 发布工程：把 electron-builder 生成的 latest*.yml 更新清单改写为静态 feed 形态。
+// Stepvoke 发布工程：把 electron-builder 生成的 latest*.yml 更新清单改写为静态 feed 形态。
 //
 // 三个职责：
 // 1. 清单里的相对文件名（url/path 字段）改写为指向 GitHub Release 附件的绝对 URL——

@@ -7,12 +7,12 @@ import spreadsheetsIconUrl from "@/assets/plugin-icons/spreadsheets.png";
 import { isTrustedImageUrl } from "@/lib/trustedImageUrl.js";
 
 const OFFICIAL_PLUGIN_ICON_BY_ID: Readonly<Record<string, string>> = {
-  "documents@robindone-plugins-official": documentsIconUrl,
-  "image-search@robindone-plugins-official": imageSearchIconUrl,
-  "pdf@robindone-plugins-official": pdfIconUrl,
-  "plugin-creator@robindone-plugins-official": pluginCreatorIconUrl,
-  "presentations@robindone-plugins-official": presentationsIconUrl,
-  "spreadsheets@robindone-plugins-official": spreadsheetsIconUrl,
+  "documents@stepvoke-plugins-official": documentsIconUrl,
+  "image-search@stepvoke-plugins-official": imageSearchIconUrl,
+  "pdf@stepvoke-plugins-official": pdfIconUrl,
+  "plugin-creator@stepvoke-plugins-official": pluginCreatorIconUrl,
+  "presentations@stepvoke-plugins-official": presentationsIconUrl,
+  "spreadsheets@stepvoke-plugins-official": spreadsheetsIconUrl,
 };
 
 const TRUSTED_BUNDLED_PLUGIN_ICONS = new Set(Object.values(OFFICIAL_PLUGIN_ICON_BY_ID));

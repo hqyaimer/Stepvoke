@@ -1,14 +1,14 @@
-import type { RequestVerificationReason } from "@robindone/shared";
+import type { RequestVerificationReason } from "@stepvoke/shared";
 import { createHash } from "node:crypto";
 import {
   BIGMODEL_PROVIDER_ID,
   type OAuthProviderId,
   type ProviderFamilyDomain,
   type ProjectAccessTokenMaterial,
-  type RobinDoneAccountAccess,
-  type RobinDoneProviderAccountAccess,
+  type StepvokeAccountAccess,
+  type StepvokeProviderAccountAccess,
   ZAI_PROVIDER_ID,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface AccountRequestAuthMaterial {
   /** 私有传输字段兼容旧命名；套餐 OAuth 实际传入短期 Project Token。 */
@@ -21,7 +21,7 @@ export interface AccountRequestAuthMaterial {
 export interface AccountRequestAuthInput {
   providerId: string;
   modelId?: string;
-  accountAccess: RobinDoneProviderAccountAccess | RobinDoneAccountAccess;
+  accountAccess: StepvokeProviderAccountAccess | StepvokeAccountAccess;
   expectedAccountScope?: string;
   rejectedProjectTokenFingerprint?: string;
   reason: RequestVerificationReason | "off-peak" | "usage";
@@ -29,7 +29,7 @@ export interface AccountRequestAuthInput {
 
 export interface AccountAccessIdentityInput {
   providerId: string;
-  accountAccess: RobinDoneProviderAccountAccess | RobinDoneAccountAccess;
+  accountAccess: StepvokeProviderAccountAccess | StepvokeAccountAccess;
 }
 
 export class AccountRequestCredentialUnavailableError extends Error {
@@ -41,19 +41,19 @@ export class AccountRequestCredentialUnavailableError extends Error {
 
 export interface AccountRequestAuthResolver {
   resolveAccessCurrent(
-    access: RobinDoneProviderAccountAccess,
-  ): Promise<RobinDoneAccountAccess | null>;
+    access: StepvokeProviderAccountAccess,
+  ): Promise<StepvokeAccountAccess | null>;
   resolveCurrent(input: AccountRequestAuthInput): Promise<AccountRequestAuthMaterial>;
   assertCurrent(input: AccountAccessIdentityInput): Promise<void>;
 }
 
 interface AccountProviderRequestAuthServiceOptions {
   resolveCurrentAccountAccess(
-    access: RobinDoneProviderAccountAccess,
-  ): Promise<RobinDoneAccountAccess | null>;
+    access: StepvokeProviderAccountAccess,
+  ): Promise<StepvokeAccountAccess | null>;
   loadOAuthTokenSet(providerId: OAuthProviderId): Promise<{
     accessToken?: string | null;
-    robindoneJwtToken?: string | null;
+    stepvokeJwtToken?: string | null;
   } | null>;
   loadIndividualPlanMaterial(
     providerId: string,
@@ -61,7 +61,7 @@ interface AccountProviderRequestAuthServiceOptions {
     rejectedProjectTokenFingerprint?: string,
   ): Promise<ProjectAccessTokenMaterial | null>;
   resolveTeamPlanMaterial(
-    access: Extract<RobinDoneAccountAccess, { planKind: "team-coding-plan" }>,
+    access: Extract<StepvokeAccountAccess, { planKind: "team-coding-plan" }>,
     rejectedProjectTokenFingerprint?: string,
   ): Promise<ProjectAccessTokenMaterial | null>;
 }
@@ -74,8 +74,8 @@ class AccountProviderRequestAuthService implements AccountRequestAuthResolver {
   }
 
   resolveAccessCurrent(
-    access: RobinDoneProviderAccountAccess,
-  ): Promise<RobinDoneAccountAccess | null> {
+    access: StepvokeProviderAccountAccess,
+  ): Promise<StepvokeAccountAccess | null> {
     return this.#options.resolveCurrentAccountAccess(access);
   }
 
@@ -86,7 +86,7 @@ class AccountProviderRequestAuthService implements AccountRequestAuthResolver {
 
     if (access.planKind === "start-plan") {
       const tokenSet = await this.#options.loadOAuthTokenSet(resolveOAuthProviderId(access.family));
-      return { apiKey: requireApiKey(tokenSet?.robindoneJwtToken, providerId) };
+      return { apiKey: requireApiKey(tokenSet?.stepvokeJwtToken, providerId) };
     }
 
     const scoped = input.reason !== "usage" || input.expectedAccountScope !== undefined;
@@ -119,7 +119,7 @@ class AccountProviderRequestAuthService implements AccountRequestAuthResolver {
     };
   }
 
-  async #scope(access: RobinDoneAccountAccess): Promise<string> {
+  async #scope(access: StepvokeAccountAccess): Promise<string> {
     const login = await this.#options.loadOAuthTokenSet(resolveOAuthProviderId(access.family));
     if (!login?.accessToken?.trim())
       throw new AccountRequestCredentialUnavailableError(access.family);
@@ -132,7 +132,7 @@ class AccountProviderRequestAuthService implements AccountRequestAuthResolver {
             ? [access.organizationId, access.projectId, access.productId]
             : null,
           login.accessToken.trim(),
-          login.robindoneJwtToken?.trim() ?? null,
+          login.stepvokeJwtToken?.trim() ?? null,
         ]),
       )
       .digest("hex");
@@ -145,8 +145,8 @@ class AccountProviderRequestAuthService implements AccountRequestAuthResolver {
   }
 
   #resolveAccess(
-    access: RobinDoneProviderAccountAccess | RobinDoneAccountAccess,
-  ): Promise<RobinDoneAccountAccess | null> {
+    access: StepvokeProviderAccountAccess | StepvokeAccountAccess,
+  ): Promise<StepvokeAccountAccess | null> {
     return "mode" in access
       ? this.#options.resolveCurrentAccountAccess(access)
       : Promise.resolve(access);

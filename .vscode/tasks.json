@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "robindone: tsup watch (debug)",
+      "label": "stepvoke: tsup watch (debug)",
       "type": "process",
       "command": "node",
       "args": ["${workspaceFolder}/.vscode/tsup-watch.mjs"],
@@ -13,7 +13,7 @@
       "presentation": {
         "reveal": "always",
         "panel": "dedicated",
-        "group": "robindone-debug"
+        "group": "stepvoke-debug"
       },
       "problemMatcher": {
         "owner": "custom",
@@ -29,7 +29,7 @@
       }
     },
     {
-      "label": "robindone: vite dev",
+      "label": "stepvoke: vite dev",
       "type": "process",
       "command": "node",
       "args": ["${workspaceFolder}/.vscode/vite-dev.mjs"],
@@ -40,7 +40,7 @@
       "presentation": {
         "reveal": "always",
         "panel": "dedicated",
-        "group": "robindone-debug"
+        "group": "stepvoke-debug"
       },
       "problemMatcher": {
         "owner": "custom",
@@ -56,12 +56,12 @@
       }
     },
     {
-      "label": "robindone: prepare desktop debug",
-      "dependsOn": ["robindone: tsup watch (debug)", "robindone: vite dev"],
+      "label": "stepvoke: prepare desktop debug",
+      "dependsOn": ["stepvoke: tsup watch (debug)", "stepvoke: vite dev"],
       "dependsOrder": "parallel"
     },
     {
-      "label": "robindone: start electron (debug)",
+      "label": "stepvoke: start electron (debug)",
       "type": "process",
       "command": "node",
       "args": ["${workspaceFolder}/.vscode/start-electron.mjs"],
@@ -69,11 +69,11 @@
         "cwd": "${workspaceFolder}"
       },
       "isBackground": true,
-      "dependsOn": ["robindone: prepare desktop debug"],
+      "dependsOn": ["stepvoke: prepare desktop debug"],
       "presentation": {
         "reveal": "always",
         "panel": "dedicated",
-        "group": "robindone-debug"
+        "group": "stepvoke-debug"
       },
       "problemMatcher": {
         "owner": "custom",
@@ -89,7 +89,7 @@
       }
     },
     {
-      "label": "robindone: start electron (debug with host inspect)",
+      "label": "stepvoke: start electron (debug with host inspect)",
       "type": "process",
       "command": "node",
       "args": ["${workspaceFolder}/.vscode/start-electron.mjs", "--host-inspect"],
@@ -97,11 +97,11 @@
         "cwd": "${workspaceFolder}"
       },
       "isBackground": true,
-      "dependsOn": ["robindone: prepare desktop debug"],
+      "dependsOn": ["stepvoke: prepare desktop debug"],
       "presentation": {
         "reveal": "always",
         "panel": "dedicated",
-        "group": "robindone-debug"
+        "group": "stepvoke-debug"
       },
       "problemMatcher": {
         "owner": "custom",

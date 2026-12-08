@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "robindone-android"
+rootProject.name = "stepvoke-android"
 include(":app")

@@ -1,4 +1,4 @@
-import type { BrowserCommand, BrowserCommandResult } from "@robindone/shared";
+import type { BrowserCommand, BrowserCommandResult } from "@stepvoke/shared";
 import {
   handleCheck,
   handleClick,

@@ -4,7 +4,7 @@ import { arch, platform, release } from "node:os";
 import { join, posix } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
-import { redactFeedbackText, ROBINDONE_VERSION, ROBINDONE_COMMIT } from "@robindone/shared";
+import { redactFeedbackText, STEPVOKE_VERSION, STEPVOKE_COMMIT } from "@stepvoke/shared";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
@@ -169,7 +169,7 @@ export async function createFeedbackDiagnosticArchive(options: {
   const isToday = (mtimeMs: number) => mtimeMs >= dayStart && mtimeMs < dayEnd;
   await mkdir(options.outputRootDir, { recursive: true });
   const outputDir = await mkdtemp(join(options.outputRootDir, "archive-"));
-  const path = join(outputDir, "robindone-diagnostic-logs.zip");
+  const path = join(outputDir, "stepvoke-diagnostic-logs.zip");
   const entries: Array<{ name: string; data: Buffer }> = [];
   const skippedLogFilesByReason: Record<string, number> = {};
   const skipLogFile = (reason: string) => {
@@ -292,10 +292,10 @@ export async function createFeedbackDiagnosticArchive(options: {
     zip.addBuffer(
       Buffer.from(
         [
-          "RobinDone diagnostic logs",
+          "Stepvoke diagnostic logs",
           `timestamp: ${now.toISOString()}`,
-          `appVersion: ${ROBINDONE_VERSION}`,
-          `commit: ${ROBINDONE_COMMIT}`,
+          `appVersion: ${STEPVOKE_VERSION}`,
+          `commit: ${STEPVOKE_COMMIT}`,
           `node: ${process.version}`,
           `os: ${platform()} ${release()} (${arch()})`,
           `includedLogFiles: ${entries.length}`,

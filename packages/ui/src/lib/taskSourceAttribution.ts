@@ -1,4 +1,4 @@
-import { parseRemoteWorkspaceIdentity } from "@robindone/shared";
+import { parseRemoteWorkspaceIdentity } from "@stepvoke/shared";
 
 export interface TaskSourceAttributionInput {
   workspacePath: string;

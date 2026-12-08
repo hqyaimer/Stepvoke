@@ -2,17 +2,17 @@ import { readFileSync } from "node:fs";
 import { version as readOsVersion } from "node:os";
 import { join } from "node:path";
 import {
-  buildRobinDoneSourceHeadersFromContext,
-  normalizeRobinDoneSourceHeaderValue,
-  ROBINDONE_ENV,
-  ROBINDONE_SOURCE_HEADERS,
-  ROBINDONE_VERSION,
-} from "@robindone/shared";
+  buildStepvokeSourceHeadersFromContext,
+  normalizeStepvokeSourceHeaderValue,
+  STEPVOKE_ENV,
+  STEPVOKE_SOURCE_HEADERS,
+  STEPVOKE_VERSION,
+} from "@stepvoke/shared";
 import { getAppConfigDir } from "../paths.js";
 
-export { ROBINDONE_SOURCE_HEADERS };
+export { STEPVOKE_SOURCE_HEADERS };
 
-interface RobinDoneSourceHeaderOptions {
+interface StepvokeSourceHeaderOptions {
   appVersion?: string;
   arch?: string;
   clientLanguage?: string;
@@ -25,7 +25,7 @@ interface RobinDoneSourceHeaderOptions {
 let cachedDeviceMid: { stateFile: string; value: string } | null = null;
 
 function normalizePrintableHeaderValue(value: string | undefined): string | undefined {
-  return normalizeRobinDoneSourceHeaderValue(value);
+  return normalizeStepvokeSourceHeaderValue(value);
 }
 
 function resolveClientLanguage(): string {
@@ -62,13 +62,13 @@ function readExistingDeviceMid(): string | undefined {
   }
 }
 
-export function buildRobinDoneSourceHeaders(
-  options: RobinDoneSourceHeaderOptions = {},
+export function buildStepvokeSourceHeaders(
+  options: StepvokeSourceHeaderOptions = {},
 ): Record<string, string> {
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
-  const appVersion = normalizePrintableHeaderValue(options.appVersion ?? ROBINDONE_VERSION);
-  const releaseChannel = normalizePrintableHeaderValue(options.releaseChannel ?? ROBINDONE_ENV);
+  const appVersion = normalizePrintableHeaderValue(options.appVersion ?? STEPVOKE_VERSION);
+  const releaseChannel = normalizePrintableHeaderValue(options.releaseChannel ?? STEPVOKE_ENV);
   const clientLanguage =
     normalizePrintableHeaderValue(options.clientLanguage) ?? resolveClientLanguage();
   const clientTimezone =
@@ -76,7 +76,7 @@ export function buildRobinDoneSourceHeaders(
   const osVersion = normalizePrintableHeaderValue(options.osVersion ?? readOsVersion());
   const deviceMid = readExistingDeviceMid();
 
-  return buildRobinDoneSourceHeadersFromContext({
+  return buildStepvokeSourceHeadersFromContext({
     appVersion,
     arch,
     clientLanguage,

@@ -1,5 +1,5 @@
-import type { IDisposable } from "@robindone/rpc";
-import { resolveWorkspaceKey } from "@robindone/shared";
+import type { IDisposable } from "@stepvoke/rpc";
+import { resolveWorkspaceKey } from "@stepvoke/shared";
 
 export interface HostRemoteTaskMeta {
   taskId: string;

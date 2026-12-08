@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import type { RobinDoneProvider, RobinDoneTaskMeta } from "@robindone/shared";
-import { useRobinDoneTaskService } from "@/hooks/useRobinDoneTaskService.js";
+import type { StepvokeProvider, StepvokeTaskMeta } from "@stepvoke/shared";
+import { useStepvokeTaskService } from "@/hooks/useStepvokeTaskService.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { useTaskNativeSessionLogFile } from "@/hooks/useTaskNativeSessionLogFile.js";
 import { useTaskSessionFilePath } from "@/hooks/useTaskSessionFilePath.js";
 import { logger } from "@/logger.js";
 import { resolveWorkspaceHeaderProvider } from "@/lib/workspaceHeaderProvider.js";
 import {
-  selectWorkspaceRobinDoneState,
-  useRobinDoneSessionStore,
-} from "@/store/robindoneSessionStore.js";
+  selectWorkspaceStepvokeState,
+  useStepvokeSessionStore,
+} from "@/store/stepvokeSessionStore.js";
 
 interface UseWorkspaceActiveTaskStateParams {
   workspaceAbsPath: string;
   activeTaskId: string | null;
   workspaceRemoteSessionId?: string | null;
   workspaceIdentity?: string;
-  selectedProvider: RobinDoneProvider;
+  selectedProvider: StepvokeProvider;
   intl: {
     formatMessage(descriptor: { id: string }): string;
   };
@@ -27,8 +27,8 @@ function areTaskMetaJsonFieldsEqual(left: unknown, right: unknown) {
 }
 
 function areResolvedTaskMetasEqual(
-  left: RobinDoneTaskMeta | null,
-  right: RobinDoneTaskMeta | null,
+  left: StepvokeTaskMeta | null,
+  right: StepvokeTaskMeta | null,
 ) {
   if (left === right) {
     return true;
@@ -63,8 +63,8 @@ function areResolvedTaskMetasEqual(
   );
 }
 
-export function useStableResolvedActiveTaskMeta(taskMeta: RobinDoneTaskMeta | null) {
-  const stableTaskMetaRef = useRef<RobinDoneTaskMeta | null>(null);
+export function useStableResolvedActiveTaskMeta(taskMeta: StepvokeTaskMeta | null) {
+  const stableTaskMetaRef = useRef<StepvokeTaskMeta | null>(null);
   const stableTaskMeta = stableTaskMetaRef.current;
   // stream chunk 只更新消息流时，active task meta 经列表/乐观层重新合成后可能字段相同但引用变了。
   // Header/Shell 依赖 memo props；这里复用等价 meta 的旧引用，避免连续流式更新拖动标题栏重渲。
@@ -82,18 +82,18 @@ export function useWorkspaceActiveTaskState({
   selectedProvider,
   intl,
 }: UseWorkspaceActiveTaskStateParams) {
-  const service = useRobinDoneTaskService(
+  const service = useStepvokeTaskService(
     workspaceAbsPath,
     workspaceRemoteSessionId,
     workspaceIdentity,
   );
   const { broadcastService } = useBaseWorkspaceServices();
-  const version = useRobinDoneSessionStore(
+  const version = useStepvokeSessionStore(
     (state) =>
-      selectWorkspaceRobinDoneState(state, workspaceAbsPath, workspaceIdentity).taskListVersion,
+      selectWorkspaceStepvokeState(state, workspaceAbsPath, workspaceIdentity).taskListVersion,
   );
-  const optimisticMeta = useRobinDoneSessionStore((state) => {
-    const workspace = selectWorkspaceRobinDoneState(state, workspaceAbsPath, workspaceIdentity);
+  const optimisticMeta = useStepvokeSessionStore((state) => {
+    const workspace = selectWorkspaceStepvokeState(state, workspaceAbsPath, workspaceIdentity);
     return activeTaskId ? (workspace.optimisticTaskListByTaskId[activeTaskId] ?? null) : null;
   });
   const targetKey = JSON.stringify([
@@ -104,7 +104,7 @@ export function useWorkspaceActiveTaskState({
   const [indexed, setIndexed] = useState<{
     service: typeof service;
     targetKey: string;
-    meta: RobinDoneTaskMeta | null;
+    meta: StepvokeTaskMeta | null;
   } | null>(null);
   useEffect(() => {
     if (!activeTaskId) return;

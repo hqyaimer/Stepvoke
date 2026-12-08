@@ -3,9 +3,9 @@ import {
   type AppSettings,
   type Locale,
   type ProviderFamilyDomain,
-} from "@robindone/shared";
-import type { ModelSelectionView } from "@robindone/services";
-import { encodeCustomModelValue } from "@/lib/robindoneCustomModelValue.js";
+} from "@stepvoke/shared";
+import type { ModelSelectionView } from "@stepvoke/services";
+import { encodeCustomModelValue } from "@/lib/stepvokeCustomModelValue.js";
 
 export type ApiKeyProviderChoice = "zai" | "bigmodel";
 

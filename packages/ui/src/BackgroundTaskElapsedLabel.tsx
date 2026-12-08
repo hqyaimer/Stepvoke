@@ -1,14 +1,14 @@
 import { useRef } from "react";
 import {
-  getRobinDoneBackgroundTaskControlItemElapsedMs,
-  type RobinDoneBackgroundTaskControlItem,
-} from "@robindone/shared";
+  getStepvokeBackgroundTaskControlItemElapsedMs,
+  type StepvokeBackgroundTaskControlItem,
+} from "@stepvoke/shared";
 import { cn } from "@/components/lib/utils.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function formatBackgroundTaskElapsedLabel(
   elapsedMs: number,
-  formatMessage: ReturnType<typeof useRobinDoneIntl>["intl"]["formatMessage"],
+  formatMessage: ReturnType<typeof useStepvokeIntl>["intl"]["formatMessage"],
 ) {
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000));
   const minutes = Math.floor(totalSeconds / 60);
@@ -27,10 +27,10 @@ export function formatBackgroundTaskElapsedLabel(
   );
 }
 
-function createElapsedBaseline(job: RobinDoneBackgroundTaskControlItem) {
+function createElapsedBaseline(job: StepvokeBackgroundTaskControlItem) {
   const mountedAt = Date.now();
   return {
-    elapsedMs: getRobinDoneBackgroundTaskControlItemElapsedMs(job, mountedAt),
+    elapsedMs: getStepvokeBackgroundTaskControlItemElapsedMs(job, mountedAt),
     key: `${job.jobId}:${job.startedAt ?? "no-start"}:${job.elapsedMs ?? "no-elapsed"}`,
     mountedAt,
   };
@@ -38,10 +38,10 @@ function createElapsedBaseline(job: RobinDoneBackgroundTaskControlItem) {
 
 function elapsedMsForClock(input: {
   baseline: ReturnType<typeof createElapsedBaseline>;
-  job: RobinDoneBackgroundTaskControlItem;
+  job: StepvokeBackgroundTaskControlItem;
   now: number;
 }) {
-  const elapsedFromJob = getRobinDoneBackgroundTaskControlItemElapsedMs(input.job, input.now);
+  const elapsedFromJob = getStepvokeBackgroundTaskControlItemElapsedMs(input.job, input.now);
   const elapsedFromBaseline =
     input.baseline.elapsedMs + Math.max(0, input.now - input.baseline.mountedAt);
   return Math.max(elapsedFromJob, elapsedFromBaseline);
@@ -53,10 +53,10 @@ export function BackgroundTaskElapsedLabel({
   now = Date.now(),
 }: {
   className?: string;
-  job: RobinDoneBackgroundTaskControlItem;
+  job: StepvokeBackgroundTaskControlItem;
   now?: number;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const baselineRef = useRef<ReturnType<typeof createElapsedBaseline> | null>(null);
   const baselineKey = `${job.jobId}:${job.startedAt ?? "no-start"}:${job.elapsedMs ?? "no-elapsed"}`;
   if (!baselineRef.current || baselineRef.current.key !== baselineKey) {

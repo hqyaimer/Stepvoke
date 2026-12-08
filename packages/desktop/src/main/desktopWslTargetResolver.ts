@@ -1,5 +1,5 @@
-import type { RemoteTarget } from "@robindone/shared";
-import { WSLBackend } from "@robindone/server/remote/wsl-backend.js";
+import type { RemoteTarget } from "@stepvoke/shared";
+import { WSLBackend } from "@stepvoke/server/remote/wsl-backend.js";
 
 type WslTarget = Extract<RemoteTarget, { kind: "wsl" }>;
 

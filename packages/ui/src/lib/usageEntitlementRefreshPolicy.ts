@@ -1,16 +1,16 @@
-import { isStartPlanModelProviderId } from "@robindone/shared";
-import type { IUsageStatsService } from "@robindone/services";
+import { isStartPlanModelProviderId } from "@stepvoke/shared";
+import type { IUsageStatsService } from "@stepvoke/services";
 import type {
   UsageEntitlementSnapshot,
-  RobinDoneAccountAccess,
-  RobinDoneProviderAccountAccess,
-} from "@robindone/shared";
+  StepvokeAccountAccess,
+  StepvokeProviderAccountAccess,
+} from "@stepvoke/shared";
 
 export interface UsageEntitlementRequestOptions {
   invalidateBalanceCache?: boolean;
   includeSubscription: boolean;
   preferredProviderId?: string;
-  accountAccess?: RobinDoneProviderAccountAccess | RobinDoneAccountAccess;
+  accountAccess?: StepvokeProviderAccountAccess | StepvokeAccountAccess;
   allowDisabledPreferredProvider: boolean;
   requirePreferredProvider: boolean;
   allowEnvApiKey?: boolean;

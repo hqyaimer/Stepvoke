@@ -1,30 +1,30 @@
-import { BufferWriter, serialize } from "@robindone/rpc";
+import { BufferWriter, serialize } from "@stepvoke/rpc";
 import { sha256HexSmart } from "@/lib/sha256.js";
-import { ServiceChannels } from "@robindone/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import {
   PROTOCOL_V4_LIMITS,
   type V4AttachmentBeginResult,
   type V4AttachmentChunkResult,
   type V4AttachmentPutParams,
   type V4AttachmentPutResult,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import type {
-  RobinDoneAgentAttachmentBeginParams,
-  RobinDoneAgentAttachmentChunkParams,
-  RobinDoneAgentAttachmentTerminalParams,
-} from "@robindone/services";
+  StepvokeAgentAttachmentBeginParams,
+  StepvokeAgentAttachmentChunkParams,
+  StepvokeAgentAttachmentTerminalParams,
+} from "@stepvoke/services";
 import { logger } from "@/logger.js";
 
 /** 384KiB 可被 3 整除，除末片外 base64 不含 padding；同时为两层 envelope 留足空间。 */
 export const ATTACHMENT_UPLOAD_CHUNK_BYTES = 384 * 1024;
 
 export interface AttachmentUploadAgent {
-  attachmentBeginV4(params: RobinDoneAgentAttachmentBeginParams): Promise<V4AttachmentBeginResult>;
-  attachmentChunkV4(params: RobinDoneAgentAttachmentChunkParams): Promise<V4AttachmentChunkResult>;
+  attachmentBeginV4(params: StepvokeAgentAttachmentBeginParams): Promise<V4AttachmentBeginResult>;
+  attachmentChunkV4(params: StepvokeAgentAttachmentChunkParams): Promise<V4AttachmentChunkResult>;
   attachmentCommitV4(
-    params: RobinDoneAgentAttachmentTerminalParams,
+    params: StepvokeAgentAttachmentTerminalParams,
   ): Promise<V4AttachmentPutResult>;
-  attachmentAbortV4(params: RobinDoneAgentAttachmentTerminalParams): Promise<void>;
+  attachmentAbortV4(params: StepvokeAgentAttachmentTerminalParams): Promise<void>;
 }
 
 export interface AttachmentUploadWorkspace {
@@ -106,7 +106,7 @@ function createUploadId(): string {
 export function measureAttachmentChannelRequestBytes(method: string, params: unknown): number {
   const writer = new BufferWriter();
   // RequestType.Promise=100；max int id 比正常短生命周期 request id 更保守。
-  serialize(writer, [100, 2_147_483_647, ServiceChannels.RobinDoneAgent, method]);
+  serialize(writer, [100, 2_147_483_647, ServiceChannels.StepvokeAgent, method]);
   serialize(writer, [params]);
   return writer.buffer.byteLength;
 }
@@ -133,7 +133,7 @@ export async function uploadAttachmentTransaction(
   const uploadId = createUploadId();
   const common = { ...workspace, sessionId: input.sessionId, uploadId };
   const totalChunks = Math.ceil(bytes.byteLength / ATTACHMENT_UPLOAD_CHUNK_BYTES);
-  const beginParams: RobinDoneAgentAttachmentBeginParams = {
+  const beginParams: StepvokeAgentAttachmentBeginParams = {
     ...common,
     fileName: input.fileName,
     mime: input.mime,
@@ -170,7 +170,7 @@ export async function uploadAttachmentTransaction(
     for (let chunkIndex = begin.nextChunkIndex; chunkIndex < totalChunks; chunkIndex += 1) {
       throwIfAborted(options.signal);
       const start = chunkIndex * ATTACHMENT_UPLOAD_CHUNK_BYTES;
-      const chunkParams: RobinDoneAgentAttachmentChunkParams = {
+      const chunkParams: StepvokeAgentAttachmentChunkParams = {
         ...common,
         chunkIndex,
         dataBase64: encodeBase64(
@@ -194,7 +194,7 @@ export async function uploadAttachmentTransaction(
       uploadedBytes: bytes.byteLength,
       totalBytes: bytes.byteLength,
     });
-    const terminal = common satisfies RobinDoneAgentAttachmentTerminalParams;
+    const terminal = common satisfies StepvokeAgentAttachmentTerminalParams;
     assertAttachmentChannelRequest("attachmentCommitV4", terminal);
     return await agent.attachmentCommitV4(terminal);
   } catch (error) {

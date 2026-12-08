@@ -47,15 +47,15 @@ export async function installAndStartRemoteDaemon(
       "set -eu",
       ...(options.nodeOptions
         ? [
-            `"$HOME/.robindone/server/bin/robindone" stop --wait --server-root "$HOME/.robindone/server" --json >/dev/null`,
+            `"$HOME/.stepvoke/server/bin/stepvoke" stop --wait --server-root "$HOME/.stepvoke/server" --json >/dev/null`,
           ]
         : []),
-      `${options.nodeOptions ? `NODE_OPTIONS='${options.nodeOptions}' ` : ""}ROBINDONE_SERVER_SKIP_SERVICE_REGISTRATION=1 "$HOME/.robindone/server/bin/robindone" serve --daemon --server-root "$HOME/.robindone/server" --json >/dev/null`,
+      `${options.nodeOptions ? `NODE_OPTIONS='${options.nodeOptions}' ` : ""}STEPVOKE_SERVER_SKIP_SERVICE_REGISTRATION=1 "$HOME/.stepvoke/server/bin/stepvoke" serve --daemon --server-root "$HOME/.stepvoke/server" --json >/dev/null`,
     ].join("; "),
   );
 }
 
-/** 用 Desktop 将要安装的同一份 archive 安装到远端 `~/.robindone/server`，不启动 daemon。 */
+/** 用 Desktop 将要安装的同一份 archive 安装到远端 `~/.stepvoke/server`，不启动 daemon。 */
 export async function installRemoteServerArchive(
   container: string,
   account: RemoteAccount,
@@ -67,9 +67,9 @@ export async function installRemoteServerArchive(
     options.desktopRoot,
     "mock-cdn/releases",
     options.appVersion,
-    `robindone-server-${target}.tar.gz`,
+    `stepvoke-server-${target}.tar.gz`,
   );
-  const remoteArchive = `/tmp/e2e-robindone-server-${account.user}.tar.gz`;
+  const remoteArchive = `/tmp/e2e-stepvoke-server-${account.user}.tar.gz`;
   await execFileAsync("docker", ["cp", archive, `${container}:${remoteArchive}`], {
     maxBuffer: 16 * 1024 * 1024,
   });
@@ -81,12 +81,12 @@ export async function installRemoteServerArchive(
     account,
     [
       "set -eu",
-      'b="$HOME/.robindone/server/.e2e-bootstrap"',
+      'b="$HOME/.stepvoke/server/.e2e-bootstrap"',
       'rm -rf "$b"',
       'mkdir -p "$b"',
       `tar -xzf ${remoteArchive} -C "$b" --strip-components=1`,
       // WSL/Docker 的 daemon 不注册 OS service，与 Desktop 的 Docker transport 一致。
-      `ROBINDONE_SERVER_SKIP_SERVICE_REGISTRATION=1 "$b/bin/robindone" update --from-archive ${remoteArchive} --server-root "$HOME/.robindone/server" --json >/dev/null`,
+      `STEPVOKE_SERVER_SKIP_SERVICE_REGISTRATION=1 "$b/bin/stepvoke" update --from-archive ${remoteArchive} --server-root "$HOME/.stepvoke/server" --json >/dev/null`,
       `rm -rf "$b" ${remoteArchive}`,
     ].join("; "),
   );
@@ -99,7 +99,7 @@ export async function readRemoteDaemonFiles(
   const read = async (name: string): Promise<Record<string, unknown> | null> => {
     try {
       return JSON.parse(
-        await shAs(container, account, `cat "$HOME/.robindone/server/run/${name}"`),
+        await shAs(container, account, `cat "$HOME/.stepvoke/server/run/${name}"`),
       ) as Record<string, unknown>;
     } catch {
       return null;
@@ -159,7 +159,7 @@ export async function pointStaleDaemonFilesAt(
   pids: { lockPid: number; statusPid: number },
 ): Promise<void> {
   const replacePid = (file: string, pid: number) =>
-    `sed -i -E '0,/"pid"[[:space:]]*:[[:space:]]*[0-9]+/s//"pid":${pid}/' "$HOME/.robindone/server/run/${file}"`;
+    `sed -i -E '0,/"pid"[[:space:]]*:[[:space:]]*[0-9]+/s//"pid":${pid}/' "$HOME/.stepvoke/server/run/${file}"`;
   await shAs(
     container,
     account,

@@ -12,7 +12,7 @@ import {
   validateProjectEnvKey,
   type ProjectEnvResolution,
   type ProjectEnvVar,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   createCredentialCipherProvider,
   type CredentialCipherProvider,

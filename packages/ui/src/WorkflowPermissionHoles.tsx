@@ -1,6 +1,6 @@
 import { PenIcon } from "lucide-react";
-import type { ToolCallCreateWorkflowCausalityGraph } from "@robindone/shared/robindone-protocol-v4";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { ToolCallCreateWorkflowCausalityGraph } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 /**
  * 确认窗的留白行（docs/dynamic-workflow/presentation.md「Holes on the timeline」的「The hole station」）：
@@ -13,7 +13,7 @@ export function WorkflowPermissionHoles({
 }: {
   holes: NonNullable<ToolCallCreateWorkflowCausalityGraph["holes"]> | undefined;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   if (holes === undefined || holes.length === 0) return null;
   return (
     <div

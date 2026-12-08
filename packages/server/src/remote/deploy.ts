@@ -1,21 +1,21 @@
 /* eslint-disable max-lines -- 远端部署入口集中编排 server/node/agent/tool 资源，拆分需单独整理边界。 */
 import { join } from "node:path";
 import {
-  ROBINDONE_VERSION,
+  STEPVOKE_VERSION,
   formatLogPrefix,
   normalizeRemoteResourcePackageSelection,
   type RemoteAssetInstallMode,
   type RemoteResourcePackageId,
   type RemoteResourcePackageSelection,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { IRemoteBackend, RemoteEnvironment } from "./backend.js";
-import { deployRobinDoneAgentRuntime } from "./robindoneAgentDeploy.js";
+import { deployStepvokeAgentRuntime } from "./stepvokeAgentDeploy.js";
 import {
   deployNodePtyPrebuilds,
   deployNodeRuntime,
   createRemoteComponentVersionResolver,
   logDeployRequired,
-} from "@robindone/server/remote/remoteAssetDeployDecision.js";
+} from "@stepvoke/server/remote/remoteAssetDeployDecision.js";
 import {
   REMOTE_BASE,
   fileExists,
@@ -23,34 +23,34 @@ import {
   formatOptionalValues,
   type DeployLoggers,
   type RemoteAssetDeployOptions,
-} from "@robindone/server/remote/deployShared.js";
-import { quotePosixPathArg } from "@robindone/server/remote/posixShell.js";
-import { checkServerBundleRequiredMarkers } from "@robindone/server/remote/serverBundleDeployCheck.js";
-import { deployRuntimeTools } from "@robindone/server/remote/runtimeToolDeploy.js";
-import { REMOTE_AGENT_OFFICIAL_PLUGIN_REQUIRED_RELATIVE_PATHS } from "@robindone/server/remote/robindoneAgentOfficialPluginAssets.js";
+} from "@stepvoke/server/remote/deployShared.js";
+import { quotePosixPathArg } from "@stepvoke/server/remote/posixShell.js";
+import { checkServerBundleRequiredMarkers } from "@stepvoke/server/remote/serverBundleDeployCheck.js";
+import { deployRuntimeTools } from "@stepvoke/server/remote/runtimeToolDeploy.js";
+import { REMOTE_AGENT_OFFICIAL_PLUGIN_REQUIRED_RELATIVE_PATHS } from "@stepvoke/server/remote/stepvokeAgentOfficialPluginAssets.js";
 import {
   ensureRemoteReleaseDirFromCdn,
   selectRemoteAssetManifestComponents,
   type RemoteAssetManifestRef,
-} from "@robindone/server/remote/remoteAssetCache.js";
+} from "@stepvoke/server/remote/remoteAssetCache.js";
 import {
   fetchRemoteDownloadManifest,
   LocalUploadAssetInstaller,
   RemoteDownloadAssetInstaller,
   type RemoteAssetInstaller,
   type RemoteManifestRef,
-} from "@robindone/server/remote/remoteAssetInstaller.js";
+} from "@stepvoke/server/remote/remoteAssetInstaller.js";
 import {
   checkRemoteAssetComponentIdentity,
   createFreshRemoteAssetManifestRefResolver,
   hasRemoteAssetComponentRefreshPending,
   markRemoteAssetComponentRefreshPending,
   writeRemoteAssetComponentMeta,
-} from "@robindone/server/remote/remoteAssetLiveIdentity.js";
-import { detectRemoteAssetTools } from "@robindone/server/remote/remoteAssetPreflight.js";
-import { assertSupportedRemoteEnvironment } from "@robindone/server/remote/remotePlatformSupport.js";
-import { acquireRemoteDeployLock } from "@robindone/server/remote/remoteDeployLock.js";
-import type { RemoteAssetNetworkPort } from "@robindone/server/remote/remoteAssetNetwork.js";
+} from "@stepvoke/server/remote/remoteAssetLiveIdentity.js";
+import { detectRemoteAssetTools } from "@stepvoke/server/remote/remoteAssetPreflight.js";
+import { assertSupportedRemoteEnvironment } from "@stepvoke/server/remote/remotePlatformSupport.js";
+import { acquireRemoteDeployLock } from "@stepvoke/server/remote/remoteDeployLock.js";
+import type { RemoteAssetNetworkPort } from "@stepvoke/server/remote/remoteAssetNetwork.js";
 
 const log = (...args: unknown[]) => console.log(formatLogPrefix("deploy", process.pid), ...args);
 const logWarn = (...args: unknown[]) =>
@@ -87,7 +87,7 @@ export interface DeployOptions {
 }
 
 /**
- * Deploy the robindone server to the remote machine.
+ * Deploy the stepvoke server to the remote machine.
  * Uploads Node.js binary, server bundle, and node-pty prebuild.
  *
  * Returns true if a deploy was performed, false if skipped (version matches).
@@ -127,7 +127,7 @@ export async function deployServer(
   const getRemoteManifestRef = (): Promise<RemoteManifestRef> => {
     remoteManifestPromise ??= fetchRemoteDownloadManifest(
       {
-        version: ROBINDONE_VERSION,
+        version: STEPVOKE_VERSION,
         platformArch,
         remoteCdnBaseUrl: options?.remoteCdnBaseUrl,
         remoteCdnBaseUrls: options?.remoteCdnBaseUrls,
@@ -221,7 +221,7 @@ export async function deployServer(
     {
       ...assetDeployOptions,
       platformArch,
-      version: ROBINDONE_VERSION,
+      version: STEPVOKE_VERSION,
       assetInstallMode: options?.assetInstallMode,
     },
     { log, logWarn },
@@ -267,14 +267,14 @@ export async function deployServer(
       await markRemoteAssetComponentRefreshPending(backend, {
         componentId: "glm",
         platformArch,
-        appVersion: ROBINDONE_VERSION,
+        appVersion: STEPVOKE_VERSION,
       });
     }
 
     // Check if deploy is needed
     if (!serverDeployDecision.shouldDeploy) {
       log("skipped — remote version matches");
-      // 主 server 版本相同只证明 node/robindone-server.cjs 可启动，不代表随包工具仍存在。
+      // 主 server 版本相同只证明 node/stepvoke-server.cjs 可启动，不代表随包工具仍存在。
       // glm 内容跟随 app/server 版本刷新；但 wrapper/bundle 被清理或开发态 bundle 变化时仍要按实体检查修复。
       if (shouldDeployResourcePackage("node-pty")) {
         await deployNodePtyPrebuilds(
@@ -289,7 +289,7 @@ export async function deployServer(
           { log, logWarn },
         );
       }
-      await deployRobinDoneAgentRuntime(
+      await deployStepvokeAgentRuntime(
         backend,
         env,
         {
@@ -335,8 +335,8 @@ export async function deployServer(
     });
     await installer.installFile({
       componentId: SERVER_BUNDLE_COMPONENT_ID,
-      sourceRelativePath: "server/robindone-server.cjs",
-      remotePath: `${REMOTE_BASE}/robindone-server.cjs`,
+      sourceRelativePath: "server/stepvoke-server.cjs",
+      remotePath: `${REMOTE_BASE}/stepvoke-server.cjs`,
       // App 版本变化是新的发布边界，不能只凭历史 cache 的 `.ready`
       // 判断 server-bundle 可复用；与 GLM 一致，必须重新下载并校验当前 manifest 制品。
       forceRefresh: shouldForceRefreshContentAddressedAssets,
@@ -370,8 +370,8 @@ export async function deployServer(
 
     log("all uploads complete");
 
-    // 部署 RobinDone Agent runtime 到远程，历史资源包选择已在入口统一忽略。
-    await deployRobinDoneAgentRuntime(
+    // 部署 Stepvoke Agent runtime 到远程，历史资源包选择已在入口统一忽略。
+    await deployStepvokeAgentRuntime(
       backend,
       env,
       {
@@ -497,7 +497,7 @@ async function checkServerDeployDecision(
       };
     }
 
-    const serverPath = `${REMOTE_BASE}/robindone-server.cjs`;
+    const serverPath = `${REMOTE_BASE}/stepvoke-server.cjs`;
     const serverExists = await backend.exists(serverPath);
     log("remote server exists:", serverExists);
     if (!serverExists) {
@@ -513,11 +513,11 @@ async function checkServerDeployDecision(
       `${quotePosixPathArg(nodePath)} ${quotePosixPathArg(serverPath)} --version`,
     );
     const version = (await collectStdout(stream)).trim();
-    log("remote version:", JSON.stringify(version), "local:", ROBINDONE_VERSION);
-    if (version !== ROBINDONE_VERSION) {
+    log("remote version:", JSON.stringify(version), "local:", STEPVOKE_VERSION);
+    if (version !== STEPVOKE_VERSION) {
       return {
         shouldDeploy: true,
-        reason: `remote server version mismatch remote=${version} expected=${ROBINDONE_VERSION}`,
+        reason: `remote server version mismatch remote=${version} expected=${STEPVOKE_VERSION}`,
         appVersionChanged: true,
       };
     }
@@ -620,7 +620,7 @@ function resolveMockCdnReleaseDir(mockCdnDir?: string): string | null {
     return null;
   }
 
-  return join(mockCdnDir, "releases", ROBINDONE_VERSION);
+  return join(mockCdnDir, "releases", STEPVOKE_VERSION);
 }
 
 async function resolveReleaseDir(
@@ -669,7 +669,7 @@ async function resolveReleaseDir(
       remoteCdnBaseUrl: options?.remoteCdnBaseUrl,
       remoteCdnBaseUrls: options?.remoteCdnBaseUrls,
       remoteCacheDir: options?.remoteCacheDir,
-      version: ROBINDONE_VERSION,
+      version: STEPVOKE_VERSION,
       platformArch,
       componentIds,
       manifestRef,
@@ -717,7 +717,7 @@ function resolveRequiredMockReleasePaths(
   for (const componentId of ids) {
     switch (componentId) {
       case SERVER_BUNDLE_COMPONENT_ID:
-        requiredPaths.add("server/robindone-server.cjs");
+        requiredPaths.add("server/stepvoke-server.cjs");
         break;
       case "node-runtime":
         requiredPaths.add(`node/${platformArch}/node`);
@@ -729,7 +729,7 @@ function resolveRequiredMockReleasePaths(
         }
         break;
       case "glm":
-        requiredPaths.add(`glm/${platformArch}/robindone.cjs`);
+        requiredPaths.add(`glm/${platformArch}/stepvoke.cjs`);
         for (const relativePath of REMOTE_AGENT_OFFICIAL_PLUGIN_REQUIRED_RELATIVE_PATHS) {
           requiredPaths.add(`glm/${platformArch}/packages/${relativePath}`);
         }

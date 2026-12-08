@@ -3,7 +3,7 @@ import type {
   FeedbackTicketModule,
   FeedbackTicketSeverity,
   FeedbackTicketType,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 type FeedbackTab = "submit" | "tickets";
 

@@ -1,4 +1,4 @@
-import { LOCAL_TTFT_TTL_MS } from "@robindone/shared";
+import { LOCAL_TTFT_TTL_MS } from "@stepvoke/shared";
 
 const MAX_OBSERVATIONS = 1024;
 const MAX_FACTS_PER_OBSERVATION = 512;

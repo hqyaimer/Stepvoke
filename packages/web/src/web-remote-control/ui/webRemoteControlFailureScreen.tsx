@@ -1,5 +1,5 @@
-import { Button } from "@robindone/ui/button";
-import type { WebRemoteControlFailure } from "@robindone/shared";
+import { Button } from "@stepvoke/ui/button";
+import type { WebRemoteControlFailure } from "@stepvoke/shared";
 import { WebRemoteControlSwitchAccountDialog } from "#src/web-remote-control/ui/webRemoteControlSwitchAccountDialog.js";
 
 import {

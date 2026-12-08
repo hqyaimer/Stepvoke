@@ -2,7 +2,7 @@
 import type { SettingsDirectoryLocation } from "./settings-source.js";
 
 export type CommandSource = "user" | "plugin";
-export type CommandAgentSource = "robindoneAgent";
+export type CommandAgentSource = "stepvokeAgent";
 
 export interface CommandInfo {
   name: string;
@@ -34,13 +34,13 @@ export interface PluginCommand extends Omit<CommandInfo, "filePath"> {
   filePath: string;
 }
 
-export type RobinDoneCommand = UserCommand | PluginCommand;
+export type StepvokeCommand = UserCommand | PluginCommand;
 
-export function isUserCommand(command: RobinDoneCommand): command is UserCommand {
+export function isUserCommand(command: StepvokeCommand): command is UserCommand {
   return command.source === "user";
 }
 
-export function isPluginCommand(command: RobinDoneCommand): command is PluginCommand {
+export function isPluginCommand(command: StepvokeCommand): command is PluginCommand {
   return command.source === "plugin";
 }
 
@@ -60,7 +60,7 @@ export interface CommandsCapability {
 }
 
 export interface CommandsListResult {
-  commands: RobinDoneCommand[];
+  commands: StepvokeCommand[];
   userCommands: UserCommand[];
   pluginCommands: PluginCommand[];
   capability: CommandsCapability;

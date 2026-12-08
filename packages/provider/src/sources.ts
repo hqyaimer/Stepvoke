@@ -14,19 +14,19 @@ export interface ProviderSource<TSnapshot> {
 
 export interface ProviderConfigSnapshot {
   readonly revision: string;
-  readonly robindoneBuiltinRevision: string;
+  readonly stepvokeBuiltinRevision: string;
   readonly personalRevision: string;
-  readonly robindoneBuiltinProviders: ProviderConfigMap;
-  readonly robindoneBuiltinProviderTemplates: ProviderTemplateMap;
+  readonly stepvokeBuiltinProviders: ProviderConfigMap;
+  readonly stepvokeBuiltinProviderTemplates: ProviderTemplateMap;
   readonly personalProviders: ProviderConfigMap;
-  readonly robindoneBuiltinModelRules: ModelConfigRules;
+  readonly stepvokeBuiltinModelRules: ModelConfigRules;
   readonly personalModels: ModelConfigRules;
   readonly personalProviderOrder?: readonly string[];
 }
 
 export interface AccountProviderConfigSnapshot {
   readonly revision: string;
-  readonly basedOnRobinDoneBuiltinRevision: string;
+  readonly basedOnStepvokeBuiltinRevision: string;
   readonly providers: ProviderConfigMap;
   readonly states?: AccountProviderStates;
 }
@@ -36,7 +36,7 @@ export function createFailClosedAccountProviderConfigSnapshot(
   config: ProviderConfigSnapshot,
 ): AccountProviderConfigSnapshot {
   const unentitledProviders = new ProviderConfigMap(
-    config.robindoneBuiltinProviders.entries().flatMap(([providerId, provider]) =>
+    config.stepvokeBuiltinProviders.entries().flatMap(([providerId, provider]) =>
       provider.access?.type === "zhipu-account"
         ? ([
             [
@@ -49,17 +49,17 @@ export function createFailClosedAccountProviderConfigSnapshot(
         : [],
     ),
   );
-  return createAccountProviderConfigSnapshot(config.robindoneBuiltinRevision, unentitledProviders);
+  return createAccountProviderConfigSnapshot(config.stepvokeBuiltinRevision, unentitledProviders);
 }
 
 export function createAccountProviderConfigSnapshot(
-  basedOnRobinDoneBuiltinRevision: string,
+  basedOnStepvokeBuiltinRevision: string,
   providers: ProviderConfigMap,
   states?: AccountProviderStates,
 ): AccountProviderConfigSnapshot {
   return Object.freeze({
-    revision: `account:${JSON.stringify([basedOnRobinDoneBuiltinRevision, providers.toJSON(), states])}`,
-    basedOnRobinDoneBuiltinRevision,
+    revision: `account:${JSON.stringify([basedOnStepvokeBuiltinRevision, providers.toJSON(), states])}`,
+    basedOnStepvokeBuiltinRevision,
     providers,
     ...(states ? { states } : {}),
   });
@@ -67,7 +67,7 @@ export function createAccountProviderConfigSnapshot(
 
 const EMPTY_ACCOUNT_PROVIDER_CONFIG_SNAPSHOT: AccountProviderConfigSnapshot = Object.freeze({
   revision: "empty-account-config-v1",
-  basedOnRobinDoneBuiltinRevision: "uninitialized",
+  basedOnStepvokeBuiltinRevision: "uninitialized",
   providers: ProviderConfigMap.empty(),
 });
 
@@ -103,7 +103,7 @@ function freezeAccountProviderConfigSnapshot(
 ): AccountProviderConfigSnapshot {
   return Object.freeze({
     revision: snapshot.revision,
-    basedOnRobinDoneBuiltinRevision: snapshot.basedOnRobinDoneBuiltinRevision,
+    basedOnStepvokeBuiltinRevision: snapshot.basedOnStepvokeBuiltinRevision,
     providers: snapshot.providers,
     ...(snapshot.states ? { states: snapshot.states } : {}),
   });

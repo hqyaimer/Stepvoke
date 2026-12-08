@@ -1,4 +1,4 @@
-import type { CommandConfig } from "@robindone/shared";
+import type { CommandConfig } from "@stepvoke/shared";
 
 export type CommandFileFormat = "markdown";
 

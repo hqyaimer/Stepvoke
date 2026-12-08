@@ -1,7 +1,7 @@
 import { access, rm } from "node:fs/promises";
 import { constants } from "node:fs";
 import { normalize, resolve } from "node:path";
-import type { RobinDoneImportSessionsResult, RobinDoneTaskMeta } from "@robindone/shared";
+import type { StepvokeImportSessionsResult, StepvokeTaskMeta } from "@stepvoke/shared";
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
 import { buildImportedClaudeTaskFile } from "#src/session/claude-native/buildImportedClaudeTaskFile.js";
 import type { ClaudeNativeImportedSessionSource } from "#src/session/claude-native/claudeNativeImportedSessionTypes.js";
@@ -44,13 +44,13 @@ export async function importClaudeNativeSessions(params: {
   workspacePath?: string;
   workspaceIdentity?: string;
   sessionIds: string[];
-  createImportedSession: (source: ClaudeNativeImportedSessionSource) => Promise<RobinDoneTaskMeta>;
-  onTaskImported: (meta: RobinDoneTaskMeta) => void;
-}): Promise<RobinDoneImportSessionsResult> {
+  createImportedSession: (source: ClaudeNativeImportedSessionSource) => Promise<StepvokeTaskMeta>;
+  onTaskImported: (meta: StepvokeTaskMeta) => void;
+}): Promise<StepvokeImportSessionsResult> {
   const normalizedSessionIds = [
     ...new Set(params.sessionIds.map((item) => item.trim()).filter(Boolean)),
   ];
-  const result: RobinDoneImportSessionsResult = {
+  const result: StepvokeImportSessionsResult = {
     imported: [],
     skipped: [],
     failed: [],

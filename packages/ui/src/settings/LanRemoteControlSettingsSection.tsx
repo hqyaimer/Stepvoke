@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LanRemoteControlStatus } from "@robindone/shared";
+import type { LanRemoteControlStatus } from "@stepvoke/shared";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
@@ -28,7 +28,7 @@ function PortInput({
   value: number;
   onCommit: (next: number) => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [draft, setDraft] = useState(String(value));
 
   useEffect(() => {
@@ -72,7 +72,7 @@ export function LanRemoteControlSettingsSection({
   onEnabledChange: (next: boolean) => Promise<void>;
   onPortChange: (next: number) => Promise<void>;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const platform = useOptionalPlatform();
   const [status, setStatus] = useState<LanRemoteControlStatus | undefined>();
   const [rotating, setRotating] = useState(false);

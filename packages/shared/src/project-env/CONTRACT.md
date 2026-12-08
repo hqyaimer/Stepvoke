@@ -5,7 +5,7 @@
 1. **声明即契约**（specs/project-env-vars.md §4）：触发器脚本只消费注册表条目 `envKeys`
    声明的 key——未声明 = 不注入、不受变更扰动、不参与可用性判定；声明不要求变量已存在
    （先声明后填值是标准流）。
-2. **key 唯一收口**：`validateProjectEnvKey`（trim + 大写归一 → pattern → `ROBINDONE_`
+2. **key 唯一收口**：`validateProjectEnvKey`（trim + 大写归一 → pattern → `STEPVOKE_`
    前缀与保留名拒绝）。写入侧强制，工具面输入同源；调用方不得自行归一化。
 3. **值不出系统**：变量值（明文或密文）不进日志、审计、广播 payload、快照投影；
    `onChanged` 只携带 key 名与工作区路径。
@@ -20,8 +20,8 @@
 
 - services/project-env：repo（懒连接）+ 服务（校验/加密/merge/onChanged）；统一以
   workspacePath 寻址（workspace→projectId 经注入解析器换算）
-- robindone-protocol：CLI↔Host 反向端口（projectEnv/list|set|delete）
-- robindone-cli contracts/core：ManageProjectEnv 工具（任意智能体可用；机密值可读可写）
+- stepvoke-protocol：CLI↔Host 反向端口（projectEnv/list|set|delete）
+- stepvoke-cli contracts/core：ManageProjectEnv 工具（任意智能体可用；机密值可读可写）
 - packages/ui：项目侧栏「环境变量」弹窗（掩码 + 眼睛切换 + 增删改/启停 + 删除确认）
 - 触发器引擎（trigger-system 模块侧）：resolveProjectEnv 注入、envKeys 门控（spawn/双门）、
   快照 `missingEnvKeysByTrigger` 投影、变更防抖重启

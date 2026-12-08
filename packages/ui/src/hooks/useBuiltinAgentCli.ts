@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- 内置 Agent CLI 的安装/卸载状态、随机进度模板与设置同步目前集中在同一 hook，先保持收口，避免把同一条交互链拆散。 */
 import { useCallback, useMemo, useState } from "react";
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeProvider } from "@stepvoke/shared";
 import { useSettings } from "@/hooks/useSettingService.js";
 import {
   resolveBuiltinAgentCliStatus,
@@ -12,7 +12,7 @@ import {
 import {
   persistLastSelectedAgentProvider,
   readLastSelectedAgentProvider,
-} from "@/lib/robindoneProviderPreference.js";
+} from "@/lib/stepvokeProviderPreference.js";
 
 const MIN_INSTALL_DURATION_MS = 5_000;
 const MAX_INSTALL_DURATION_MS = 10_000;
@@ -284,8 +284,8 @@ function getInstallTargetProgressAtElapsed(plan: InstallProgressPlan, elapsedMs:
 }
 
 async function simulateInstallProgress(
-  provider: RobinDoneProvider,
-  setProgress: (provider: RobinDoneProvider, progress: number | null) => void,
+  provider: StepvokeProvider,
+  setProgress: (provider: StepvokeProvider, progress: number | null) => void,
 ): Promise<void> {
   const plan = createInstallProgressPlan();
   const startedAt = Date.now();
@@ -340,10 +340,10 @@ async function simulateUninstallDelay(): Promise<void> {
 
 export function useBuiltinAgentCli() {
   const { settings, loading, refresh, update } = useSettings();
-  const [enablingProvider, setEnablingProvider] = useState<RobinDoneProvider | null>(null);
-  const [disablingProvider, setDisablingProvider] = useState<RobinDoneProvider | null>(null);
+  const [enablingProvider, setEnablingProvider] = useState<StepvokeProvider | null>(null);
+  const [disablingProvider, setDisablingProvider] = useState<StepvokeProvider | null>(null);
   const [installProgressByProvider, setInstallProgressByProvider] = useState<
-    Partial<Record<RobinDoneProvider, number>>
+    Partial<Record<StepvokeProvider, number>>
   >({});
   const [error, setError] = useState<string | null>(null);
 
@@ -352,17 +352,17 @@ export function useBuiltinAgentCli() {
   const hasPendingMutation = activeMutatingProvider !== null;
 
   const isEnabled = useCallback(
-    (provider: RobinDoneProvider) => enabledProviders.includes(provider),
+    (provider: StepvokeProvider) => enabledProviders.includes(provider),
     [enabledProviders],
   );
 
   const getEffectiveProvider = useCallback(
-    (provider: RobinDoneProvider) => getEffectiveBuiltinAgentCliProvider(settings, provider),
+    (provider: StepvokeProvider) => getEffectiveBuiltinAgentCliProvider(settings, provider),
     [settings],
   );
 
   const getStatus = useCallback(
-    (provider: RobinDoneProvider): BuiltinAgentCliStatus =>
+    (provider: StepvokeProvider): BuiltinAgentCliStatus =>
       resolveBuiltinAgentCliStatus({
         provider,
         enabledProviders,
@@ -373,12 +373,12 @@ export function useBuiltinAgentCli() {
   );
 
   const canMutateProvider = useCallback(
-    (provider: RobinDoneProvider) => !hasPendingMutation || activeMutatingProvider === provider,
+    (provider: StepvokeProvider) => !hasPendingMutation || activeMutatingProvider === provider,
     [activeMutatingProvider, hasPendingMutation],
   );
 
   const installProvider = useCallback(
-    async (provider: RobinDoneProvider) => {
+    async (provider: StepvokeProvider) => {
       if (!canMutateProvider(provider)) {
         return;
       }
@@ -424,7 +424,7 @@ export function useBuiltinAgentCli() {
   );
 
   const uninstallProvider = useCallback(
-    async (provider: RobinDoneProvider) => {
+    async (provider: StepvokeProvider) => {
       if (!canMutateProvider(provider)) {
         return;
       }
@@ -472,7 +472,7 @@ export function useBuiltinAgentCli() {
     canMutateProvider,
     getEffectiveProvider,
     getStatus,
-    getInstallProgress: (provider: RobinDoneProvider) =>
+    getInstallProgress: (provider: StepvokeProvider) =>
       installProgressByProvider[provider] ?? null,
     installProvider,
     uninstallProvider,

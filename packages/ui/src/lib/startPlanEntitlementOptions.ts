@@ -1,5 +1,5 @@
-import type { ProviderSettingsView } from "@robindone/services";
-import { resolveModelProviderFamilySpecByProviderId } from "@robindone/shared";
+import type { ProviderSettingsView } from "@stepvoke/services";
+import { resolveModelProviderFamilySpecByProviderId } from "@stepvoke/shared";
 import type { UseUsageEntitlementOptions } from "@/hooks/useUsageEntitlement.js";
 import { resolveAccountProviderInspectionAccess } from "@/lib/accountProviderAccess.js";
 import { buildUsageEntitlementCacheKey } from "@/lib/usageEntitlementCache.js";

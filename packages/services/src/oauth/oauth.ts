@@ -6,9 +6,9 @@ import type {
   OAuthSessionState,
   OAuthStartResponse,
   UserInfo,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
-import type { Event } from "@robindone/rpc";
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
+import type { Event } from "@stepvoke/rpc";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**

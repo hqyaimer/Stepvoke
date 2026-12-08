@@ -1,7 +1,7 @@
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { IPlatformService } from "@robindone/shared";
-import { RobinDoneIntlProvider } from "@/i18n/IntlProvider.js";
+import type { IPlatformService } from "@stepvoke/shared";
+import { StepvokeIntlProvider } from "@/i18n/IntlProvider.js";
 import { PlatformProvider } from "@/hooks/usePlatform.js";
 import { AddMarketplaceSourceDialog } from "@/settings/AddMarketplaceSourceDialog.js";
 import "@/styles.css";
@@ -55,10 +55,10 @@ function Fixture() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RobinDoneIntlProvider initialLocale={params.get("locale") === "en-US" ? "en-US" : "zh-CN"}>
+    <StepvokeIntlProvider initialLocale={params.get("locale") === "en-US" ? "en-US" : "zh-CN"}>
       <PlatformProvider platform={platform}>
         <Fixture />
       </PlatformProvider>
-    </RobinDoneIntlProvider>
+    </StepvokeIntlProvider>
   </StrictMode>,
 );

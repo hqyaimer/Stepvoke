@@ -1,4 +1,4 @@
-import type { RobinDonePersistedFileChange } from "@robindone/shared";
+import type { StepvokePersistedFileChange } from "@stepvoke/shared";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { CodeViewerWorkspaceScope } from "@/lib/codeViewerWorkspaceScope.js";
 
@@ -13,7 +13,7 @@ export function buildChangeSummaryDiffViewerSource({
 }: {
   patch?: string;
   path?: string;
-  snapshot: RobinDonePersistedFileChange["snapshots"][number] | undefined;
+  snapshot: StepvokePersistedFileChange["snapshots"][number] | undefined;
   relativePath: string;
 } & CodeViewerWorkspaceScope): CodeViewerSource | undefined {
   const workspaceScope = {

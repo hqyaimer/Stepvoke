@@ -16,7 +16,7 @@ import {
   type modelPropertiesDataSchema,
   type modelOptionSpecsDataSchema,
   type modelConfigDataSchema,
-} from "@robindone/shared/model-config";
+} from "@stepvoke/shared/model-config";
 import { validateConfigSchema } from "./schema-validation.js";
 import { clearManualModelConfig } from "./manual-model-config.js";
 import {
@@ -505,7 +505,7 @@ export class ModelConfigRules {
     return undefined;
   }
 
-  toRobinDoneBuiltinJSON(): BuiltinModelConfigRulesData {
+  toStepvokeBuiltinJSON(): BuiltinModelConfigRulesData {
     return builtinModelConfigRulesSchema.parse({
       modelRules: this.#collect("model"),
       modelApiRules: this.#collect("model-api"),
@@ -525,7 +525,7 @@ export class ModelConfigRules {
 
   toJSON() {
     return {
-      ...this.toRobinDoneBuiltinJSON(),
+      ...this.toStepvokeBuiltinJSON(),
       manualProviderModelRules: this.#collect("manual-provider-model"),
     };
   }

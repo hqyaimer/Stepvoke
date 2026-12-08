@@ -1,8 +1,8 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@robindone/rpc";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@stepvoke/rpc";
 import {
   ISourceServerManagementService,
   type UpdateConnectionProfileInput,
-} from "@robindone/services";
+} from "@stepvoke/services";
 
 const DISCONNECT_REQUEST = -8301;
 const UPDATE_REQUEST = -8302;

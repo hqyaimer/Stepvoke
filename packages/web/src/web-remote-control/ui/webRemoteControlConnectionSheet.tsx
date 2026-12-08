@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
-import type { WebRemoteControlRelayV2Device } from "@robindone/shared/web-remote-relay";
+import type { WebRemoteControlRelayV2Device } from "@stepvoke/shared/web-remote-relay";
 import {
   BottomSheet,
   BottomSheetClose,
@@ -8,9 +8,9 @@ import {
   BottomSheetDescription,
   BottomSheetHeader,
   BottomSheetTitle,
-} from "@robindone/ui/bottom-sheet";
-import { Button } from "@robindone/ui/button";
-import { DevicePlatformIcon } from "@robindone/ui/device-platform-icon";
+} from "@stepvoke/ui/bottom-sheet";
+import { Button } from "@stepvoke/ui/button";
+import { DevicePlatformIcon } from "@stepvoke/ui/device-platform-icon";
 import type { WebRemoteControlDeviceGroup } from "#src/web-remote-control/contract.js";
 import type { WebRemoteControlScreenLocale } from "#src/web-remote-control/domain/webRemoteControlScreenCopy.js";
 
@@ -18,14 +18,14 @@ const copyByLocale = {
   "zh-CN": {
     unnamed: "未命名设备",
     sheetDescription: (count: number) =>
-      `这台电脑上有 ${count} 个 RobinDone 在线，选择要连接的一个`,
+      `这台电脑上有 ${count} 个 Stepvoke 在线，选择要连接的一个`,
     startedAgo: (relative: string) => `${relative}启动`,
     cancel: "取消",
   },
   "en-US": {
     unnamed: "Unnamed device",
     sheetDescription: (count: number) =>
-      `${count} RobinDone instances are online on this computer. Choose one.`,
+      `${count} Stepvoke instances are online on this computer. Choose one.`,
     startedAgo: (relative: string) => `started ${relative}`,
     cancel: "Cancel",
   },
@@ -124,8 +124,8 @@ export function WebRemoteControlConnectionList({
           >
             <span className="block truncate text-ui-base font-medium">
               {connection.meta.version?.trim()
-                ? `RobinDone ${connection.meta.version.trim()}`
-                : "RobinDone"}
+                ? `Stepvoke ${connection.meta.version.trim()}`
+                : "Stepvoke"}
             </span>
             <span className="mt-0.5 block truncate text-ui-sm text-foreground-subtle">
               {copy.startedAgo(formatRelativeTime(connection.created_at, locale, now))}
@@ -138,7 +138,7 @@ export function WebRemoteControlConnectionList({
   );
 }
 
-/** 同一台电脑多个在线 RobinDone 时的底部选择层；选择沿用与单连接相同的 admission。 */
+/** 同一台电脑多个在线 Stepvoke 时的底部选择层；选择沿用与单连接相同的 admission。 */
 export function WebRemoteControlConnectionSheet({
   device,
   locale,

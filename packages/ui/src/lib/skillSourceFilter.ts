@@ -1,13 +1,13 @@
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeProvider } from "@stepvoke/shared";
 
 type SkillSourceType = "glm" | "unknown";
 
 export function resolveSkillSourceType(skillPath: string): SkillSourceType {
   const normalized = skillPath.replaceAll("\\", "/").toLowerCase();
-  if (normalized.includes("/.robindone/skills/")) {
+  if (normalized.includes("/.stepvoke/skills/")) {
     return "glm";
   }
-  if (normalized.includes("/.robindone/cli/plugins/cache/")) {
+  if (normalized.includes("/.stepvoke/cli/plugins/cache/")) {
     return "glm";
   }
   return "unknown";
@@ -15,9 +15,9 @@ export function resolveSkillSourceType(skillPath: string): SkillSourceType {
 
 const SKILL_ID_PROVIDER_RE = /^glm:/;
 
-function isRobindoneSkill(skill: { id?: string; path: string; scope?: string }): boolean {
+function isStepvokeSkill(skill: { id?: string; path: string; scope?: string }): boolean {
   return (
-    // plugin skill 的真实路径在 CLI plugin cache 下，不在 `.robindone/skills`。
+    // plugin skill 的真实路径在 CLI plugin cache 下，不在 `.stepvoke/skills`。
     // 服务层已用 scope 标记来源，前端过滤时要放行，否则 `/` 和 `$` 面板会漏掉插件技能。
     skill.scope === "plugin" ||
     (typeof skill.id === "string" && SKILL_ID_PROVIDER_RE.test(skill.id)) ||
@@ -27,7 +27,7 @@ function isRobindoneSkill(skill: { id?: string; path: string; scope?: string }):
 
 export function filterSkillsForProvider<T extends { path: string; id?: string; scope?: string }>(
   skills: T[],
-  _legacyProvider: RobinDoneProvider,
+  _legacyProvider: StepvokeProvider,
 ): T[] {
-  return skills.filter(isRobindoneSkill);
+  return skills.filter(isStepvokeSkill);
 }

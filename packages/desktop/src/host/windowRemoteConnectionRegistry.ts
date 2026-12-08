@@ -8,7 +8,7 @@ import {
   type WorkspacePurpose,
   type WindowHostAttachmentScope,
   type WindowHostRemoteWorkspaceDescriptor,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface WindowRemoteAssetDirs {
   mockCdnDir?: string;

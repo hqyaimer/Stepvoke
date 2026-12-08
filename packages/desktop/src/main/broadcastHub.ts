@@ -5,8 +5,8 @@ import {
   broadcastMessageSchema,
   formatZodError,
   hostResponseMessageSchema,
-} from "@robindone/shared";
-import type { BroadcastMessage } from "@robindone/services";
+} from "@stepvoke/shared";
+import type { BroadcastMessage } from "@stepvoke/services";
 import { logger } from "./logger.js";
 
 /**

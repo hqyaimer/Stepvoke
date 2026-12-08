@@ -9,9 +9,9 @@ import type { AppSettings } from "./protocol.js";
 import { REMOTE_ASSET_INSTALL_MODES } from "./remoteAssetInstallMode.js";
 import { isKnownRemoteResourcePackageId } from "./remoteResourcePackages.js";
 import { wslUserSchema } from "./wslUserValidation.js";
-import { ROBINDONE_ENABLED_AGENT_PROVIDERS } from "./robindone-agent-policy.js";
+import { STEPVOKE_ENABLED_AGENT_PROVIDERS } from "./stepvoke-agent-policy.js";
 import { DYNAMIC_WORKFLOW_MODES } from "./dynamic-workflow-feature.js";
-import { normalizeRobinDoneEndpointOrigin } from "./robindoneEndpoint.js";
+import { normalizeStepvokeEndpointOrigin } from "./stepvokeEndpoint.js";
 import { modelPresetSchema } from "./model-presets.js";
 import {
   DEFAULT_EMBEDDED_BROWSER_VIEWPORT_PREFERENCE,
@@ -47,7 +47,7 @@ const nonEmptyStringSchema = z.string().trim().min(1);
 
 export const localeSchema = z.enum(["zh-CN", "en-US"]);
 export const localePreferenceSchema = z.enum(["system", "zh-CN", "en-US"]);
-const robindoneInteractionBehaviorSchema = z.enum(["queue", "guide"]);
+const stepvokeInteractionBehaviorSchema = z.enum(["queue", "guide"]);
 // launch.md「The user's choice」：读文件时未知取值（降级后读到新版本写的值）按「跟随」处理，
 // 不能让一个偏好字段把整份设置读坏。
 const dynamicWorkflowModeSettingSchema = z.enum(DYNAMIC_WORKFLOW_MODES).optional().catch(undefined);
@@ -71,9 +71,9 @@ export const integratedTerminalShellSelectionSchema = z.discriminatedUnion("mode
   }),
 ]);
 const enabledBuiltinAgentCliProvidersSchema = z
-  // 兼容旧 settings：历史列表可能残留三方 CLI provider，解析后统一归一为 RobinDone Agent。
+  // 兼容旧 settings：历史列表可能残留三方 CLI provider，解析后统一归一为 Stepvoke Agent。
   .array(z.enum(["claude", "opencode", "gemini", "codex", "glm"]))
-  .transform(() => [...ROBINDONE_ENABLED_AGENT_PROVIDERS]);
+  .transform(() => [...STEPVOKE_ENABLED_AGENT_PROVIDERS]);
 const providerFamilyDomainSchema = z.enum(["zai", "bigmodel"]);
 
 export const postUpdateReleaseNotesPayloadSchema = z.object({
@@ -172,7 +172,7 @@ const webRemoteControlLastEnabledContextSchema = z.object({
 });
 // LAN 远控端口：合法 TCP 端口范围；非法值在解析时丢弃，运行时回退默认端口。
 const lanRemoteControlPortSchema = z.number().int().min(1).max(65535);
-const robindoneEndpointOriginSchema = z.preprocess((value) => {
+const stepvokeEndpointOriginSchema = z.preprocess((value) => {
   if (typeof value !== "string") {
     return undefined;
   }
@@ -181,25 +181,25 @@ const robindoneEndpointOriginSchema = z.preprocess((value) => {
     return undefined;
   }
   try {
-    return normalizeRobinDoneEndpointOrigin(trimmed);
+    return normalizeStepvokeEndpointOrigin(trimmed);
   } catch {
     return undefined;
   }
 }, z.string().optional());
 
-function sanitizeRobinDoneEndpointOrigin(value: unknown): unknown {
+function sanitizeStepvokeEndpointOrigin(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return value;
   }
   const raw = value as Record<string, unknown>;
-  if (!("robindoneEndpointOrigin" in raw)) {
+  if (!("stepvokeEndpointOrigin" in raw)) {
     return value;
   }
-  const parsed = robindoneEndpointOriginSchema.safeParse(raw.robindoneEndpointOrigin);
+  const parsed = stepvokeEndpointOriginSchema.safeParse(raw.stepvokeEndpointOrigin);
   if (parsed.success && typeof parsed.data === "string") {
-    return { ...raw, robindoneEndpointOrigin: parsed.data };
+    return { ...raw, stepvokeEndpointOrigin: parsed.data };
   }
-  const { robindoneEndpointOrigin: _robindoneEndpointOrigin, ...next } = raw;
+  const { stepvokeEndpointOrigin: _stepvokeEndpointOrigin, ...next } = raw;
   // 非生产 endpoint override 是开发辅助字段，坏值只丢弃该字段，不能拖垮整个 settings 读取。
   return next;
 }
@@ -321,6 +321,36 @@ function migrateLegacyLocalePreference(value: unknown): unknown {
   };
 }
 
+/**
+ * 品牌改名（2026-12 RobinDone→Stepvoke）把 AppSettings 里带品牌前缀的键名随代码 sweep 了，
+ * 但 setting.json 里已落盘的键是数据、不随代码替换：新代码读 stepvokeProjects 时存量
+ * robindoneProjects 被当未知键剥离，项目注册表静默清空（首建页回到「还没有项目」）。
+ * 这里在 schema 入口双认：当前键缺失时从旧键复制（只复制不删除，旧键留在原对象里由
+ * zod 剥离出解析结果；下次全量写盘自然消失）；当前键已存在时以当前键为准。
+ * 历史仅 RobinDone 一代带这些键（RobinRun 代无同名键），无更早代需要回溯。
+ */
+const LEGACY_BRAND_APP_SETTINGS_KEYS: ReadonlyArray<
+  readonly [legacyKey: string, currentKey: string]
+> = [
+  ["robindoneProjects", "stepvokeProjects"],
+  ["robindoneInteractionBehavior", "stepvokeInteractionBehavior"],
+  ["robindoneEndpointOrigin", "stepvokeEndpointOrigin"],
+];
+
+function migrateLegacyBrandSettingKeys(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return value;
+  }
+  const raw = value as Record<string, unknown>;
+  let next: Record<string, unknown> | null = null;
+  for (const [legacyKey, currentKey] of LEGACY_BRAND_APP_SETTINGS_KEYS) {
+    if (!(legacyKey in raw) || currentKey in raw) continue;
+    if (!next) next = { ...raw };
+    next[currentKey] = raw[legacyKey];
+  }
+  return next ?? value;
+}
+
 const legacyRemoteWorkspaceHistoryEntrySchema = z.object({
   id: nonEmptyStringSchema,
   workspacePath: nonEmptyStringSchema,
@@ -341,12 +371,12 @@ function migrateLegacyBuiltinAgentCliProviders(value: unknown): unknown {
     enabledBuiltinAgentCliProviders?: unknown;
   };
 
-  // Bugfix: 单 RobinDone Agent 迁移后，旧 setting.json 可能还保存已移除的第三方 CLI provider
+  // Bugfix: 单 Stepvoke Agent 迁移后，旧 setting.json 可能还保存已移除的第三方 CLI provider
   // 的启用状态。若这些值继续进入 UI / bot 的 provider 选项，会和 server 侧唯一 glm 状态打架。
-  // 这里在 schema 入口统一归一到 RobinDone Agent，让核心 provider 状态只有一个事实源。
+  // 这里在 schema 入口统一归一到 Stepvoke Agent，让核心 provider 状态只有一个事实源。
   return {
     ...raw,
-    enabledBuiltinAgentCliProviders: [...ROBINDONE_ENABLED_AGENT_PROVIDERS],
+    enabledBuiltinAgentCliProviders: [...STEPVOKE_ENABLED_AGENT_PROVIDERS],
   };
 }
 
@@ -510,10 +540,10 @@ function migrateLegacyWorkspaceSession(value: unknown): unknown {
 }
 
 /**
- * RobinDone 项目登记条目 schema：launcher（项目启动台）注册表的运行时校验。
- * 类型权威定义在 protocol.ts 的 RobinDoneProjectEntry；此处用编译期守卫防两处形状漂移。
+ * Stepvoke 项目登记条目 schema：launcher（项目启动台）注册表的运行时校验。
+ * 类型权威定义在 protocol.ts 的 StepvokeProjectEntry；此处用编译期守卫防两处形状漂移。
  */
-const robindoneProjectEntrySchema = z.object({
+const stepvokeProjectEntrySchema = z.object({
   id: nonEmptyStringSchema,
   name: nonEmptyStringSchema,
   path: nonEmptyStringSchema,
@@ -522,20 +552,20 @@ const robindoneProjectEntrySchema = z.object({
   fullAccessConfirmedAt: z.number().int().nonnegative().optional(),
 });
 
-type RobinDoneProjectEntryFromSchema = z.infer<typeof robindoneProjectEntrySchema>;
-type RobinDoneProjectEntryFromProtocol = NonNullable<AppSettings["robindoneProjects"]>[number];
+type StepvokeProjectEntryFromSchema = z.infer<typeof stepvokeProjectEntrySchema>;
+type StepvokeProjectEntryFromProtocol = NonNullable<AppSettings["stepvokeProjects"]>[number];
 // 双向可赋值即视为一致；任一侧字段名/类型漂移会让这条赋值在 typecheck 失败。
-const _robindoneProjectEntryShapeGuard: [RobinDoneProjectEntryFromSchema] extends [
-  RobinDoneProjectEntryFromProtocol,
+const _stepvokeProjectEntryShapeGuard: [StepvokeProjectEntryFromSchema] extends [
+  StepvokeProjectEntryFromProtocol,
 ]
-  ? [RobinDoneProjectEntryFromProtocol] extends [RobinDoneProjectEntryFromSchema]
+  ? [StepvokeProjectEntryFromProtocol] extends [StepvokeProjectEntryFromSchema]
     ? true
     : false
   : false = true;
-void _robindoneProjectEntryShapeGuard;
+void _stepvokeProjectEntryShapeGuard;
 
 /**
- * 全局权限模式缺省（2026-11-22 升格）：值域与 protocol.ts 的 RobinDoneGlobalComposerMode
+ * 全局权限模式缺省（2026-11-22 升格）：值域与 protocol.ts 的 StepvokeGlobalComposerMode
  * 一致（排除 plan——写入侧已归一 build）。类型权威在 protocol.ts。
  */
 const globalComposerModeSchema = z.enum(["build", "edit", "guarded", "yolo"]);
@@ -584,12 +614,12 @@ const appSettingsObjectSchema = z.object({
   toolGroupingExploreEnabled: z.boolean().default(true),
   toolGroupingTerminalEnabled: z.boolean().default(true),
   toolGroupingChangesEnabled: z.boolean().default(false),
-  robindoneInteractionBehavior: robindoneInteractionBehaviorSchema.default("queue"),
+  stepvokeInteractionBehavior: stepvokeInteractionBehaviorSchema.default("queue"),
   askUserQuestionAutoResolutionEnabled: z.boolean().default(true),
   modelIoFullRetentionEnabled: z.boolean().default(false),
   dynamicWorkflowMode: dynamicWorkflowModeSettingSchema,
   enabledBuiltinAgentCliProviders: enabledBuiltinAgentCliProvidersSchema.default([
-    ...ROBINDONE_ENABLED_AGENT_PROVIDERS,
+    ...STEPVOKE_ENABLED_AGENT_PROVIDERS,
   ]),
   startPlanRecommendationDismissed: z.boolean().default(false),
   providerFamilyConnectionSelections: providerFamilyConnectionSelectionSettingsSchema.default({}),
@@ -630,8 +660,8 @@ const appSettingsObjectSchema = z.object({
   // 端口必须同时出现在 objectSchema 与 patchSchema，否则合并重解析时被剥离、重启后回退。
   lanRemoteControlEnabled: z.boolean().default(false),
   lanRemoteControlPort: lanRemoteControlPortSchema.optional(),
-  robindoneEndpointOrigin: robindoneEndpointOriginSchema.optional(),
-  robindoneProjects: z.array(robindoneProjectEntrySchema).default([]),
+  stepvokeEndpointOrigin: stepvokeEndpointOriginSchema.optional(),
+  stepvokeProjects: z.array(stepvokeProjectEntrySchema).default([]),
   globalComposerMode: globalComposerModeSchema.optional(),
   // 常驻脚本触发器并发配额（2026-11-25 可配置化裁决）：默认值单一来源见 protocol.ts 常量。
   triggerScriptResidentPerWorkspace: z
@@ -654,15 +684,18 @@ const appSettingsObjectSchema = z.object({
 
 export const appSettingsSchema = z.preprocess(
   (value) =>
-    sanitizeEmbeddedBrowserViewportPreference(
-      sanitizeDesktopWindowSize(
-        migrateMessageStreamShowReasoningDefault(
-          migrateCloseToTrayOnWindowsDefault(
-            migrateLegacyLocalePreference(
-              sanitizeRobinDoneEndpointOrigin(
-                migrateLegacyWorkspaceSession(
-                  migrateLegacyBuiltinAgentCliProviders(
-                    migrateRemoteBoundaryIntroAcknowledgement(migrateTaskAutoArchiveReset(value)),
+    // 品牌键双认放在链最外层：先换键名，后续迁移（如 endpoint origin 消毒）才能看到新键。
+    migrateLegacyBrandSettingKeys(
+      sanitizeEmbeddedBrowserViewportPreference(
+        sanitizeDesktopWindowSize(
+          migrateMessageStreamShowReasoningDefault(
+            migrateCloseToTrayOnWindowsDefault(
+              migrateLegacyLocalePreference(
+                sanitizeStepvokeEndpointOrigin(
+                  migrateLegacyWorkspaceSession(
+                    migrateLegacyBuiltinAgentCliProviders(
+                      migrateRemoteBoundaryIntroAcknowledgement(migrateTaskAutoArchiveReset(value)),
+                    ),
                   ),
                 ),
               ),
@@ -674,104 +707,108 @@ export const appSettingsSchema = z.preprocess(
   appSettingsObjectSchema,
 );
 
-export const appSettingsPatchSchema = z.object({
-  recentProjects: z.array(z.string()).optional(),
-  locale: localeSchema.optional(),
-  shortcutBindings: z.record(z.string(), z.array(z.string())).optional(),
-  localePreference: localePreferenceSchema.optional(),
-  terminalInheritSystemProfile: z.boolean().optional(),
-  terminalFontFamily: nonEmptyStringSchema.optional(),
-  integratedTerminalShell: integratedTerminalShellSelectionSchema.optional(),
-  httpProxy: nonEmptyStringSchema.optional(),
-  httpProxyNoProxy: nonEmptyStringSchema.optional(),
-  httpProxyCaCertPath: nonEmptyStringSchema.optional(),
-  embeddedBrowserAllowInsecureCertificates: z.boolean().optional(),
-  embeddedBrowserViewportPreference: embeddedBrowserViewportPreferenceSchema.optional(),
-  computerUseComposerEntryHidden: z.boolean().optional(),
-  taskAutoArchiveEnabled: z.boolean().optional(),
-  taskAutoArchiveOlderThanDays: z.number().int().positive().max(365).optional(),
-  closeToTrayOnWindows: z.boolean().optional(),
-  keepAwakeWhileRunning: z.boolean().optional(),
-  closeToTrayOnWindowsMigrationInitialized: z.boolean().optional(),
-  closeToTrayLinuxMigrationInitialized: z.boolean().optional(),
-  desktopZoomLevel: desktopZoomLevelSchema.optional(),
-  desktopWindowSize: desktopWindowSizeSchema.optional(),
-  desktopChromiumHardwareAccelerationEnabled: z.boolean().optional(),
-  messageStreamShowReasoning: z.boolean().optional(),
-  messageStreamShowReasoningMigrationInitialized: z.boolean().optional(),
-  messageStreamShowTodos: z.boolean().optional(),
-  toolGroupingExploreEnabled: z.boolean().optional(),
-  toolGroupingTerminalEnabled: z.boolean().optional(),
-  toolGroupingChangesEnabled: z.boolean().optional(),
-  robindoneInteractionBehavior: robindoneInteractionBehaviorSchema.optional(),
-  askUserQuestionAutoResolutionEnabled: z.boolean().optional(),
-  modelIoFullRetentionEnabled: z.boolean().optional(),
-  // 空串是「删除选择、回到跟随」的哨兵：RPC 会吞掉 undefined，normalizeSettingsPatch 把它归一成删除。
-  dynamicWorkflowMode: z.union([z.enum(DYNAMIC_WORKFLOW_MODES), z.literal("")]).optional(),
-  enabledBuiltinAgentCliProviders: enabledBuiltinAgentCliProvidersSchema.optional(),
-  startPlanRecommendationDismissed: z.boolean().optional(),
-  providerFamilyConnectionSelections: providerFamilyConnectionSelectionSettingsSchema.optional(),
-  providerFamilyDomain: z.union([providerFamilyDomainSchema, z.literal("")]).optional(),
-  providerFamilyDomainUpdatedAt: z.number().int().nonnegative().optional(),
-  providerFamilyDomainMigrated: z.boolean().optional(),
-  nativeSearchEnhancementsEnabled: z.boolean().optional(),
-  toolSearchMode: appToolSearchModeSchema.optional(),
-  onboardingOccupation: z
-    .enum([
-      "office",
-      "developer",
-      "independent",
-      "infrastructure",
-      "product",
-      "design",
-      "student",
-      "creator",
-      "operations",
-      "marketing",
-      "finance",
-      "accounting",
-      "legal",
-      "other",
-    ])
-    .nullish(),
-  proactiveSuggestionsEnabled: z.boolean().optional(),
-  memoryEnabled: z.boolean().optional(),
-  lastWorkspaceSession: z.array(appWorkspaceSessionEntrySchema).optional(),
-  lastActiveWorkspace: appWorkspaceSessionEntrySchema.nullable().optional(),
-  robindoneProjects: z.array(robindoneProjectEntrySchema).optional(),
-  remoteConversationWorkspaceBySourceServerId: z
-    .record(nonEmptyStringSchema, remoteConversationWorkspaceRecordSchema)
-    .optional(),
-  sourceServers: z.array(sourceServerRecordSchema).optional(),
-  connectionProfiles: z.array(connectionProfileSchema).optional(),
-  sourceServerWorkspaceHistory: z.array(sourceServerWorkspaceHistoryEntrySchema).optional(),
-  remoteStartupAutoReconnectEnabled: z.boolean().optional(),
-  sourceServerDirectoryMigrationVersion: z.literal(1).optional(),
-  remoteBoundaryOnboardingVersion: z.literal(2).optional(),
-  remoteBoundaryIntroAcknowledgedVersion: z.literal(1).optional(),
-  lastActiveTabIndex: z.number().int().nonnegative().optional(),
-  lastActiveTaskByWorkspace: z.record(z.string(), z.string()).optional(),
-  dataBaseDir: z.string().trim().min(1).optional(),
-  pendingPostUpdateReleaseNotes: postUpdateReleaseNotesPayloadSchema.optional(),
-  receivePreviewUpdates: z.boolean().optional(),
-  autoDownloadAndInstallUpdates: z.boolean().optional(),
-  skippedElectronUpdateVersions: z
-    .partialRecord(electronReleaseChannelSchema, nonEmptyStringSchema)
-    .optional(),
-  settingsSyncFirstRunPromptHandled: z.boolean().optional(),
-  webRemoteControlRelayV2Device: webRemoteControlRelayV2DeviceSchema.optional(),
-  webRemoteControlExternalRelayDevice: webRemoteControlExternalRelayDeviceSchema.optional(),
-  webRemoteControlLastEnabledContext: webRemoteControlLastEnabledContextSchema.optional(),
-  // LAN 局域网远控：与 objectSchema 同步声明（缺一处会在合并重解析时被剥离）。
-  lanRemoteControlEnabled: z.boolean().optional(),
-  lanRemoteControlPort: lanRemoteControlPortSchema.optional(),
-  robindoneEndpointOrigin: robindoneEndpointOriginSchema.optional(),
-  globalComposerMode: globalComposerModeSchema.optional(),
-  // 常驻脚本触发器并发配额：完整 schema 与 patch schema 必须同步声明（见上方 597-599 行
-  // bug 注释——只在 patch 声明的字段会在合并后完整 schema parse 时被剥离，重启即回默认）。
-  triggerScriptResidentPerWorkspace: z.number().int().min(1).max(200).optional(),
-  triggerScriptResidentGlobalMax: z.number().int().min(1).max(1000).optional(),
-  // 模型方案：与 objectSchema 同步声明（specs/model-presets.md）。
-  modelPresets: z.array(modelPresetEntrySchema).optional(),
-  activeModelPresetId: modelPresetEntrySchema.shape.id.optional(),
-});
+// patch 与完整 schema 共用品牌键双认：旧客户端 / 旧文件合并路径提交旧键名时同样迁移。
+export const appSettingsPatchSchema = z.preprocess(
+  migrateLegacyBrandSettingKeys,
+  z.object({
+    recentProjects: z.array(z.string()).optional(),
+    locale: localeSchema.optional(),
+    shortcutBindings: z.record(z.string(), z.array(z.string())).optional(),
+    localePreference: localePreferenceSchema.optional(),
+    terminalInheritSystemProfile: z.boolean().optional(),
+    terminalFontFamily: nonEmptyStringSchema.optional(),
+    integratedTerminalShell: integratedTerminalShellSelectionSchema.optional(),
+    httpProxy: nonEmptyStringSchema.optional(),
+    httpProxyNoProxy: nonEmptyStringSchema.optional(),
+    httpProxyCaCertPath: nonEmptyStringSchema.optional(),
+    embeddedBrowserAllowInsecureCertificates: z.boolean().optional(),
+    embeddedBrowserViewportPreference: embeddedBrowserViewportPreferenceSchema.optional(),
+    computerUseComposerEntryHidden: z.boolean().optional(),
+    taskAutoArchiveEnabled: z.boolean().optional(),
+    taskAutoArchiveOlderThanDays: z.number().int().positive().max(365).optional(),
+    closeToTrayOnWindows: z.boolean().optional(),
+    keepAwakeWhileRunning: z.boolean().optional(),
+    closeToTrayOnWindowsMigrationInitialized: z.boolean().optional(),
+    closeToTrayLinuxMigrationInitialized: z.boolean().optional(),
+    desktopZoomLevel: desktopZoomLevelSchema.optional(),
+    desktopWindowSize: desktopWindowSizeSchema.optional(),
+    desktopChromiumHardwareAccelerationEnabled: z.boolean().optional(),
+    messageStreamShowReasoning: z.boolean().optional(),
+    messageStreamShowReasoningMigrationInitialized: z.boolean().optional(),
+    messageStreamShowTodos: z.boolean().optional(),
+    toolGroupingExploreEnabled: z.boolean().optional(),
+    toolGroupingTerminalEnabled: z.boolean().optional(),
+    toolGroupingChangesEnabled: z.boolean().optional(),
+    stepvokeInteractionBehavior: stepvokeInteractionBehaviorSchema.optional(),
+    askUserQuestionAutoResolutionEnabled: z.boolean().optional(),
+    modelIoFullRetentionEnabled: z.boolean().optional(),
+    // 空串是「删除选择、回到跟随」的哨兵：RPC 会吞掉 undefined，normalizeSettingsPatch 把它归一成删除。
+    dynamicWorkflowMode: z.union([z.enum(DYNAMIC_WORKFLOW_MODES), z.literal("")]).optional(),
+    enabledBuiltinAgentCliProviders: enabledBuiltinAgentCliProvidersSchema.optional(),
+    startPlanRecommendationDismissed: z.boolean().optional(),
+    providerFamilyConnectionSelections: providerFamilyConnectionSelectionSettingsSchema.optional(),
+    providerFamilyDomain: z.union([providerFamilyDomainSchema, z.literal("")]).optional(),
+    providerFamilyDomainUpdatedAt: z.number().int().nonnegative().optional(),
+    providerFamilyDomainMigrated: z.boolean().optional(),
+    nativeSearchEnhancementsEnabled: z.boolean().optional(),
+    toolSearchMode: appToolSearchModeSchema.optional(),
+    onboardingOccupation: z
+      .enum([
+        "office",
+        "developer",
+        "independent",
+        "infrastructure",
+        "product",
+        "design",
+        "student",
+        "creator",
+        "operations",
+        "marketing",
+        "finance",
+        "accounting",
+        "legal",
+        "other",
+      ])
+      .nullish(),
+    proactiveSuggestionsEnabled: z.boolean().optional(),
+    memoryEnabled: z.boolean().optional(),
+    lastWorkspaceSession: z.array(appWorkspaceSessionEntrySchema).optional(),
+    lastActiveWorkspace: appWorkspaceSessionEntrySchema.nullable().optional(),
+    stepvokeProjects: z.array(stepvokeProjectEntrySchema).optional(),
+    remoteConversationWorkspaceBySourceServerId: z
+      .record(nonEmptyStringSchema, remoteConversationWorkspaceRecordSchema)
+      .optional(),
+    sourceServers: z.array(sourceServerRecordSchema).optional(),
+    connectionProfiles: z.array(connectionProfileSchema).optional(),
+    sourceServerWorkspaceHistory: z.array(sourceServerWorkspaceHistoryEntrySchema).optional(),
+    remoteStartupAutoReconnectEnabled: z.boolean().optional(),
+    sourceServerDirectoryMigrationVersion: z.literal(1).optional(),
+    remoteBoundaryOnboardingVersion: z.literal(2).optional(),
+    remoteBoundaryIntroAcknowledgedVersion: z.literal(1).optional(),
+    lastActiveTabIndex: z.number().int().nonnegative().optional(),
+    lastActiveTaskByWorkspace: z.record(z.string(), z.string()).optional(),
+    dataBaseDir: z.string().trim().min(1).optional(),
+    pendingPostUpdateReleaseNotes: postUpdateReleaseNotesPayloadSchema.optional(),
+    receivePreviewUpdates: z.boolean().optional(),
+    autoDownloadAndInstallUpdates: z.boolean().optional(),
+    skippedElectronUpdateVersions: z
+      .partialRecord(electronReleaseChannelSchema, nonEmptyStringSchema)
+      .optional(),
+    settingsSyncFirstRunPromptHandled: z.boolean().optional(),
+    webRemoteControlRelayV2Device: webRemoteControlRelayV2DeviceSchema.optional(),
+    webRemoteControlExternalRelayDevice: webRemoteControlExternalRelayDeviceSchema.optional(),
+    webRemoteControlLastEnabledContext: webRemoteControlLastEnabledContextSchema.optional(),
+    // LAN 局域网远控：与 objectSchema 同步声明（缺一处会在合并重解析时被剥离）。
+    lanRemoteControlEnabled: z.boolean().optional(),
+    lanRemoteControlPort: lanRemoteControlPortSchema.optional(),
+    stepvokeEndpointOrigin: stepvokeEndpointOriginSchema.optional(),
+    globalComposerMode: globalComposerModeSchema.optional(),
+    // 常驻脚本触发器并发配额：完整 schema 与 patch schema 必须同步声明（见上方 597-599 行
+    // bug 注释——只在 patch 声明的字段会在合并后完整 schema parse 时被剥离，重启即回默认）。
+    triggerScriptResidentPerWorkspace: z.number().int().min(1).max(200).optional(),
+    triggerScriptResidentGlobalMax: z.number().int().min(1).max(1000).optional(),
+    // 模型方案：与 objectSchema 同步声明（specs/model-presets.md）。
+    modelPresets: z.array(modelPresetEntrySchema).optional(),
+    activeModelPresetId: modelPresetEntrySchema.shape.id.optional(),
+  }),
+);

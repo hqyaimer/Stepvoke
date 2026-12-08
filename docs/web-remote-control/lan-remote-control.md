@@ -1,6 +1,6 @@
 # LAN 局域网远控（本地 mini-relay 模式）
 
-RobinDone 的局域网手机远控：复用上游 Web 远程控制（Relay V2）的完整客户端栈，把云端依赖（中转 relay、账号 JWT、OSS 手机页托管、消息推送）替换为桌面进程自带的本地 HTTP+WS 服务器。手机浏览器与桌面处于同一局域网，扫码/收藏链接直连，不经任何外部服务。
+Stepvoke 的局域网手机远控：复用上游 Web 远程控制（Relay V2）的完整客户端栈，把云端依赖（中转 relay、账号 JWT、OSS 手机页托管、消息推送）替换为桌面进程自带的本地 HTTP+WS 服务器。手机浏览器与桌面处于同一局域网，扫码/收藏链接直连，不经任何外部服务。
 
 上游事实标准见 [Relay V2 共享契约与配对](./relay-v2-pairing.md) 与 [Web 远程控制概览](./web-remote-control-architecture.md)；本文只描述 LAN 模式的差异与新增规则。
 
@@ -11,7 +11,7 @@ RobinDone 的局域网手机远控：复用上游 Web 远程控制（Relay V2）
 - 设置项 `lanRemoteControlEnabled`（默认 **false**）+ `lanRemoteControlPort`（默认 **43112**）。
 - **常驻模型**：开关打开后，LAN 服务器随应用常驻（生命周期 = 应用进程 × 设置开关）；manager 的远控 runtime **自动激活**——任一项目打开后随 workspace 同步以首个可用项目拉起（含"上次启用目标"恢复路径），无需在弹窗点"开启"。
   - **auto-start 触发面**（2026-11-29 真机实测修复）：renderer 的 workspace 同步 IPC 只在 tab 变化时才发；设置中途开启不会再有同步。main 缓存每窗口最近一次同步快照，OFF→ON 边沿立即用它尝试拉起；启动期已开启时同样在首个同步触发。一次性消费边沿标记，失败不重试（不与用户"停止"打架）。
-  - **快照发布面**（2026-11-29 二次真机修复，真因）：renderer 的 workspace 快照发布**不受** `[hide-upstream-account]` 入口门禁约束——桌面端恒发布完整列表（`useRootPlatformEffects` 传 `featureEnabled: webRemoteControlFeatureEnabled || isDesktop`）。门禁把快照退化成"仅远端会话"（RobinDone 恒为空列表）后，main 侧 auto-start/restore 永远等不到项目且无任何日志（tryAutoStart 空快照静默 return），手机只能卡"等待桌面配对"30 秒后报离线。快照是数据面，弹窗入口可见性仍由 feature 标志独立控制；空快照已加跳过日志。
+  - **快照发布面**（2026-11-29 二次真机修复，真因）：renderer 的 workspace 快照发布**不受** `[hide-upstream-account]` 入口门禁约束——桌面端恒发布完整列表（`useRootPlatformEffects` 传 `featureEnabled: webRemoteControlFeatureEnabled || isDesktop`）。门禁把快照退化成"仅远端会话"（Stepvoke 恒为空列表）后，main 侧 auto-start/restore 永远等不到项目且无任何日志（tryAutoStart 空快照静默 return），手机只能卡"等待桌面配对"30 秒后报离线。快照是数据面，弹窗入口可见性仍由 feature 标志独立控制；空快照已加跳过日志。
 - 开关关闭：立即停止 LAN 服务器 + 停止全部远控 runtime + 清除"上次启用目标"。重新打开后由 auto-start 重新建立。
 - 设置页新增"局域网远控"分区：开关、端口、运行状态卡（监听状态/实际端口/复制链接/重新生成配对码）。
 
@@ -83,7 +83,7 @@ RobinDone 的局域网手机远控：复用上游 Web 远程控制（Relay V2）
 - WS 单消息上限 1 MiB（与 V2 一致）；HTTP body 上限 1 MiB。
 - 除上表路径外一律 404；静态服务只读固定根目录，路径规范化防目录穿越。
 - 失败鉴权记录审计日志（来源 IP、路径、时间），不记录配对码/token 值。
-- 静态根解析顺序：`ROBINDONE_LAN_REMOTE_STATIC_ROOT` 环境覆盖 → 打包态 `process.resourcesPath/remote-frontend` → 开发态仓库 `packages/desktop/build/remote-frontend`。缺失时 LAN 服务器启动失败并明确报错，**不静默**。
+- 静态根解析顺序：`STEPVOKE_LAN_REMOTE_STATIC_ROOT` 环境覆盖 → 打包态 `process.resourcesPath/remote-frontend` → 开发态仓库 `packages/desktop/build/remote-frontend`。缺失时 LAN 服务器启动失败并明确报错，**不静默**。
 
 ## 4. main 装配与 manager 注入
 

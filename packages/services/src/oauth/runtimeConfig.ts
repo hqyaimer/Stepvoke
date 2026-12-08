@@ -1,4 +1,4 @@
-import type { OAuthProviderId } from "@robindone/shared";
+import type { OAuthProviderId } from "@stepvoke/shared";
 import { createBigModelProviderRuntimeConfig } from "./providers/bigmodelProviderConfig.js";
 import { createZaiProviderRuntimeConfig } from "./providers/zaiProviderConfig.js";
 

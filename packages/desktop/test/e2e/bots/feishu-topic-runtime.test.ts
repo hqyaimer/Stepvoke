@@ -1,4 +1,4 @@
-import type { IRobinDoneTaskService } from "@robindone/services";
+import type { IStepvokeTaskService } from "@stepvoke/services";
 import { setRendererViewport, clearRendererViewport } from "#e2e/helpers/renderer-viewport";
 import { restartWithSeededOpenAIProviders } from "#e2e/helpers/custom-openai-provider";
 import {
@@ -78,7 +78,7 @@ describe("BOT-E2E-TP-01 topic start-now and original messages", () => {
         const actions = (
           window as unknown as {
             __testActions: {
-              submitBotGroupInput: NonNullable<IRobinDoneTaskService["submitBotGroupInput"]>;
+              submitBotGroupInput: NonNullable<IStepvokeTaskService["submitBotGroupInput"]>;
             };
           }
         ).__testActions;
@@ -131,7 +131,7 @@ describe("BOT-E2E-TP-01 topic start-now and original messages", () => {
           ],
           authorizationId: "e2e-authorization",
         },
-      } satisfies Parameters<NonNullable<IRobinDoneTaskService["submitBotGroupInput"]>>[0],
+      } satisfies Parameters<NonNullable<IStepvokeTaskService["submitBotGroupInput"]>>[0],
     );
     expect(ack.result).toMatchObject({ type: "inputAccepted", delivery: "startNow" });
     await waitForV4QueueCount(0, 30000);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "@robindone/ui";
+import { Button } from "@stepvoke/ui";
 import type { WebAuthCallbackResult, WebAuthService } from "./webAuthService.js";
 import { getWebAuthCopy } from "./webAuthLocale.js";
 

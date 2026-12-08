@@ -7,7 +7,7 @@ import { WebSocket } from "ws";
 import {
   WEB_REMOTE_CONTROL_RELAY_V2_WS_PATH,
   type WebRemoteControlRelayV2IncomingMessage,
-} from "@robindone/shared/web-remote-relay";
+} from "@stepvoke/shared/web-remote-relay";
 import { createLanRemoteControlServer } from "#src/main/lanRemoteControl/lanRemoteControlServer.js";
 import { pairingCodesMatch } from "#src/main/lanRemoteControl/pairingCodeStore.js";
 
@@ -234,19 +234,19 @@ describe("lanRemoteControlServer", () => {
 
     terminal.send({
       type: "data",
-      payload: { robindone_type: "bootstrap-request" },
+      payload: { stepvoke_type: "bootstrap-request" },
       client_ts: 3,
     });
     const deviceData = await device.next();
     expect(deviceData.type).toBe("data");
     if (deviceData.type !== "data") throw new Error("unreachable");
-    expect(deviceData.payload).toEqual({ robindone_type: "bootstrap-request" });
+    expect(deviceData.payload).toEqual({ stepvoke_type: "bootstrap-request" });
 
-    device.send({ type: "data", payload: { robindone_type: "bootstrap-response" } });
+    device.send({ type: "data", payload: { stepvoke_type: "bootstrap-response" } });
     const terminalData = await terminal.next();
     expect(terminalData.type).toBe("data");
     if (terminalData.type !== "data") throw new Error("unreachable");
-    expect(terminalData.payload).toEqual({ robindone_type: "bootstrap-response" });
+    expect(terminalData.payload).toEqual({ stepvoke_type: "bootstrap-response" });
 
     await terminal.close();
     const deviceWaiting = await device.next();

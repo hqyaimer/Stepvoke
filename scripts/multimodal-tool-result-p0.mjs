@@ -4,9 +4,9 @@ import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { renderMarkerPng } from "./multimodal-marker-png.mjs";
 
-const MODEL = process.env.ROBINDONE_MODEL?.trim() || "glm-x-preview-f";
+const MODEL = process.env.STEPVOKE_MODEL?.trim() || "glm-x-preview-f";
 const BASE_URL = (
-  process.env.ROBINDONE_BASE_URL?.trim() || "https://open.bigmodel.cn/api/anthropic"
+  process.env.STEPVOKE_BASE_URL?.trim() || "https://open.bigmodel.cn/api/anthropic"
 )
   .replace(/\/+$/u, "")
   .replace(/\/v1$/u, "");

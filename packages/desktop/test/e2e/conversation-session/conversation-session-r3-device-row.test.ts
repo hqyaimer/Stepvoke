@@ -1,4 +1,4 @@
-import { parseRemoteWorkspaceIdentity } from "@robindone/shared";
+import { parseRemoteWorkspaceIdentity } from "@stepvoke/shared";
 import { clearAppData, readSettings } from "#e2e/helpers/desktop-app";
 import {
   connectRemoteSourceFromSettings,

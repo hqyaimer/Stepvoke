@@ -1,12 +1,12 @@
 import { spawn } from "node:child_process";
 import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   pythonPackagesLedgerSchema,
   triggerPythonEnvDirectoryName,
   triggerPythonPackagesFileName,
   type PythonPackagesLedger,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 /**
  * 按项目 python venv 与三方包安装（2026-11-22 python 主运行时改造，
@@ -18,7 +18,7 @@ import {
  *   （解释器升级/托管↔系统回退切换）→ 删旧建新，重建后按 `state/python-packages.json`
  *   台账重放安装（清单放 venv 目录外，重建不丢）。
  * - pip 安装是唯一的三方包入口（ManageTriggers install_packages → 引擎 → 本模块）；
- *   引擎不做任何隐式安装。index 用 ROBINDONE_PIP_INDEX_URL（默认官方 PyPI）。
+ *   引擎不做任何隐式安装。index 用 STEPVOKE_PIP_INDEX_URL（默认官方 PyPI）。
  * - 命令执行器可注入（runCommand）：单测用假执行器验证编排逻辑，不必依赖真 python。
  */
 
@@ -134,9 +134,9 @@ async function fileExists(path: string): Promise<boolean> {
 // venv
 // ---------------------------------------------------------------------------
 
-/** 项目 venv 目录（`<workspace>/.robindone/triggers/state/python-env/`）。 */
+/** 项目 venv 目录（`<workspace>/.stepvoke/triggers/state/python-env/`）。 */
 export function pythonEnvDirFor(workspacePath: string): string {
-  return join(workspacePath, ".robindone", "triggers", "state", triggerPythonEnvDirectoryName);
+  return join(workspacePath, ".stepvoke", "triggers", "state", triggerPythonEnvDirectoryName);
 }
 
 /** venv 解释器：Windows `Scripts/python.exe`，POSIX `bin/python`（node:path 拼接，禁 shell 拼接）。 */
@@ -174,13 +174,23 @@ export async function ensureProjectVenv(params: {
   const pythonPath = venvInterpreterPath(venvDir);
   const run = params.runCommand ?? defaultCommandRunner;
   const runtimeFile = join(venvDir, "runtime.json");
-  const fingerprint = await readVenvFingerprint(runtimeFile);
-  if (fingerprint === params.interpreterFingerprint && (await fileExists(pythonPath))) {
+  const interpreterPath = resolve(params.interpreterPath);
+  const runtimeRecord = await readVenvRuntimeRecord(runtimeFile);
+  // 改名读兼容（specs/rename-stepvoke-migration.md §4.6）：复用条件除指纹标签外还要求**解释器绝对
+  // 路径**一致。venv 的 pyvenv.cfg 以绝对路径记录基础解释器（home = …）；品牌改名后数据根搬迁
+  // （~/.robindone → ~/.stepvoke）与并排安装换目录（…/Programs/RobinDone → …/Programs/Stepvoke）
+  // 都会让托管解释器换位，而指纹标签 `managed|<id>` 不含路径——只比标签就会复用一个 home 已悬空的
+  // venv，python 触发器脚本整批起不来。旧记录没有 interpreterPath 字段，天然失配、重建一次。
+  if (
+    runtimeRecord?.fingerprint === params.interpreterFingerprint &&
+    runtimeRecord.interpreterPath === interpreterPath &&
+    (await fileExists(pythonPath))
+  ) {
     return { venvDir, pythonPath, rebuilt: false, replayFailures: [] };
   }
 
   params.log(
-    `python venv (re)creating for ${params.workspacePath} (fingerprint ${params.interpreterFingerprint})`,
+    `python venv (re)creating for ${params.workspacePath} (fingerprint ${params.interpreterFingerprint}, interpreter ${interpreterPath})`,
   );
   // 删旧建新：venv 是纯标准库产物，整目录删除安全；packages 台账在目录外（state/ 一级），不受影响。
   await rm(venvDir, { recursive: true, force: true });
@@ -196,7 +206,7 @@ export async function ensureProjectVenv(params: {
       ? " (timed out)"
       : params.interpreterFingerprint.startsWith("system|")
         ? // Debian/Ubuntu 系统解释器缺 python3-venv/ensurepip 的经典坑：文案给指引。
-          " — if this is a system Python on Debian/Ubuntu, install python3-venv (e.g. `apt install python3-venv`), or unset ROBINDONE_PYTHON_FALLBACK_SYSTEM to use the managed runtime"
+          " — if this is a system Python on Debian/Ubuntu, install python3-venv (e.g. `apt install python3-venv`), or unset STEPVOKE_PYTHON_FALLBACK_SYSTEM to use the managed runtime"
         : "";
     throw new Error(`python -m venv failed (code ${created.code})${suffix}: ${detail}`);
   }
@@ -205,7 +215,12 @@ export async function ensureProjectVenv(params: {
   }
   await mkdir(venvDir, { recursive: true });
   const payload = `${JSON.stringify(
-    { version: 1, fingerprint: params.interpreterFingerprint, createdAt: new Date().toISOString() },
+    {
+      version: 1,
+      fingerprint: params.interpreterFingerprint,
+      interpreterPath,
+      createdAt: new Date().toISOString(),
+    },
     null,
     2,
   )}\n`;
@@ -231,13 +246,26 @@ export async function ensureProjectVenv(params: {
   return { venvDir, pythonPath, rebuilt: true, replayFailures };
 }
 
-async function readVenvFingerprint(runtimeFile: string): Promise<string | undefined> {
+interface VenvRuntimeRecord {
+  fingerprint: string;
+  /** 建 venv 时供给层解释器的绝对路径；改名前的旧记录没有该字段（视为失配，重建一次）。 */
+  interpreterPath?: string;
+}
+
+async function readVenvRuntimeRecord(runtimeFile: string): Promise<VenvRuntimeRecord | undefined> {
   try {
     const raw = await readFile(runtimeFile, "utf8");
     const parsed: unknown = JSON.parse(raw);
     if (parsed !== null && typeof parsed === "object") {
-      const fingerprint = (parsed as { fingerprint?: unknown }).fingerprint;
-      if (typeof fingerprint === "string" && fingerprint.length > 0) return fingerprint;
+      const record = parsed as { fingerprint?: unknown; interpreterPath?: unknown };
+      if (typeof record.fingerprint === "string" && record.fingerprint.length > 0) {
+        return {
+          fingerprint: record.fingerprint,
+          ...(typeof record.interpreterPath === "string" && record.interpreterPath.length > 0
+            ? { interpreterPath: record.interpreterPath }
+            : {}),
+        };
+      }
     }
   } catch {
     // 缺失/损坏 = 视为不匹配（重建路径）。
@@ -257,7 +285,7 @@ export interface PipInstallResult {
 }
 
 /**
- * `<venv-python> -m pip install --upgrade <pkgs...>`。index：`ROBINDONE_PIP_INDEX_URL`
+ * `<venv-python> -m pip install --upgrade <pkgs...>`。index：`STEPVOKE_PIP_INDEX_URL`
  * （国内镜像等）映射为 pip 的 PIP_INDEX_URL；缺省官方 PyPI。
  */
 export async function runPipInstall(params: {
@@ -268,7 +296,7 @@ export async function runPipInstall(params: {
   timeoutMs?: number;
 }): Promise<PipInstallResult> {
   const env: NodeJS.ProcessEnv = {};
-  const indexUrl = process.env.ROBINDONE_PIP_INDEX_URL;
+  const indexUrl = process.env.STEPVOKE_PIP_INDEX_URL;
   if (indexUrl !== undefined && indexUrl.length > 0) env.PIP_INDEX_URL = indexUrl;
   const run = params.runCommand ?? defaultCommandRunner;
   const result = await run({
@@ -341,5 +369,5 @@ export async function appendPythonPackages(
 }
 
 function pythonPackagesLedgerPath(workspacePath: string): string {
-  return join(workspacePath, ".robindone", "triggers", "state", triggerPythonPackagesFileName);
+  return join(workspacePath, ".stepvoke", "triggers", "state", triggerPythonPackagesFileName);
 }

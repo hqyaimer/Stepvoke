@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ProjectTree } from "@robindone/services";
-import type { RobinDoneProvider, RobinDoneTaskMeta } from "@robindone/shared";
+import type { ProjectTree } from "@stepvoke/services";
+import type { StepvokeProvider, StepvokeTaskMeta } from "@stepvoke/shared";
 import { buildSessionMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { filterMentionItemsWithOptions } from "@/mentions/mentionSearch.js";
 import type { MentionCategoryResult, MentionItem } from "@/mentions/mentionTypes.js";
@@ -14,8 +14,8 @@ interface SessionMentionItem extends MentionItem {
 }
 
 function compareSessionTasks(
-  left: RobinDoneTaskMeta,
-  right: RobinDoneTaskMeta,
+  left: StepvokeTaskMeta,
+  right: StepvokeTaskMeta,
   currentWorkspaceKey?: string,
 ) {
   if (currentWorkspaceKey) {
@@ -30,19 +30,19 @@ function compareSessionTasks(
   return left.title.localeCompare(right.title);
 }
 
-function getSessionLabel(task: RobinDoneTaskMeta): string {
+function getSessionLabel(task: StepvokeTaskMeta): string {
   const title = task.title.replace(/^#(?:sess|session)_[a-zA-Z0-9._-]+\s*/, "").trim();
   return title || "Untitled session";
 }
 
-function getWorkspaceLabel(task: RobinDoneTaskMeta): string {
+function getWorkspaceLabel(task: StepvokeTaskMeta): string {
   const raw = task.workspacePath.trim() || task.workspaceIdentity?.trim() || "";
   return raw.split(/[\\/]/).filter(Boolean).at(-1) ?? raw;
 }
 
 function mapTaskToMentionItem(
-  task: RobinDoneTaskMeta,
-  provider: RobinDoneProvider,
+  task: StepvokeTaskMeta,
+  provider: StepvokeProvider,
 ): SessionMentionItem {
   const sessionId = task.taskId;
   const itemProvider = task.provider ?? provider;
@@ -66,8 +66,8 @@ function mapTaskToMentionItem(
 }
 
 export function collectSessionMentionItems(
-  tasks: RobinDoneTaskMeta[],
-  provider: RobinDoneProvider,
+  tasks: StepvokeTaskMeta[],
+  provider: StepvokeProvider,
   options: {
     workspacePath?: string;
     workspaceIdentity?: string;
@@ -76,7 +76,7 @@ export function collectSessionMentionItems(
   const currentWorkspaceKey = options.workspacePath
     ? buildTaskWorkspaceKey(options.workspacePath, options.workspaceIdentity)
     : undefined;
-  const taskBySessionId = new Map<string, RobinDoneTaskMeta>();
+  const taskBySessionId = new Map<string, StepvokeTaskMeta>();
   for (const task of tasks) {
     if (task.migrationSource) {
       continue;
@@ -94,7 +94,7 @@ export function collectSessionMentionItems(
 }
 
 export function useSessionsMentionProvider(
-  provider: RobinDoneProvider,
+  provider: StepvokeProvider,
   workspacePath: string,
   workspaceIdentity: string | undefined,
   query: string,
@@ -155,7 +155,7 @@ export function useSessionsMentionProvider(
         workspaceScope !== "current-workspace" ||
         buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity) === currentKey,
     );
-    const buckets = new Map<string, { id: string; title: string; tasks: RobinDoneTaskMeta[] }>();
+    const buckets = new Map<string, { id: string; title: string; tasks: StepvokeTaskMeta[] }>();
     for (const task of visibleTasks) {
       const id =
         workspaceScope === "current-workspace"

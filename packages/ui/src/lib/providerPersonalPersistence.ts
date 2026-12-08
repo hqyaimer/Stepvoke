@@ -1,4 +1,4 @@
-import type { IProviderSettingsService, ProviderSettingsView } from "@robindone/services";
+import type { IProviderSettingsService, ProviderSettingsView } from "@stepvoke/services";
 
 export async function persistPersonalProviderDeletion(params: {
   providerId: string;

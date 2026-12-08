@@ -1,20 +1,20 @@
 import { Terminal } from "lucide-react";
-import type { UserCommand, RobinDoneCommand } from "@robindone/shared";
-import { isPluginCommand, isUserCommand } from "@robindone/shared";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { UserCommand, StepvokeCommand } from "@stepvoke/shared";
+import { isPluginCommand, isUserCommand } from "@stepvoke/shared";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { Switch } from "@/components/ui/switch.js";
 import { settingsResourceRowInteraction } from "@/settings/settingsResourceRowInteraction.js";
 import { PluginStoreAvatar } from "@/settings/PluginStoreAvatar.js";
 import type { StorePluginItem } from "@/settings/pluginStoreListing.js";
 
-export function isEditableUserCommand(command: RobinDoneCommand): command is UserCommand {
-  return isUserCommand(command) && command.location.source === "robindone";
+export function isEditableUserCommand(command: StepvokeCommand): command is UserCommand {
+  return isUserCommand(command) && command.location.source === "stepvoke";
 }
 
 interface CommandCardProps {
-  command: RobinDoneCommand;
-  onEdit?: (command: RobinDoneCommand) => void;
-  onToggle?: (command: RobinDoneCommand, enabled: boolean) => void;
+  command: StepvokeCommand;
+  onEdit?: (command: StepvokeCommand) => void;
+  onToggle?: (command: StepvokeCommand, enabled: boolean) => void;
   isOperating?: boolean;
   pluginIconItem?: Pick<StorePluginItem, "name" | "listing">;
 }
@@ -26,7 +26,7 @@ export function CommandCard({
   isOperating,
   pluginIconItem,
 }: CommandCardProps) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const canEdit = isEditableUserCommand(command);
   const editable = canEdit && Boolean(onEdit) && !isOperating;
 

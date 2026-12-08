@@ -1,7 +1,7 @@
-import { resolveExecutionState, type ModelSelection } from "@robindone/shared";
-import { submissionModeSchema, type SubmissionMode } from "@robindone/shared/robindone-protocol-v4";
-import type { ModelSelectionView } from "@robindone/services";
-import { validateModelSelectionOptions } from "@robindone/provider";
+import { resolveExecutionState, type ModelSelection } from "@stepvoke/shared";
+import { submissionModeSchema, type SubmissionMode } from "@stepvoke/shared/stepvoke-protocol-v4";
+import type { ModelSelectionView } from "@stepvoke/services";
+import { validateModelSelectionOptions } from "@stepvoke/provider";
 
 export interface ComposerSubmissionConfig {
   modelSelection: ModelSelection;

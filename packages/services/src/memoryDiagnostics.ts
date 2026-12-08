@@ -1,9 +1,9 @@
-import type { IDisposable } from "@robindone/rpc";
+import type { IDisposable } from "@stepvoke/rpc";
 import {
   createMemoryDiagnosticsRegistry,
   type MemoryDiagnosticsProvider,
   type MemoryDiagnosticsRegistry,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 /**
  * services 进程级内存诊断计数器注册表。

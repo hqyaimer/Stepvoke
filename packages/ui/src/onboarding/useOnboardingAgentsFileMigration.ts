@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   SettingsSyncClaudeAgentsFileCopyResult,
   SettingsSyncClaudeAgentsFileMigrationStatus,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { useServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 
@@ -72,7 +72,7 @@ export function useOnboardingAgentsFileMigration(params: {
   );
 
   const copy = useCallback(async () => {
-    const result = await settingsSyncService.copyClaudeAgentsFileToRobindoneAgentsFile({
+    const result = await settingsSyncService.copyClaudeAgentsFileToStepvokeAgentsFile({
       workspacePath: params.workspacePath,
       workspaceIdentity: params.workspaceIdentity,
       overwrite: true,

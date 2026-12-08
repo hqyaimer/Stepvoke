@@ -1,9 +1,9 @@
-import type { IDisposable } from "@robindone/rpc";
-import type { IRobinDoneAgentService } from "@robindone/services";
-import { HostResponseTypes, type ProcessResourceRuntimeSurface } from "@robindone/shared";
+import type { IDisposable } from "@stepvoke/rpc";
+import type { IStepvokeAgentService } from "@stepvoke/services";
+import { HostResponseTypes, type ProcessResourceRuntimeSurface } from "@stepvoke/shared";
 
 export function registerHostMcpResourceTelemetry(options: {
-  agentService: Pick<IRobinDoneAgentService, "onDynamicMcpResourceSamples">;
+  agentService: Pick<IStepvokeAgentService, "onDynamicMcpResourceSamples">;
   postMessage(message: unknown): void;
   runtimeSurface: ProcessResourceRuntimeSurface;
   environmentKey?: string;

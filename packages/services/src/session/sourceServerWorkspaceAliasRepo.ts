@@ -1,6 +1,6 @@
 import { runTasksDatabaseMigrations } from "#src/session/tasksDatabase/migrations.js";
 import { cancelConflictingOffPeakBindings } from "#src/session/offPeakWorkspaceIdentityMigration.js";
-import { runSessionDatabaseIdentityMigration } from "@robindone/shared/sqlite-migrations";
+import { runSessionDatabaseIdentityMigration } from "@stepvoke/shared/sqlite-migrations";
 /* eslint-disable max-lines -- R3 canonical alias、双库备份、ledger 与幂等合并属于同一迁移事务边界。 */
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
@@ -15,7 +15,7 @@ import {
   WORKSPACE_TASK_IDENTITY_CONFLICT_ERROR_CODE,
   type SourceServerMigrationReport,
   type SourceServerMigrationReportRow,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { getDataBaseDir, getTasksIndexDatabasePath, getWorkspaceHash } from "#src/paths.js";
 
 type Database = InstanceType<typeof DatabaseSync>;
@@ -320,9 +320,9 @@ export class SourceServerWorkspaceAliasRepo {
   public constructor(options: SourceServerWorkspaceAliasRepoOptions = {}) {
     this.taskDbPath = options.taskDbPath ?? getTasksIndexDatabasePath();
     this.sessionDbPath =
-      options.sessionDbPath ?? join(getDataBaseDir(), ".robindone", "cli", "db", "db.sqlite");
+      options.sessionDbPath ?? join(getDataBaseDir(), ".stepvoke", "cli", "db", "db.sqlite");
     this.backupRoot =
-      options.backupRoot ?? join(getDataBaseDir(), ".robindone", "server", "migration-backups");
+      options.backupRoot ?? join(getDataBaseDir(), ".stepvoke", "server", "migration-backups");
     this.now = options.now ?? Date.now;
     this.createMigrationId = options.migrationId ?? randomUUID;
     this.afterPhaseCommitted = options.afterPhaseCommitted;

@@ -1,8 +1,8 @@
 /* 闲时任务编辑页顶栏动作菜单：Save 右侧「⋯」→ 按状态给 暂停/继续 + 删除。
    与列表卡片菜单同义，供编辑页内直接操作；queued→暂停、paused→继续，终态只留删除。
    样式与定时任务编辑页顶栏菜单同源。 */
-import { type RobinDoneOffPeakTask } from "@robindone/shared";
-import { TID_OFFPEAK_CARD_MENU } from "@robindone/shared/test-ids";
+import { type StepvokeOffPeakTask } from "@stepvoke/shared";
+import { TID_OFFPEAK_CARD_MENU } from "@stepvoke/shared/test-ids";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +16,7 @@ import {
   AutomationPauseActionIcon,
   AutomationTrashIcon,
 } from "@/settings/AutomationDesignPrimitives.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function OffPeakEditActionsMenu({
   task,
@@ -24,12 +24,12 @@ export function OffPeakEditActionsMenu({
   onContinue,
   onDelete,
 }: {
-  task: RobinDoneOffPeakTask;
-  onPause?: (task: RobinDoneOffPeakTask) => void;
-  onContinue?: (task: RobinDoneOffPeakTask) => void;
-  onDelete?: (task: RobinDoneOffPeakTask) => void;
+  task: StepvokeOffPeakTask;
+  onPause?: (task: StepvokeOffPeakTask) => void;
+  onContinue?: (task: StepvokeOffPeakTask) => void;
+  onDelete?: (task: StepvokeOffPeakTask) => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

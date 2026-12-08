@@ -1,4 +1,4 @@
-import { PlatformChannels } from "@robindone/shared";
+import { PlatformChannels } from "@stepvoke/shared";
 import { contextBridge, ipcRenderer } from "electron";
 import { installPluginSandboxHostBridge } from "../../src/preload/pluginSandbox/hostBridge.js";
 installPluginSandboxHostBridge();

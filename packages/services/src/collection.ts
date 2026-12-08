@@ -1,4 +1,4 @@
-import { ProxyChannel, type IChannelServer } from "@robindone/rpc";
+import { ProxyChannel, type IChannelServer } from "@stepvoke/rpc";
 import type { ServiceDescriptor } from "./descriptors.js";
 
 export interface ServiceExposurePolicy {

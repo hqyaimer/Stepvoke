@@ -1,5 +1,5 @@
-import { BUILTIN_MODEL_PROVIDER_IDS, resolveZaiBusinessBaseUrl } from "@robindone/shared";
-import type { CodingPlanSubscriptionProviderId } from "@robindone/shared";
+import { BUILTIN_MODEL_PROVIDER_IDS, resolveZaiBusinessBaseUrl } from "@stepvoke/shared";
+import type { CodingPlanSubscriptionProviderId } from "@stepvoke/shared";
 import {
   BigModelCodingPlanSubscriptionProvider,
   createZaiLoginAuthHeaders,

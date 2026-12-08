@@ -6,15 +6,15 @@ import type {
   ProviderFamilyConnectionSelection,
   ProviderFamilyConnectionSelectionSettings,
   ProviderFamilyDomain,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   BUILTIN_MODEL_PROVIDER_IDS,
   isStartPlanModelProviderId,
   resolveModelProviderFamilySpecByProviderId,
   resolveProviderFamilyDomainFromOAuthProvider,
   type OAuthProviderId,
-} from "@robindone/shared";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+} from "@stepvoke/shared";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import {
   CODING_PLAN_PROVIDER_SPECS,
   type CodingPlanEntitlementState,
@@ -60,7 +60,7 @@ interface UseModelProviderNavigationOptions {
   showPurchasedTeamPlanFallback?: boolean;
   selectedNodeKey: string | null;
   setSelectedNodeKey: (key: string | null) => void;
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"];
+  intl: ReturnType<typeof useStepvokeIntl>["intl"];
 }
 
 export function useModelProviderNavigation({

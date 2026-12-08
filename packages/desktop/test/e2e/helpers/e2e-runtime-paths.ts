@@ -2,9 +2,9 @@ import { join, posix, resolve } from "node:path";
 import { readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
-export const E2E_RUNTIME_RELATIVE_ROOT = ".robindone-e2e";
+export const E2E_RUNTIME_RELATIVE_ROOT = ".stepvoke-e2e";
 export const E2E_RUNTIME_ROOT_REPLAY_TOKEN = "{{e2eRuntimeRoot}}";
-const E2E_AGENT_WORKSPACE_NAME = "RobinDoneProject";
+const E2E_AGENT_WORKSPACE_NAME = "StepvokeProject";
 
 interface ResolveE2EHomeDirOptions {
   cwd?: string;
@@ -16,21 +16,21 @@ export function resolveE2EHomeDir({
   env = process.env,
 }: ResolveE2EHomeDirOptions = {}): string {
   const configuredHome =
-    env.ROBINDONE_E2E_HOME_DIR?.trim() ||
-    env.ROBINDONE_DATA_BASE_DIR?.trim() ||
-    env.ROBINDONE_DESKTOP_HOME_DIR?.trim();
+    env.STEPVOKE_E2E_HOME_DIR?.trim() ||
+    env.STEPVOKE_DATA_BASE_DIR?.trim() ||
+    env.STEPVOKE_DESKTOP_HOME_DIR?.trim();
   return resolve(cwd, configuredHome || ".e2e-home");
 }
 
 export function resolveE2EStorageRoot(e2eHomeDir = resolveE2EHomeDir()): string {
   // Bug 根因：回滚 storage profile 时删除了仍被 E2E 用例依赖的路径 helper。
-  // E2E 继续隔离 HOME，但 CLI 根固定使用历史目录 .robindone，不再区分 dev/stable profile。
-  return join(e2eHomeDir, ".robindone");
+  // E2E 继续隔离 HOME，但 CLI 根固定使用历史目录 .stepvoke，不再区分 dev/stable profile。
+  return join(e2eHomeDir, ".stepvoke");
 }
 
 export function resolveE2ERuntimeRoot(e2eHomeDir = resolveE2EHomeDir()): string {
   // Bug 根因：conversation E2E 的 Agent 实际 cwd 是隔离 HOME 下的
-  // RobinDoneProject，而不是 conversation backing workspace。Node 若写到后者，
+  // StepvokeProject，而不是 conversation backing workspace。Node 若写到后者，
   // Bash 的相对路径就会永远等不到同一个文件，Windows 上还会叠加 shell 路径差异。
   return join(e2eHomeDir, E2E_AGENT_WORKSPACE_NAME, E2E_RUNTIME_RELATIVE_ROOT);
 }
@@ -68,7 +68,7 @@ export async function findE2EBashOutputPath(
   }: { tempRoot?: string; storageRoot?: string } = {},
 ): Promise<string | null> {
   const directories = (await readdir(tempRoot, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith("robindone-bash-"))
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith("stepvoke-bash-"))
     .map((entry) => join(tempRoot, entry.name));
   const candidates = [...directories, join(storageRoot, "cli", "exec")].map((root) =>
     join(root, sessionId, `${toolCallId}-stdout.log`),

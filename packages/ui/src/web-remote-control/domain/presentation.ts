@@ -1,6 +1,6 @@
-import type { WebRemoteControlStatus, WebRemoteControlFailure } from "@robindone/shared";
-import { resolveWebRemoteControlWorkspaceKey } from "@robindone/shared";
-import type { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { WebRemoteControlStatus, WebRemoteControlFailure } from "@stepvoke/shared";
+import { resolveWebRemoteControlWorkspaceKey } from "@stepvoke/shared";
+import type { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function isSameWebRemoteControlTarget(
   status: WebRemoteControlStatus,
@@ -55,7 +55,7 @@ export function isReusableWebRemoteControlSession(status: WebRemoteControlStatus
 
 export function getStatusLabel(
   status: WebRemoteControlStatus,
-  formatMessage: ReturnType<typeof useRobinDoneIntl>["intl"]["formatMessage"],
+  formatMessage: ReturnType<typeof useStepvokeIntl>["intl"]["formatMessage"],
 ): string {
   switch (status.status) {
     case "starting":
@@ -75,7 +75,7 @@ export function getStatusLabel(
 
 export function getStatusDetail(
   status: WebRemoteControlStatus,
-  formatMessage: ReturnType<typeof useRobinDoneIntl>["intl"]["formatMessage"],
+  formatMessage: ReturnType<typeof useStepvokeIntl>["intl"]["formatMessage"],
 ): string {
   switch (status.status) {
     case "starting":
@@ -108,7 +108,7 @@ export function getStatusDotClassName(status: WebRemoteControlStatus): string {
 
 export function getWebRemoteControlStatusTagLabel(
   status: WebRemoteControlStatus,
-  formatMessage: ReturnType<typeof useRobinDoneIntl>["intl"]["formatMessage"],
+  formatMessage: ReturnType<typeof useStepvokeIntl>["intl"]["formatMessage"],
 ): string {
   const deviceName =
     status.mobileDeviceInfo?.browserPlatform?.trim() || status.mobileDeviceInfo?.name?.trim();
@@ -160,7 +160,7 @@ export function isSameWebRemoteControlStatus(
 
 export function getFailureDescription(
   failure: WebRemoteControlFailure | undefined,
-  formatMessage: ReturnType<typeof useRobinDoneIntl>["intl"]["formatMessage"],
+  formatMessage: ReturnType<typeof useStepvokeIntl>["intl"]["formatMessage"],
 ): string | null {
   if (!failure) {
     return null;

@@ -4,7 +4,7 @@ import type { ProjectMigrationContext } from "#src/project-storage/contract.js";
 // 原因：旧 settings 的 purpose 缺失/误标会把系统任务目录迁成项目。
 // 限定首次迁移创建且未编辑的单 root 自动项目，不能按名称隐藏用户项目或任务。
 // RobinDone(2026-11-28) 事故修复：本常量在 0006 的 checksum 输入里（project-storage/index.ts），
-// 改名 sweep 曾把 GLOB 模式改成 .robindone 导致 0.0.1-0.0.3 时代账本 checksum 不一致、
+// 改名 sweep 曾把 GLOB 模式改成 .stepvoke 导致 0.0.1-0.0.3 时代账本 checksum 不一致、
 // 启动卡死（specs/rename-robindone-migration.md 事故追记）；且 0006 的职责就是纠正指向
 // 旧 default 工作区路径的自动项目——旧数据里那些路径就是 .robinrun，改成新模式后纠正
 // 永远匹配不到。按「迁移 SQL 是历史事实」规约回退为 v0.0.3 原文；已装 v0.0.4 全新数据

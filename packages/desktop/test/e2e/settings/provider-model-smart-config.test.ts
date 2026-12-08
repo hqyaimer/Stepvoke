@@ -1,5 +1,5 @@
-import { NodePersonalProviderConfigRepository } from "@robindone/provider-node";
-import { manualModelConfigSchema } from "@robindone/provider";
+import { NodePersonalProviderConfigRepository } from "@stepvoke/provider-node";
+import { manualModelConfigSchema } from "@stepvoke/provider";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -8,7 +8,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { clearAppData, clickTestIdByDom, getE2EAppDataPaths } from "#e2e/helpers/desktop-app";
 import { restartIntoWorkspace, seedReplayProvider } from "#e2e/helpers/model-provider-restart";
 import { prepareV4ConversationE2E } from "#e2e/helpers/v4-conversation";

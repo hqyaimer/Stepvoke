@@ -1,9 +1,9 @@
 packages:
   - apps/dev-docs
   - packages/*
-  - apps/robindone-cli
-  - apps/robindone-cli/packages/*
-  - apps/robindone-cli/tools/*
+  - apps/stepvoke-cli
+  - apps/stepvoke-cli/packages/*
+  - apps/stepvoke-cli/tools/*
 supportedArchitectures:
   os:
     - current

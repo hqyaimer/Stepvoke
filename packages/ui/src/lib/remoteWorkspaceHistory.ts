@@ -5,11 +5,11 @@ import type {
   RemoteTarget,
   RemoteTargetSnapshot,
   RemoteWorkspaceSessionEntry,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   buildServerRemoteWorkspaceIdentity,
   parseRemoteWorkspaceIdentity,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { WindowTabState } from "@/store/tabStore.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 

@@ -2,8 +2,8 @@ import type {
   ConversationRow,
   ConversationRowsPartition,
   ToolCallRow,
-} from "@robindone/shared/robindone-protocol-v4";
-import type { OfficialMcpToolErrorCode } from "@robindone/shared";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
+import type { OfficialMcpToolErrorCode } from "@stepvoke/shared";
 import { memoizeByRows } from "@/v4/conversationProjectionStore.js";
 
 /**

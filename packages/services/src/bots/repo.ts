@@ -1,13 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { atomicWritePrivateTextFile, withFileLock } from "@robindone/shared/node";
+import { atomicWritePrivateTextFile, withFileLock } from "@stepvoke/shared/node";
 import {
   botsConfigFileSchema,
   botsStateFileSchema,
   type BotsConfigFile,
   type BotsStateFile,
   type BotContextState,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { getAppConfigDir } from "../paths.js";
 import {
   BOTS_CONFIG_FILE,

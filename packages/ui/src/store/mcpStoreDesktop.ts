@@ -5,8 +5,8 @@ import type {
   MigrateLegacyCommonMcpResult,
   NativeMcpServerRecord,
   SaveCliMcpToUserDirectoryRequest,
-} from "@robindone/shared";
-import type { IMcpSyncService } from "@robindone/services";
+} from "@stepvoke/shared";
+import type { IMcpSyncService } from "@stepvoke/services";
 import { logger } from "@/logger.js";
 
 export type McpPlatformService = Pick<

@@ -1,15 +1,15 @@
 import {
   BIGMODEL_PROVIDER_ID,
   BUILTIN_MODEL_PROVIDER_IDS,
-  DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
+  DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
   isTrustedCodingPlanWebviewOrigin,
   isZaiCodingPlanProviderId,
-  normalizeRobinDoneEndpointOrigin,
-  type RobinDoneEnv,
-  ROBINDONE_ENV,
+  normalizeStepvokeEndpointOrigin,
+  type StepvokeEnv,
+  STEPVOKE_ENV,
   ZAI_PROVIDER_ID,
-} from "@robindone/shared";
-import type { CodingPlanWebviewLocale } from "@robindone/shared";
+} from "@stepvoke/shared";
+import type { CodingPlanWebviewLocale } from "@stepvoke/shared";
 import type { CodingPlanFunnelContext } from "@/lib/codingPlanFunnelTelemetry.js";
 import type { CodingPlanProviderId } from "@/settings/model-provider-section/constants.js";
 
@@ -18,7 +18,7 @@ export type CodingPlanPurchaseAudience = "personal" | "team";
 
 export interface CodingPlanEmbeddedCredentials {
   zaiAccessToken?: string | null;
-  robindoneJwtToken?: string | null;
+  stepvokeJwtToken?: string | null;
   bigmodelAccessToken?: string | null;
 }
 
@@ -56,16 +56,16 @@ export interface ResolveCodingPlanEmbeddedOriginOptions {
   endpointOrigin: string;
   e2eStoreBridgeEnabled?: boolean;
   overrideOrigin?: string | null;
-  robindoneEnv?: RobinDoneEnv;
+  stepvokeEnv?: StepvokeEnv;
 }
 
 export const CODING_PLAN_WEBVIEW_OVERRIDE_ENV_KEY = "VITE_CODING_PLAN_WEBVIEW_ORIGIN";
 const CODING_PLAN_WEBVIEW_CREDENTIAL_LOCAL_STORAGE_KEYS = [
   "oauth:zai:access_token",
-  "robindonejwttoken",
+  "stepvokejwttoken",
   "oauth:bigmodel:access_token",
 ] as const;
-const CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY = "robindone:coding-plan:report-context";
+const CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY = "stepvoke:coding-plan:report-context";
 
 export function resolveCodingPlanWebsiteProvider(
   providerId: CodingPlanProviderId,
@@ -81,23 +81,23 @@ export function resolveCodingPlanEmbeddedOrigin({
   endpointOrigin,
   e2eStoreBridgeEnabled,
   overrideOrigin,
-  robindoneEnv = ROBINDONE_ENV,
+  stepvokeEnv = STEPVOKE_ENV,
 }: ResolveCodingPlanEmbeddedOriginOptions): string {
   const normalizedOverride = overrideOrigin?.trim();
   if (
     normalizedOverride &&
     isTrustedCodingPlanWebviewOrigin(normalizedOverride, { e2eStoreBridgeEnabled })
   ) {
-    return normalizeRobinDoneEndpointOrigin(normalizedOverride);
+    return normalizeStepvokeEndpointOrigin(normalizedOverride);
   }
-  // Bug 原因：本地开发默认注入 ROBINDONE_ENV=production，不能仅凭 Vite DEV 就打开未启动的官网本地页。
-  if (dev && robindoneEnv === "test") {
+  // Bug 原因：本地开发默认注入 STEPVOKE_ENV=production，不能仅凭 Vite DEV 就打开未启动的官网本地页。
+  if (dev && stepvokeEnv === "test") {
     return "http://localhost:3000";
   }
-  const normalizedEndpointOrigin = normalizeRobinDoneEndpointOrigin(endpointOrigin);
+  const normalizedEndpointOrigin = normalizeStepvokeEndpointOrigin(endpointOrigin);
   return isTrustedCodingPlanWebviewOrigin(normalizedEndpointOrigin, { e2eStoreBridgeEnabled })
     ? normalizedEndpointOrigin
-    : DEFAULT_ROBINDONE_ENDPOINT_ORIGIN;
+    : DEFAULT_STEPVOKE_ENDPOINT_ORIGIN;
 }
 
 export function buildCodingPlanEmbeddedWebviewUrl({
@@ -118,7 +118,7 @@ export function buildCodingPlanEmbeddedWebviewUrl({
   audience?: CodingPlanPurchaseAudience;
   teamPlanKey?: string | null;
 }): string {
-  const url = new URL("/coding-plan", normalizeRobinDoneEndpointOrigin(origin));
+  const url = new URL("/coding-plan", normalizeStepvokeEndpointOrigin(origin));
   url.searchParams.set("provider", provider);
   url.searchParams.set("embedded", "app");
   url.searchParams.set("lang", codingPlanLocaleToWebsiteLang(locale));
@@ -180,7 +180,7 @@ export function createCodingPlanAuthInjectionScript({
   provider: CodingPlanWebsiteProvider;
   credentials: CodingPlanEmbeddedCredentials;
   theme: CodingPlanEmbeddedTheme;
-  // App 当前 locale，写入 window.__robindoneLang__ 供 robindoneBridge.getLang() 读取，
+  // App 当前 locale，写入 window.__stepvokeLang__ 供 stepvokeBridge.getLang() 读取，
   // 并附带在 auth-ready 事件 detail 里让官网一次性同步初始语言。
   locale: CodingPlanWebviewLocale | null;
   reportContext?: CodingPlanEmbeddedReportContext | null;
@@ -189,16 +189,16 @@ export function createCodingPlanAuthInjectionScript({
     provider === "zai"
       ? {
           "oauth:zai:access_token": credentials.zaiAccessToken?.trim() || null,
-          robindonejwttoken: credentials.robindoneJwtToken?.trim() || null,
+          stepvokejwttoken: credentials.stepvokeJwtToken?.trim() || null,
           "oauth:bigmodel:access_token": null,
         }
       : {
           "oauth:zai:access_token": null,
-          // robindonejwttoken 是 robindone-plan 域通用凭证（BigModel OAuth callback 同样落盘），
+          // stepvokejwttoken 是 stepvoke-plan 域通用凭证（BigModel OAuth callback 同样落盘），
           // 官网用它查 billing/balance 判定 Start Plan 是否使用中；BigModel 分支缺失注入
           // 会导致官网 Start Plan 卡因查不到权益而误显示「已过期」。业务接口仍走
           // oauth:bigmodel:access_token，互不污染。
-          robindonejwttoken: credentials.robindoneJwtToken?.trim() || null,
+          stepvokejwttoken: credentials.stepvokeJwtToken?.trim() || null,
           "oauth:bigmodel:access_token": credentials.bigmodelAccessToken?.trim() || null,
         };
   const storageUpdates = Object.entries(values)
@@ -213,20 +213,20 @@ export function createCodingPlanAuthInjectionScript({
 
   return `(() => {
   ${storageUpdates}
-  const robindoneTheme = ${JSON.stringify(theme)};
-  document.documentElement.classList.toggle("dark", robindoneTheme === "zai-dark");
-  document.documentElement.classList.toggle("theme-zai-light", robindoneTheme === "zai-light");
-  document.documentElement.classList.toggle("theme-zai-dark", robindoneTheme === "zai-dark");
-  localStorage.setItem("robindone-theme", robindoneTheme);
-  localStorage.setItem("robindone:coding-plan:embedded", "app");
-  // 写入当前 App locale，供官网 robindoneBridge.getLang() 读取。
+  const stepvokeTheme = ${JSON.stringify(theme)};
+  document.documentElement.classList.toggle("dark", stepvokeTheme === "zai-dark");
+  document.documentElement.classList.toggle("theme-zai-light", stepvokeTheme === "zai-light");
+  document.documentElement.classList.toggle("theme-zai-dark", stepvokeTheme === "zai-dark");
+  localStorage.setItem("stepvoke-theme", stepvokeTheme);
+  localStorage.setItem("stepvoke:coding-plan:embedded", "app");
+  // 写入当前 App locale，供官网 stepvokeBridge.getLang() 读取。
   // 注意：这是注入 webview 执行的原始 JS，不能用 TS 语法（如 as any）。
-  window.__robindoneLang__ = ${JSON.stringify(resolvedLocale)};
-  const robindoneReportContext = ${JSON.stringify(normalizedReportContext)};
-  window.__robindoneReportContext__ = robindoneReportContext;
-  localStorage.setItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)}, JSON.stringify(robindoneReportContext));
-  window.dispatchEvent(new CustomEvent("robindone-coding-plan-auth-ready", {
-    detail: { ...${JSON.stringify({ provider, locale: resolvedLocale })}, reportContext: robindoneReportContext },
+  window.__stepvokeLang__ = ${JSON.stringify(resolvedLocale)};
+  const stepvokeReportContext = ${JSON.stringify(normalizedReportContext)};
+  window.__stepvokeReportContext__ = stepvokeReportContext;
+  localStorage.setItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)}, JSON.stringify(stepvokeReportContext));
+  window.dispatchEvent(new CustomEvent("stepvoke-coding-plan-auth-ready", {
+    detail: { ...${JSON.stringify({ provider, locale: resolvedLocale })}, reportContext: stepvokeReportContext },
   }));
 })()`;
 }
@@ -281,13 +281,13 @@ export function createCodingPlanCredentialClearScript(): string {
     localStorage.removeItem(key);
   }
   localStorage.removeItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)});
-  delete window.__robindoneReportContext__;
+  delete window.__stepvokeReportContext__;
 })()`;
 }
 
 export function createCodingPlanScrollbarHideScript(): string {
   return `(() => {
-  const styleId = "robindone-coding-plan-hide-scrollbar";
+  const styleId = "stepvoke-coding-plan-hide-scrollbar";
   if (document.getElementById(styleId)) return;
   const style = document.createElement("style");
   style.id = styleId;
@@ -313,24 +313,24 @@ body::-webkit-scrollbar,
 /**
  * 生成「更新 webview 当前 locale」的注入脚本。
  * App locale 运行时变化时对 webview executeJavaScript 此脚本：
- * 重写 window.__robindoneLang__ 并派发 robindone-coding-plan-lang-change 事件，
- * 官网侧（robindoneBridge.onLangChange 或 window 监听）据此无感切换语言。
+ * 重写 window.__stepvokeLang__ 并派发 stepvoke-coding-plan-lang-change 事件，
+ * 官网侧（stepvokeBridge.onLangChange 或 window 监听）据此无感切换语言。
  */
 export function createCodingPlanLangInjectionScript(locale: CodingPlanWebviewLocale): string {
   const resolvedLocale: CodingPlanWebviewLocale = locale === "zh-CN" ? "zh-CN" : "en-US";
   return `(() => {
   // 注意：注入 webview 执行的原始 JS，不能用 TS 语法（如 as any）。
-  window.__robindoneLang__ = ${JSON.stringify(resolvedLocale)};
-  window.dispatchEvent(new CustomEvent("robindone-coding-plan-lang-change", {
+  window.__stepvokeLang__ = ${JSON.stringify(resolvedLocale)};
+  window.dispatchEvent(new CustomEvent("stepvoke-coding-plan-lang-change", {
     detail: ${JSON.stringify({ locale: resolvedLocale })},
   }));
 })()`;
 }
 
 export function getCodingPlanCredentialKeys(provider: CodingPlanWebsiteProvider): string[] {
-  // robindonejwttoken 对两个 provider 都加载：它是 robindone-plan 域通用凭证，
-  // BigModel OAuth callback 同样落盘（见 resolveBigModelStartPlanRobindoneJwt）。
+  // stepvokejwttoken 对两个 provider 都加载：它是 stepvoke-plan 域通用凭证，
+  // BigModel OAuth callback 同样落盘（见 resolveBigModelStartPlanStepvokeJwt）。
   return provider === "zai"
-    ? [`oauth:${ZAI_PROVIDER_ID}:access_token`, "robindonejwttoken"]
-    : [`oauth:${BIGMODEL_PROVIDER_ID}:access_token`, "robindonejwttoken"];
+    ? [`oauth:${ZAI_PROVIDER_ID}:access_token`, "stepvokejwttoken"]
+    : [`oauth:${BIGMODEL_PROVIDER_ID}:access_token`, "stepvokejwttoken"];
 }

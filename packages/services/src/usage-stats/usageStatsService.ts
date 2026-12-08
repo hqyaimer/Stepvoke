@@ -15,18 +15,18 @@ import type {
   UsageEntitlementSnapshot,
   UsageStatsRequest,
   UsageStatsSnapshot,
-} from "@robindone/shared";
-import { isCodingPlanModelProviderId } from "@robindone/shared";
+} from "@stepvoke/shared";
+import { isCodingPlanModelProviderId } from "@stepvoke/shared";
 import type { ICredentialService } from "../credential/credential.js";
 import type { IAccountRequestAuthService } from "../model-provider/accountRequestAuthService.js";
-import type { IRobinDoneAgentService } from "../robindone-agent/robindoneAgent.js";
+import type { IStepvokeAgentService } from "../stepvoke-agent/stepvokeAgent.js";
 import type { IUsageStatsService } from "./usageStats.js";
 import {
   BigModelUsageQuotaProvider,
   type UsageApiAuthorizationRequest,
   type UsageApiAuthorization,
 } from "./providers/bigmodelUsageQuotaProvider.js";
-import type { OfficialMcpCredentialSource } from "./providers/robindoneMcpQuotaProvider.js";
+import type { OfficialMcpCredentialSource } from "./providers/stepvokeMcpQuotaProvider.js";
 
 interface UsageStatsServiceDependencies {
   apiClient: ApiClient;
@@ -39,8 +39,8 @@ interface UsageStatsServiceDependencies {
   ) => Promise<UsageApiAuthorization | null>;
   credentialService?: Pick<ICredentialService, "load">;
   env?: NodeJS.ProcessEnv;
-  /** App Usage 经 RobinDone Protocol 读取 agent 数据库真实统计。 */
-  robindoneAgentService: Pick<IRobinDoneAgentService, "getAppUsageStats">;
+  /** App Usage 经 Stepvoke Protocol 读取 agent 数据库真实统计。 */
+  stepvokeAgentService: Pick<IStepvokeAgentService, "getAppUsageStats">;
   /**
    * 官方 Server MCP 额度的凭证来源（与 server MCP 调用同一套 5 个身份头）。
    * 缺省时 entitlement 快照不含 MCP 额度。
@@ -83,8 +83,8 @@ export function createUsageStatsService(
   return {
     async getAppUsageSnapshot(request: AppUsageRequest): Promise<AppUsageSnapshot> {
       // App Usage 现读取 agent 数据库真实统计（model_usage/turn_usage/tool_usage），
-      // 经 RobinDone Protocol usage/stats 取回。不再读本地 session JSON 估算。
-      return dependencies.robindoneAgentService.getAppUsageStats({
+      // 经 Stepvoke Protocol usage/stats 取回。不再读本地 session JSON 估算。
+      return dependencies.stepvokeAgentService.getAppUsageStats({
         range: request.range,
         timeZone: request.timeZone,
       });

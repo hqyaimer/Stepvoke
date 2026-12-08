@@ -1,4 +1,4 @@
-import type { WebRemoteControlRpcTransportFault } from "@robindone/shared";
+import type { WebRemoteControlRpcTransportFault } from "@stepvoke/shared";
 
 interface PendingDeadlineEntry {
   queuedAt: number;

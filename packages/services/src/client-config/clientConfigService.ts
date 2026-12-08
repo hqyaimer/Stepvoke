@@ -1,10 +1,10 @@
 import {
-  buildRobinDoneEndpointUrls,
+  buildStepvokeEndpointUrls,
   clientConfigReadOptionsSchema,
   parseClientConfigSnapshot,
   type ApiClient,
   type ClientConfigSnapshot,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { IClientConfigService } from "./clientConfig.js";
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
@@ -68,7 +68,7 @@ export function createClientConfigService(dependencies: {
       const context = await dependencies.resolveRequestContext();
       const url = new URL(
         "/api/v1/client/configs",
-        buildRobinDoneEndpointUrls(context.endpointOrigin).origin,
+        buildStepvokeEndpointUrls(context.endpointOrigin).origin,
       );
       url.searchParams.set("app_version", context.appVersion);
       url.searchParams.set("platform", context.platform);

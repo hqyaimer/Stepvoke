@@ -1,7 +1,7 @@
 import { useRef } from "react";
-import type { RobinDoneAccountAccess, RobinDoneProviderAccountAccess } from "@robindone/shared";
+import type { StepvokeAccountAccess, StepvokeProviderAccountAccess } from "@stepvoke/shared";
 
-type StableAccountAccess = RobinDoneProviderAccountAccess | RobinDoneAccountAccess;
+type StableAccountAccess = StepvokeProviderAccountAccess | StepvokeAccountAccess;
 
 /** Schema 解析会为同一份 Account Access 生成新对象；hook 依赖必须按配置值稳定。 */
 export function useStableAccountAccess(

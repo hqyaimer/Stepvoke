@@ -1,8 +1,8 @@
-import { ServiceChannels } from "@robindone/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 import type {
-  RobinDoneConfigOption,
-  RobinDoneProvider,
+  StepvokeConfigOption,
+  StepvokeProvider,
   BotConfig,
   BotContextState,
   BotInboundMessage,
@@ -12,9 +12,9 @@ import type {
   BotServiceStatus,
   BotWorkspaceRef,
   BotsConfigFile,
-  RobinDoneAutomationBotDeliveryTarget,
-} from "@robindone/shared";
-import type { RobinDoneAgentAppRuntimePreferences } from "../robindone-agent/robindoneAgent.js";
+  StepvokeAutomationBotDeliveryTarget,
+} from "@stepvoke/shared";
+import type { StepvokeAgentAppRuntimePreferences } from "../stepvoke-agent/stepvokeAgent.js";
 
 export interface BotCreateBindCodeParams {
   botId?: string;
@@ -47,13 +47,13 @@ export interface BotListWorkspaceRefsParams {
 export interface BotUserConfigOptionsParams {
   workspacePath: string;
   workspaceIdentity?: string;
-  provider: RobinDoneProvider;
+  provider: StepvokeProvider;
 }
 
 export interface BotAutomationRunWatchParams {
   /** 与该次 sendPrompt.traceId 一致，避免排队期间污染其他轮次。 */
   runId?: string;
-  target: RobinDoneAutomationBotDeliveryTarget;
+  target: StepvokeAutomationBotDeliveryTarget;
   taskId: string;
   workspacePath: string;
   workspaceIdentity?: string;
@@ -128,22 +128,22 @@ export type BotFeishuRegistrationPollResult =
 
 export interface IBotsService {
   replyToChannel?(
-    params: import("@robindone/shared").ChannelReplyHostRequest,
-  ): Promise<import("@robindone/shared").ChannelReplyResult>;
+    params: import("@stepvoke/shared").ChannelReplyHostRequest,
+  ): Promise<import("@stepvoke/shared").ChannelReplyResult>;
   validateTopicResource?(
     params: import("#src/bots/topicResource.js").TopicResourceRequest,
   ): Promise<void>;
   readTopicResource?(
     params: import("#src/bots/topicResource.js").TopicResourceRequest,
-  ): Promise<import("@robindone/shared").RobinDonePromptAttachment>;
+  ): Promise<import("@stepvoke/shared").StepvokePromptAttachment>;
   /**
    * 将 App 全局交互偏好同步给 Bot 已持有的远端 runtime；不得为此建立新的远端连接。
    */
-  syncAppRuntimePreferences(preferences: RobinDoneAgentAppRuntimePreferences): Promise<void>;
+  syncAppRuntimePreferences(preferences: StepvokeAgentAppRuntimePreferences): Promise<void>;
   getStatus(): Promise<BotServiceStatus>;
   getConfig(): Promise<BotsConfigFile>;
   listWorkspaceRefs(params?: BotListWorkspaceRefsParams): Promise<BotWorkspaceRef[]>;
-  getUserConfigOptions(params: BotUserConfigOptionsParams): Promise<RobinDoneConfigOption[]>;
+  getUserConfigOptions(params: BotUserConfigOptionsParams): Promise<StepvokeConfigOption[]>;
   beginFeishuRegistration(
     params?: BotFeishuRegistrationBeginParams,
   ): Promise<BotFeishuRegistrationBeginResult>;
@@ -193,13 +193,13 @@ export interface IBotsService {
     deliveryId: string;
     threadId?: string;
     received: boolean;
-  }): Promise<import("@robindone/shared").BotGroupDelivery>;
+  }): Promise<import("@stepvoke/shared").BotGroupDelivery>;
   resendGroupResult?(params: {
     botId: string;
     chatId: string;
     deliveryId: string;
     threadId?: string;
-  }): Promise<import("@robindone/shared").BotGroupDelivery>;
+  }): Promise<import("@stepvoke/shared").BotGroupDelivery>;
   retryPrivateDelivery?(params: { botId: string; deliveryId: string }): Promise<void>;
   resetBotState(contextKey: string): Promise<void>;
   /** 在 automation prompt 派发前订阅终态，并把结果回推到创建它的 Bot 会话。 */
@@ -218,7 +218,7 @@ export const IBotsService = createServiceDescriptor<IBotsService>(ServiceChannel
 export interface BotRemoteWorkspaceResolution {
   workspacePath: string;
   workspaceIdentity: string;
-  target: import("@robindone/shared").RemoteTarget;
+  target: import("@stepvoke/shared").RemoteTarget;
   /** 只有当前窗口存在在线 logical session 才有值，用于 attachment 换代隔离。 */
   runtimeKey?: string;
 }

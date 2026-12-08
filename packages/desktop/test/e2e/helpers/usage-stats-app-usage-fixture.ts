@@ -103,7 +103,7 @@ async function seedHistory(
 }
 
 function appUsageDatabasePath(e2eHomeDir: string): string {
-  return join(e2eHomeDir, ".robindone", "cli", "db", "db.sqlite");
+  return join(e2eHomeDir, ".stepvoke", "cli", "db", "db.sqlite");
 }
 
 function insertUsage(

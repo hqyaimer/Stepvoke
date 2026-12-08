@@ -1,6 +1,6 @@
-import type { ComposerInitialConfig } from "@/store/robindoneSessionStoreTypes.js";
-import type { ModelSelectionView } from "@robindone/services";
-import type { SubmissionMode } from "@robindone/shared/robindone-protocol-v4";
+import type { ComposerInitialConfig } from "@/store/stepvokeSessionStoreTypes.js";
+import type { ModelSelectionView } from "@stepvoke/services";
+import type { SubmissionMode } from "@stepvoke/shared/stepvoke-protocol-v4";
 import {
   readComposerRecent,
   readGlobalComposerMode,

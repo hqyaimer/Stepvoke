@@ -3,7 +3,7 @@ export type CodingPlanResetType = "FIVE_HOUR" | "WEEK";
 export interface CodingPlanResetScopeRequest {
   preferredProviderId: string;
   /** Registry 静态访问类别，或调用边界已解析的 Team scope。 */
-  accountAccess: RobinDoneProviderAccountAccess | RobinDoneAccountAccess;
+  accountAccess: StepvokeProviderAccountAccess | StepvokeAccountAccess;
 }
 
 export interface CodingPlanResetOpportunitySnapshot {
@@ -40,6 +40,6 @@ export interface CodingPlanResetUseResult {
   used: true;
 }
 import type {
-  RobinDoneAccountAccess,
-  RobinDoneProviderAccountAccess,
-} from "./robindone-protocol/index.js";
+  StepvokeAccountAccess,
+  StepvokeProviderAccountAccess,
+} from "./stepvoke-protocol/index.js";

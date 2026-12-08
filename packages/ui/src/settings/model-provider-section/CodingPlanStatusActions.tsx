@@ -1,5 +1,5 @@
 import { CodingPlanEntryButton } from "@/settings/CodingPlanEntryButton.js";
-import type { CodingPlanBillingDiscountConfig } from "@robindone/shared";
+import type { CodingPlanBillingDiscountConfig } from "@stepvoke/shared";
 import { ArrowLeftIcon, Loader2Icon, RocketIcon } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
@@ -7,7 +7,7 @@ import {
   CodingPlanBillingDiscountBadgePill,
   CodingPlanBillingDiscountInfoDialog,
 } from "@/CodingPlanBillingDiscount.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import type { CodingPlanLoginOptions } from "./codingPlanPricingCards.js";
 
 export function CodingPlanStatusActions({
@@ -35,7 +35,7 @@ export function CodingPlanStatusActions({
   onLogin?: (options?: CodingPlanLoginOptions) => void;
   onDisconnect?: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   return (
     <div className="flex shrink-0 flex-wrap justify-start gap-2">
@@ -78,7 +78,7 @@ export function CodingPlanUpgradeAction({
   billingDiscountConfig?: CodingPlanBillingDiscountConfig;
   onUpgradePlansVisibleChange: (visible: boolean) => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const billingDiscountButtonActive = billingDiscountActive === true && !upgradePlansVisible;
 
   const upgradeButton = (

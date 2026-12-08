@@ -4,7 +4,7 @@ import {
   createFailClosedAccountProviderConfigSnapshot,
   type AccountProviderConfigSnapshot,
   type ProviderSource,
-} from "@robindone/provider";
+} from "@stepvoke/provider";
 import {
   NodeProviderConfigRuntime,
   type NodeProviderConfigRuntimeOptions,
@@ -43,7 +43,7 @@ export class NodeProviderRegistryRuntime {
     await this.#configRuntime.start();
     if (this.#accountSource instanceof MutableAccountProviderConfigSource) {
       const account = await this.#accountSource.read();
-      if (account.basedOnRobinDoneBuiltinRevision === "uninitialized") {
+      if (account.basedOnStepvokeBuiltinRevision === "uninitialized") {
         this.#accountSource.replace(
           createFailClosedAccountProviderConfigSnapshot(await this.configService.read()),
           "initial-fail-closed",
@@ -57,8 +57,8 @@ export class NodeProviderRegistryRuntime {
     return this.#configRuntime.personalRepository;
   }
 
-  onDidCheckRobinDoneBuiltin(listener: () => Promise<void>): () => void {
-    return this.#configRuntime.onDidCheckRobinDoneBuiltin(listener);
+  onDidCheckStepvokeBuiltin(listener: () => Promise<void>): () => void {
+    return this.#configRuntime.onDidCheckStepvokeBuiltin(listener);
   }
 
   dispose(): void {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { UserInfo } from "@robindone/shared";
-import type { ModelSelectionView } from "@robindone/services";
+import type { UserInfo } from "@stepvoke/shared";
+import type { ModelSelectionView } from "@stepvoke/services";
 import { resolveProviderAvailabilityState } from "@/lib/modelProviderAvailability.js";
 import { logger } from "@/logger.js";
 

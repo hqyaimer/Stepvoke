@@ -11,7 +11,7 @@ import {
   createNodeSelfResourceSampler,
   NODE_SELF_RESOURCE_SAMPLE_INTERVAL_MS,
   type NodeSelfResourceSamplerOptions,
-} from "@robindone/shared/node";
+} from "@stepvoke/shared/node";
 import type { SchedulerToMainMessage } from "./schedulerProtocol.js";
 
 interface SchedulerResourceTelemetryTimerHandle {

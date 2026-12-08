@@ -13,7 +13,7 @@ import {
 import { shouldBlockTaskSelectionDuringModelRestart } from "@/lib/taskSwitchGuard.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
-import { getVisibleTaskMetas, useRobinDoneSessionStore } from "@/store/robindoneSessionStore.js";
+import { getVisibleTaskMetas, useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 import { buildTaskEntityKey, buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 import {
   markTaskQueryCacheScopesStale,
@@ -62,15 +62,15 @@ export function useWorkspaceTaskNavigation({
   // 发起，再由 Host Controller 路由，不能把本地路径送进旧 remote scope。
   const baseServices = useBaseWorkspaceServices();
   const tabStoreApi = useTabStoreApi();
-  const setActiveTaskId = useRobinDoneSessionStore((s) => s.setActiveTaskId);
-  const taskNavHistory = useRobinDoneSessionStore((s) => s.taskNavHistory);
-  const taskNavPushAutomations = useRobinDoneSessionStore((s) => s.taskNavPushAutomations);
-  const taskNavPushPluginStore = useRobinDoneSessionStore((s) => s.taskNavPushPluginStore);
-  const taskNavPushOpsPanel = useRobinDoneSessionStore((s) => s.taskNavPushOpsPanel);
-  const taskNavPushProjectEnvVars = useRobinDoneSessionStore((s) => s.taskNavPushProjectEnvVars);
-  const taskNavGoBack = useRobinDoneSessionStore((s) => s.taskNavGoBack);
-  const taskNavGoForward = useRobinDoneSessionStore((s) => s.taskNavGoForward);
-  const removeTaskFromNavHistory = useRobinDoneSessionStore((s) => s.removeTaskFromNavHistory);
+  const setActiveTaskId = useStepvokeSessionStore((s) => s.setActiveTaskId);
+  const taskNavHistory = useStepvokeSessionStore((s) => s.taskNavHistory);
+  const taskNavPushAutomations = useStepvokeSessionStore((s) => s.taskNavPushAutomations);
+  const taskNavPushPluginStore = useStepvokeSessionStore((s) => s.taskNavPushPluginStore);
+  const taskNavPushOpsPanel = useStepvokeSessionStore((s) => s.taskNavPushOpsPanel);
+  const taskNavPushProjectEnvVars = useStepvokeSessionStore((s) => s.taskNavPushProjectEnvVars);
+  const taskNavGoBack = useStepvokeSessionStore((s) => s.taskNavGoBack);
+  const taskNavGoForward = useStepvokeSessionStore((s) => s.taskNavGoForward);
+  const removeTaskFromNavHistory = useStepvokeSessionStore((s) => s.removeTaskFromNavHistory);
 
   const handleSelectTask = useCallback(
     (
@@ -79,7 +79,7 @@ export function useWorkspaceTaskNavigation({
       targetWorkspaceIdentityHint?: string,
       selectedRowUnreadAt?: number,
     ) => {
-      const targetWorkspaceState = useRobinDoneSessionStore
+      const targetWorkspaceState = useStepvokeSessionStore
         .getState()
         .getWorkspaceState(targetWorkspacePath, targetWorkspaceIdentityHint);
       if (
@@ -181,7 +181,7 @@ export function useWorkspaceTaskNavigation({
             `[App] 选择 task 时跳过未读持久化，远程 workspace 未连接 workspace=${targetWorkspacePath} taskId=${taskId}`,
           );
         } else {
-          void targetServices.robindoneTaskService
+          void targetServices.stepvokeTaskService
             .setTaskUnread({
               ...targetTask,
               unread: false,
@@ -253,7 +253,7 @@ export function useWorkspaceTaskNavigation({
   }, [onNavigateToProjectEnvVars, taskNavPushProjectEnvVars, workspaceAbsPath, workspaceIdentity]);
 
   const handleTaskNavBack = useCallback(() => {
-    const currentWorkspaceState = useRobinDoneSessionStore
+    const currentWorkspaceState = useStepvokeSessionStore
       .getState()
       .getWorkspaceState(workspaceAbsPath);
     if (
@@ -325,7 +325,7 @@ export function useWorkspaceTaskNavigation({
         onNavigateToProjectEnvVars?.(currentEntry);
         return;
       }
-      const navWorkspaceState = useRobinDoneSessionStore
+      const navWorkspaceState = useStepvokeSessionStore
         .getState()
         .getWorkspaceState(currentEntry.workspacePath, currentEntry.workspaceIdentity);
       const exists = taskNavigationTargetExists({
@@ -362,7 +362,7 @@ export function useWorkspaceTaskNavigation({
   ]);
 
   const handleTaskNavForward = useCallback(() => {
-    const currentWorkspaceState = useRobinDoneSessionStore
+    const currentWorkspaceState = useStepvokeSessionStore
       .getState()
       .getWorkspaceState(workspaceAbsPath);
     if (
@@ -433,7 +433,7 @@ export function useWorkspaceTaskNavigation({
         onNavigateToProjectEnvVars?.(currentEntry);
         return;
       }
-      const navWorkspaceState = useRobinDoneSessionStore
+      const navWorkspaceState = useStepvokeSessionStore
         .getState()
         .getWorkspaceState(currentEntry.workspacePath, currentEntry.workspaceIdentity);
       const exists = taskNavigationTargetExists({
@@ -470,7 +470,7 @@ export function useWorkspaceTaskNavigation({
 
   const canGoBack = navCanGoBack(taskNavHistory);
   const canGoForward = navCanGoForward(taskNavHistory);
-  const currentWorkspaceState = useRobinDoneSessionStore
+  const currentWorkspaceState = useStepvokeSessionStore
     .getState()
     .getWorkspaceState(workspaceAbsPath);
   const isTaskSwitchLockedByModelRestart = shouldBlockTaskSelectionDuringModelRestart(

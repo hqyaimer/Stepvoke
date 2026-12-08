@@ -1,4 +1,4 @@
-import type { ArmsCustomEventPayload } from "@robindone/shared";
+import type { ArmsCustomEventPayload } from "@stepvoke/shared";
 import { clearAppData } from "../helpers/desktop-app.js";
 import {
   prepareV4ConversationE2E,
@@ -70,9 +70,9 @@ async function clearSessionOpenArmsEvents(): Promise<void> {
   await browser.execute(() => {
     (
       window as Window & {
-        __robindoneArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
+        __stepvokeArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
       }
-    ).__robindoneArmsCustomEventsE2E = [];
+    ).__stepvokeArmsCustomEventsE2E = [];
   });
 }
 
@@ -82,11 +82,11 @@ async function readSessionOpenArmsEvents(sessionId: string): Promise<ArmsCustomE
       const events =
         (
           window as Window & {
-            __robindoneArmsCustomEventsE2E?: Array<
+            __stepvokeArmsCustomEventsE2E?: Array<
               ArmsCustomEventPayload & { recordedAt?: number }
             >;
           }
-        ).__robindoneArmsCustomEventsE2E ?? [];
+        ).__stepvokeArmsCustomEventsE2E ?? [];
       return events
         .filter(
           (event) =>

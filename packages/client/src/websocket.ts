@@ -5,8 +5,8 @@ import {
   ChannelClient,
   type IMessagePassingProtocol,
   type ISocket,
-} from "@robindone/rpc";
-import type { IServiceAccessor } from "@robindone/services";
+} from "@stepvoke/rpc";
+import type { IServiceAccessor } from "@stepvoke/services";
 import { RemoteServiceAccess } from "./remoteServiceAccess.js";
 
 export interface WebSocketConnectionCloseEvent {

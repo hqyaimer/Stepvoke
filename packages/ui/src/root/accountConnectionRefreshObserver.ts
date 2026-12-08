@@ -1,5 +1,5 @@
-import { isBuiltinModelProviderId, isStartPlanModelProviderId } from "@robindone/shared";
-import type { ProviderSettingsView } from "@robindone/services";
+import { isBuiltinModelProviderId, isStartPlanModelProviderId } from "@stepvoke/shared";
+import type { ProviderSettingsView } from "@stepvoke/services";
 import { logger } from "@/logger.js";
 
 export interface AccountConnectionLoss {

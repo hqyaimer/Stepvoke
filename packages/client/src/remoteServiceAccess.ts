@@ -1,5 +1,5 @@
-import { IGenUiService } from "@robindone/services";
-import { ProxyChannel, type IChannelClient } from "@robindone/rpc";
+import { IGenUiService } from "@stepvoke/services";
+import { ProxyChannel, type IChannelClient } from "@stepvoke/rpc";
 import {
   IFileService,
   IMediaPreviewService,
@@ -11,9 +11,9 @@ import {
   IOnboardingRecordService,
   ICredentialService,
   IBroadcastService,
-  IRobinDoneTaskService,
-  IRobinDoneAgentService,
-  IRobinDoneSessionService,
+  IStepvokeTaskService,
+  IStepvokeAgentService,
+  IStepvokeSessionService,
   IProjectService,
   ITaskGroupService,
   ITriggerEngineService,
@@ -64,7 +64,7 @@ import {
   IWindowProjectChangesService,
   type WindowProjectDirectoryServices,
   type IServiceAccessor,
-} from "@robindone/services";
+} from "@stepvoke/services";
 
 /**
  * RemoteServiceAccess — 通过 ChannelClient 自动创建类型安全的服务代理
@@ -83,10 +83,10 @@ export class RemoteServiceAccess implements IServiceAccessor {
   readonly onboardingRecordService: IOnboardingRecordService;
   readonly credentialService: ICredentialService;
   readonly broadcastService: IBroadcastService;
-  readonly robindoneTaskService: IRobinDoneTaskService;
+  readonly stepvokeTaskService: IStepvokeTaskService;
   readonly windowControllerService: IWindowControllerService;
-  readonly robindoneAgentService: IRobinDoneAgentService;
-  readonly robindoneSessionService: IRobinDoneSessionService;
+  readonly stepvokeAgentService: IStepvokeAgentService;
+  readonly stepvokeSessionService: IStepvokeSessionService;
   readonly taskGroupService: ITaskGroupService;
   /** 触发器引擎（desktop host 注册；远端 scope 未注册时经可选能力消费）。 */
   readonly triggerEngineService?: ITriggerEngineService;
@@ -195,14 +195,14 @@ export class RemoteServiceAccess implements IServiceAccessor {
     this.broadcastService = ProxyChannel.toService<IBroadcastService>(
       channelClient.getChannel(IBroadcastService.channelName),
     );
-    this.robindoneTaskService = ProxyChannel.toService<IRobinDoneTaskService>(
-      channelClient.getChannel(IRobinDoneTaskService.channelName),
+    this.stepvokeTaskService = ProxyChannel.toService<IStepvokeTaskService>(
+      channelClient.getChannel(IStepvokeTaskService.channelName),
     );
     this.windowControllerService = ProxyChannel.toService<IWindowControllerService>(
       channelClient.getChannel(IWindowControllerService.channelName),
     );
-    this.robindoneAgentService = ProxyChannel.toService<IRobinDoneAgentService>(
-      channelClient.getChannel(IRobinDoneAgentService.channelName),
+    this.stepvokeAgentService = ProxyChannel.toService<IStepvokeAgentService>(
+      channelClient.getChannel(IStepvokeAgentService.channelName),
     );
     this.remoteProjectService = ProxyChannel.toService<IRemoteProjectService>(
       channelClient.getChannel(IRemoteProjectService.channelName),
@@ -229,8 +229,8 @@ export class RemoteServiceAccess implements IServiceAccessor {
     this.projectService = ProxyChannel.toService<IProjectService>(
       channelClient.getChannel(IProjectService.channelName),
     );
-    this.robindoneSessionService = ProxyChannel.toService<IRobinDoneSessionService>(
-      channelClient.getChannel(IRobinDoneSessionService.channelName),
+    this.stepvokeSessionService = ProxyChannel.toService<IStepvokeSessionService>(
+      channelClient.getChannel(IStepvokeSessionService.channelName),
     );
     this.cuaPermissionService = ProxyChannel.toService<ICuaPermissionService>(
       channelClient.getChannel(ICuaPermissionService.channelName),

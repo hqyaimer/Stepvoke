@@ -1,5 +1,5 @@
-import type { ProviderProvisioningEnvelope, ProviderProvisioningResult } from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+import type { ProviderProvisioningEnvelope, ProviderProvisioningResult } from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /** 仅供 Window Host 调用的远端 Environment target，不加入 IServiceAccessor。 */

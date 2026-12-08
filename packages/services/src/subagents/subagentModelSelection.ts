@@ -1,4 +1,4 @@
-import { modelSelectionSchema, type ModelSelection } from "@robindone/shared";
+import { modelSelectionSchema, type ModelSelection } from "@stepvoke/shared";
 
 export function normalizeSubagentModelSelection(
   selection: ModelSelection | undefined,

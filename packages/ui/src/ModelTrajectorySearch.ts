@@ -1,8 +1,8 @@
 import { createContext } from "react";
 import type {
-  RobinDoneModelTrajectoryMessage,
-  RobinDoneModelTrajectoryRecord,
-} from "@robindone/services";
+  StepvokeModelTrajectoryMessage,
+  StepvokeModelTrajectoryRecord,
+} from "@stepvoke/services";
 import {
   trajectoryToolCallInputs,
   trajectoryToolMetadata,
@@ -30,8 +30,8 @@ export interface TrajectorySearchIndex {
 
 export interface TrajectorySearchTimelineItem {
   key: string;
-  record: RobinDoneModelTrajectoryRecord;
-  inputMessages: RobinDoneModelTrajectoryMessage[];
+  record: StepvokeModelTrajectoryRecord;
+  inputMessages: StepvokeModelTrajectoryMessage[];
 }
 
 interface SearchTarget {
@@ -101,7 +101,7 @@ function messageTargets(
   callKey: string,
   callIndex: number,
   expansionKey: string,
-  message: RobinDoneModelTrajectoryMessage,
+  message: StepvokeModelTrajectoryMessage,
 ): SearchTarget[] {
   const metadata = trajectoryToolMetadata(message);
   const content = message.parts.some((part) => part.kind === "tool-result")

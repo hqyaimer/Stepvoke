@@ -633,8 +633,8 @@ async function searchHighlightSnapshot() {
         };
       }
     ).highlights;
-    const normalName = "robindone-model-trajectory-find";
-    const activeName = "robindone-model-trajectory-find-active";
+    const normalName = "stepvoke-model-trajectory-find";
+    const activeName = "stepvoke-model-trajectory-find-active";
     return {
       registered: Boolean(registry?.has(normalName) || registry?.has(activeName)),
       normal: registry?.get(normalName)?.size ?? 0,

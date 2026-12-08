@@ -1,12 +1,12 @@
 import type {
-  RobinDoneModelTrajectoryMessage,
-  RobinDoneModelTrajectoryRecord,
-  RobinDoneModelTrajectoryUsage,
-} from "@robindone/services";
+  StepvokeModelTrajectoryMessage,
+  StepvokeModelTrajectoryRecord,
+  StepvokeModelTrajectoryUsage,
+} from "@stepvoke/services";
 import { Fragment } from "react";
 import { cn } from "@/components/lib/utils.js";
 import { Badge } from "@/components/ui/badge.js";
-import type { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { ContentPartView, EmptyState, summarizeRecords } from "@/ModelTrajectoryPaneDetails.js";
 import { ExpandableTrajectoryMessage } from "@/ModelTrajectoryExpandableMessage.js";
 import { ModelTrajectoryErrorBlock } from "@/ModelTrajectoryErrorBlock.js";
@@ -20,7 +20,7 @@ import { TrajectorySectionTitle } from "@/ModelTrajectorySectionTitle.js";
 
 export { EmptyState, summarizeRecords } from "@/ModelTrajectoryPaneDetails.js";
 
-export type IntlShape = ReturnType<typeof useRobinDoneIntl>["intl"];
+export type IntlShape = ReturnType<typeof useStepvokeIntl>["intl"];
 
 export function CallCard({
   record,
@@ -29,9 +29,9 @@ export function CallCard({
   expansionKeyPrefix,
   intl,
 }: {
-  record: RobinDoneModelTrajectoryRecord;
+  record: StepvokeModelTrajectoryRecord;
   index: number;
-  inputMessages: RobinDoneModelTrajectoryMessage[];
+  inputMessages: StepvokeModelTrajectoryMessage[];
   expansionKeyPrefix?: string;
   intl: IntlShape;
 }) {
@@ -117,10 +117,10 @@ function SourceTitle({
   record,
   intl,
 }: {
-  record: RobinDoneModelTrajectoryRecord;
+  record: StepvokeModelTrajectoryRecord;
   intl: IntlShape;
 }) {
-  const callSource: NonNullable<RobinDoneModelTrajectoryRecord["callSource"]> =
+  const callSource: NonNullable<StepvokeModelTrajectoryRecord["callSource"]> =
     record.callSource ?? {
       kind: "main",
     };
@@ -141,7 +141,7 @@ function SourceTitle({
 }
 
 function sourceLabelId(
-  callSource: NonNullable<RobinDoneModelTrajectoryRecord["callSource"]>,
+  callSource: NonNullable<StepvokeModelTrajectoryRecord["callSource"]>,
 ): string {
   switch (callSource.querySource) {
     case "main_turn":
@@ -182,7 +182,7 @@ function MessageBlock({
   expansionKey,
   intl,
 }: {
-  message: RobinDoneModelTrajectoryMessage;
+  message: StepvokeModelTrajectoryMessage;
   callStartedAt: string;
   callDurationMs?: number;
   isAlt: boolean;
@@ -265,7 +265,7 @@ function ResponseBlock({
   expansionKeyPrefix,
   intl,
 }: {
-  response: NonNullable<RobinDoneModelTrajectoryRecord["response"]>;
+  response: NonNullable<StepvokeModelTrajectoryRecord["response"]>;
   callStartedAt: string;
   callDurationMs?: number;
   startRowIndex: number;
@@ -280,7 +280,7 @@ function ResponseBlock({
   }
 
   const rows: Array<{
-    message: RobinDoneModelTrajectoryMessage;
+    message: StepvokeModelTrajectoryMessage;
     roleLabel: string;
     key: string;
     visualRole?: "reasoning";
@@ -353,7 +353,7 @@ function ResponseMessageRow({
   expansionKey,
   intl,
 }: {
-  message: RobinDoneModelTrajectoryMessage;
+  message: StepvokeModelTrajectoryMessage;
   roleLabel: string;
   visualRole?: "reasoning";
   callStartedAt: string;
@@ -384,8 +384,8 @@ function CallMetadata({
   record,
   usage,
 }: {
-  record: RobinDoneModelTrajectoryRecord;
-  usage?: RobinDoneModelTrajectoryUsage;
+  record: StepvokeModelTrajectoryRecord;
+  usage?: StepvokeModelTrajectoryUsage;
 }) {
   const items: Array<{ text: string; title?: string }> = [];
   if (typeof usage?.inputTokens === "number") {

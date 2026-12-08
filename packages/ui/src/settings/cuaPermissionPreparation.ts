@@ -1,5 +1,5 @@
-import type { CuaPermissionKind } from "@robindone/shared";
-import type { CuaPermissionStatus } from "@robindone/services";
+import type { CuaPermissionKind } from "@stepvoke/shared";
+import type { CuaPermissionStatus } from "@stepvoke/services";
 
 function isActionablePermissionState(state: CuaPermissionStatus["accessibility"]): boolean {
   return state === "denied" || state === "stale";

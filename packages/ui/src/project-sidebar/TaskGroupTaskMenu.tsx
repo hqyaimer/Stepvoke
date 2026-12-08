@@ -12,12 +12,12 @@ import {
   taskGroupKey,
 } from "@/project-sidebar/grouped-view.js";
 import type { ProjectTask } from "@/project-sidebar/contract.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 export function TaskGroupTaskMenu({ task }: { task: ProjectTask }) {
   const { groups } = useProjectDirectory();
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   if (!groups.available || task.archived) return null;
   const parent = groups.parents.get(taskGroupKey(task)) ?? null;
   const move = (groupId: string | null) => {

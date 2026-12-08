@@ -1,5 +1,5 @@
 {
-  "name": "@robindone/provider",
+  "name": "@stepvoke/provider",
   "private": true,
   "type": "module",
   "exports": {
@@ -11,8 +11,8 @@
     "lint": "oxlint"
   },
   "dependencies": {
-    "@robindone/model-option-map": "workspace:*",
-    "@robindone/shared": "workspace:*",
+    "@stepvoke/model-option-map": "workspace:*",
+    "@stepvoke/shared": "workspace:*",
     "zod": "4.6.5"
   },
   "devDependencies": {

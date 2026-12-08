@@ -3,35 +3,35 @@
  * MCP Settings Section
  *
  * Manages MCP server configuration in the settings page.
- * Supports the unified RobinDone Agent MCP source backed by settings directories.
+ * Supports the unified Stepvoke Agent MCP source backed by settings directories.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { convertToRobinDoneAgentMcpServer } from "@robindone/shared";
+import { convertToStepvokeAgentMcpServer } from "@stepvoke/shared";
 import {
   TID_MCP_OPEN_AUTHORIZATION_BUTTON,
   TID_PLUGIN_MCP_SERVER_ROW,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import type {
   RemoteTarget,
   WorkspaceMcpTrustDecision,
-  RobinDoneWorkspaceMcpTrustResult,
-  RobinDoneAvailablePluginSummary,
-  RobinDoneAgentMcpServer,
-  RobinDoneMcpListMode,
-  RobinDoneMcpServer,
-  RobinDoneMcpServerStatusSnapshot,
-  RobinDonePluginInfo,
-} from "@robindone/shared";
+  StepvokeWorkspaceMcpTrustResult,
+  StepvokeAvailablePluginSummary,
+  StepvokeAgentMcpServer,
+  StepvokeMcpListMode,
+  StepvokeMcpServer,
+  StepvokeMcpServerStatusSnapshot,
+  StepvokePluginInfo,
+} from "@stepvoke/shared";
 import {
-  isRobinDoneAgentMcpStatusModeUnsupportedError,
+  isStepvokeAgentMcpStatusModeUnsupportedError,
   type IServiceAccessor,
   type IMcpSyncService,
-} from "@robindone/services";
+} from "@stepvoke/services";
 import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { logger } from "@/logger.js";
 import { McpServerForm } from "@/settings/McpServerForm.js";
@@ -81,7 +81,7 @@ import { ExternalLink, Import, Plus, UploadCloud } from "lucide-react";
 import { SettingsSegmentedTabs } from "@/settings/SettingsSegmentedTabs.js";
 import { selectPluginsForScope } from "@/settings/pluginCapabilityProjection.js";
 
-const DEFAULT_MCP_SOURCE: ServerScope = "robindoneagentmcp";
+const DEFAULT_MCP_SOURCE: ServerScope = "stepvokeagentmcp";
 const MCP_OAUTH_AUTHORIZATION_STATUS_REFRESH_MS = 1_000;
 const MCP_OAUTH_AUTHORIZATION_STATUS_REFRESH_DURATION_MS = 5 * 60_000;
 const MCP_OAUTH_AUTHORIZATION_FOLLOWUP_REFRESH_ATTEMPTS = 10;
@@ -89,7 +89,7 @@ const MCP_OAUTH_AUTHORIZATION_FOLLOWUP_REFRESH_ATTEMPTS = 10;
 export async function applyWorkspaceMcpTrustDecision(
   request: WorkspaceMcpTrustDecision,
   isCurrentTarget: () => boolean,
-  decide: (request: WorkspaceMcpTrustDecision) => Promise<RobinDoneWorkspaceMcpTrustResult>,
+  decide: (request: WorkspaceMcpTrustDecision) => Promise<StepvokeWorkspaceMcpTrustResult>,
 ): Promise<boolean> {
   if (!isCurrentTarget()) return false;
   const result = await decide(request);
@@ -127,24 +127,24 @@ export async function refreshMcpServerStatusList({
   workspacePath,
   mcpSyncService,
 }: {
-  beginServerStatusListRefresh: (mode?: RobinDoneMcpListMode) => number;
+  beginServerStatusListRefresh: (mode?: StepvokeMcpListMode) => number;
   markServerStatusListRefreshFailed?: (
     error: string,
     requestEpoch: number,
-    mode?: RobinDoneMcpListMode,
+    mode?: StepvokeMcpListMode,
   ) => void;
   mergeServerStatusSnapshots: (
-    statuses: Record<string, RobinDoneMcpServerStatusSnapshot>,
+    statuses: Record<string, StepvokeMcpServerStatusSnapshot>,
     requestEpoch: number,
-    mode?: RobinDoneMcpListMode,
+    mode?: StepvokeMcpListMode,
   ) => void;
   getCurrentWorkspaceKey: () => string;
-  mode?: RobinDoneMcpListMode;
-  mcpServers?: RobinDoneAgentMcpServer[];
+  mode?: StepvokeMcpListMode;
+  mcpServers?: StepvokeAgentMcpServer[];
   requestedWorkspaceKey: string;
   workspaceIdentity?: string;
   workspacePath: string;
-  // mcp/list 收敛到 IMcpSyncService——UI 不直接触达 robindoneAgentService。
+  // mcp/list 收敛到 IMcpSyncService——UI 不直接触达 stepvokeAgentService。
   mcpSyncService: Pick<IMcpSyncService, "listWorkspaceMcpServerStatuses">;
 }): Promise<McpServerStatusListRefreshOutcome> {
   if (!requestedWorkspaceKey || getCurrentWorkspaceKey() !== requestedWorkspaceKey) {
@@ -168,7 +168,7 @@ export async function refreshMcpServerStatusList({
     if (getCurrentWorkspaceKey() !== requestedWorkspaceKey) {
       return "stale-workspace";
     }
-    if (refreshMode === "status" && isRobinDoneAgentMcpStatusModeUnsupportedError(error)) {
+    if (refreshMode === "status" && isStepvokeAgentMcpStatusModeUnsupportedError(error)) {
       return "status-mode-unsupported";
     }
     markServerStatusListRefreshFailed?.(
@@ -181,7 +181,7 @@ export async function refreshMcpServerStatusList({
 }
 
 export interface McpOAuthAuthorizationPendingRefresh {
-  mcpServers: RobinDoneAgentMcpServer[];
+  mcpServers: StepvokeAgentMcpServer[];
   pendingKey: string;
   workspaceKey: string;
 }
@@ -202,7 +202,7 @@ export function transitionMcpAutoStatusListRefreshKey(
 }
 
 export interface McpOAuthAuthorizationFollowupRefresh {
-  mcpServers: RobinDoneAgentMcpServer[];
+  mcpServers: StepvokeAgentMcpServer[];
   refreshKey: string;
   workspaceKey: string;
 }
@@ -217,7 +217,7 @@ export function transitionMcpOAuthAuthorizationPendingRefresh({
 }: {
   activeWorkspaceKey: string;
   existingFollowup?: McpOAuthAuthorizationFollowupRefresh | null;
-  mcpServers: RobinDoneAgentMcpServer[];
+  mcpServers: StepvokeAgentMcpServer[];
   now?: () => number;
   pendingKey: string;
   previous: McpOAuthAuthorizationPendingRefresh | null;
@@ -334,19 +334,19 @@ export function createMcpStatusListRefreshQueue(): McpStatusListRefreshQueue {
 }
 
 export function buildMcpOAuthAuthorizationStatusRefreshServers(
-  servers: RobinDoneMcpServer[],
-  statusSnapshots: Record<string, RobinDoneMcpServerStatusSnapshot> = {},
-): RobinDoneAgentMcpServer[] {
+  servers: StepvokeMcpServer[],
+  statusSnapshots: Record<string, StepvokeMcpServerStatusSnapshot> = {},
+): StepvokeAgentMcpServer[] {
   const pendingSnapshotNames = new Set(
     Object.entries(statusSnapshots)
       .filter(([, snapshot]) => Boolean(snapshot.authorization?.authorizationUrl))
       .map(([serverName]) => serverName),
   );
-  const result: RobinDoneAgentMcpServer[] = [];
+  const result: StepvokeAgentMcpServer[] = [];
   const seenNames = new Set<string>();
 
   for (const server of servers) {
-    if (server.source !== "robindoneagentmcp" || !server.enabled) {
+    if (server.source !== "stepvokeagentmcp" || !server.enabled) {
       continue;
     }
     const hasPendingAuthorization =
@@ -354,26 +354,26 @@ export function buildMcpOAuthAuthorizationStatusRefreshServers(
     if (!hasPendingAuthorization || seenNames.has(server.name)) {
       continue;
     }
-    const robindoneAgentServer = convertToRobinDoneAgentMcpServer(
+    const stepvokeAgentServer = convertToStepvokeAgentMcpServer(
       server.name,
       server.config,
       server.scope === "workspace" ? "workspace" : "user",
     );
-    if (!robindoneAgentServer) {
+    if (!stepvokeAgentServer) {
       continue;
     }
     seenNames.add(server.name);
-    result.push(robindoneAgentServer);
+    result.push(stepvokeAgentServer);
   }
 
   return result;
 }
 
 export function buildMcpOAuthAuthorizationStatusRefreshOptions(
-  mcpServers: RobinDoneAgentMcpServer[],
+  mcpServers: StepvokeAgentMcpServer[],
 ): {
   mode: "status";
-  mcpServers: RobinDoneAgentMcpServer[];
+  mcpServers: StepvokeAgentMcpServer[];
 } {
   return {
     // OAuth pending/follow-up/focus 刷新只读运行态，不能让 pending 子集进入 connect replace 路径。
@@ -382,9 +382,9 @@ export function buildMcpOAuthAuthorizationStatusRefreshOptions(
   };
 }
 
-export function buildMcpServerStatusListKey(servers: RobinDoneMcpServer[]): string {
+export function buildMcpServerStatusListKey(servers: StepvokeMcpServer[]): string {
   return servers
-    .filter((server) => server.source === "robindoneagentmcp")
+    .filter((server) => server.source === "stepvokeagentmcp")
     .map((server) => {
       const enabledKey = server.enabled ? "enabled" : "disabled";
       return `${server.id}:${enabledKey}:${JSON.stringify(server.config)}`;
@@ -392,7 +392,7 @@ export function buildMcpServerStatusListKey(servers: RobinDoneMcpServer[]): stri
     .join("|");
 }
 
-export function buildPluginMcpServerStatusListKey(plugins: RobinDonePluginInfo[]): string {
+export function buildPluginMcpServerStatusListKey(plugins: StepvokePluginInfo[]): string {
   return plugins
     .map((plugin) => {
       const declaredNames = plugin.declaredMcpServerNames ?? [];
@@ -422,13 +422,13 @@ export function shouldShowPluginMcpServersInMcpSettings(isRemoteSyncContext: boo
 }
 
 export function buildPendingMcpOAuthAuthorizationRefreshKey(
-  servers: RobinDoneMcpServer[],
-  statusSnapshots: Record<string, RobinDoneMcpServerStatusSnapshot> = {},
+  servers: StepvokeMcpServer[],
+  statusSnapshots: Record<string, StepvokeMcpServerStatusSnapshot> = {},
 ): string {
   const localPendingKeys = servers
     .filter(
       (server) =>
-        server.source === "robindoneagentmcp" &&
+        server.source === "stepvokeagentmcp" &&
         server.enabled &&
         Boolean(server.authorization?.authorizationUrl),
     )
@@ -445,10 +445,10 @@ function PluginMcpServerList({
   onOpenAuthorization,
 }: {
   items: PluginMcpServerItem[];
-  pluginListingById: ReadonlyMap<string, RobinDoneAvailablePluginSummary["listing"]>;
+  pluginListingById: ReadonlyMap<string, StepvokeAvailablePluginSummary["listing"]>;
   onOpenAuthorization?: (item: PluginMcpServerItem) => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const openAuthorizationLabel = intl.formatMessage({
     id: "settings.mcp.oauth.openAuthorization",
   });
@@ -600,7 +600,7 @@ export function McpSettingsSection({
   unscopedServices,
   cacheAuthorityKey,
 }: McpSettingsSectionProps) {
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const confirmDialog = useConfirmDialog();
   const services = useWorkspaceServices(
     workspacePath,
@@ -651,7 +651,7 @@ export function McpSettingsSection({
 
   const [showForm, setShowForm] = useState(false);
   const [formScopeKey, setFormScopeKey] = useState(parentScopeKey);
-  const [editingServer, setEditingServer] = useState<RobinDoneMcpServer | null>(null);
+  const [editingServer, setEditingServer] = useState<StepvokeMcpServer | null>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const query = searchQuery;
   const [editorMode, setEditorMode] = useState<McpEditorMode>("form");
@@ -748,8 +748,8 @@ export function McpSettingsSection({
   const lastAutoStatusListRefreshKeyRef = useRef("");
   const requestMcpServerStatusList = useCallback(
     async (options?: {
-      mcpServers?: RobinDoneAgentMcpServer[];
-      mode?: RobinDoneMcpListMode;
+      mcpServers?: StepvokeAgentMcpServer[];
+      mode?: StepvokeMcpListMode;
       trigger?: McpStatusListRefreshTrigger;
     }) => {
       const trigger = options?.trigger ?? "auto";
@@ -788,7 +788,7 @@ export function McpSettingsSection({
       // skipReason 已经覆盖了这个分支，这里只为类型收窄。
       if (!requestedWorkspacePath) return;
       const requestedMcpServers =
-        options?.mcpServers ?? useMcpStore.getState().getEnabledMcpServersForRobinDone("robindone");
+        options?.mcpServers ?? useMcpStore.getState().getEnabledMcpServersForStepvoke("stepvoke");
       await statusListRefreshQueueRef.current?.request(async () => {
         if (!isRequestCurrent()) {
           return;
@@ -1311,7 +1311,7 @@ export function McpSettingsSection({
     [activeWorkspaceKey, services.mcpSyncService],
   );
 
-  async function handleWorkspaceMcpTrust(server: RobinDoneMcpServer) {
+  async function handleWorkspaceMcpTrust(server: StepvokeMcpServer) {
     const review = server.workspaceTrust;
     if (trustAbortRef.current) return;
     const controller = new AbortController();
@@ -1369,7 +1369,7 @@ export function McpSettingsSection({
     }
   }
 
-  async function handleSave(form: FormState, prev?: RobinDoneMcpServer) {
+  async function handleSave(form: FormState, prev?: StepvokeMcpServer) {
     if (!activeWorkspacePath) {
       return;
     }
@@ -1401,7 +1401,7 @@ export function McpSettingsSection({
     onFormScopeKeyChange?.(null);
   }
 
-  async function handleDelete(server: RobinDoneMcpServer) {
+  async function handleDelete(server: StepvokeMcpServer) {
     const confirmed = await confirmDialog({
       confirmVariant: "destructive",
       title: intl.formatMessage({ id: "settings.mcp.deleteConfirmTitle" }, { name: server.name }),
@@ -1425,7 +1425,7 @@ export function McpSettingsSection({
     onFormScopeKeyChange?.(null);
   }
 
-  function handleEdit(server: RobinDoneMcpServer) {
+  function handleEdit(server: StepvokeMcpServer) {
     const ownerWorkspace = workspaceTabs.find((tab) => tab.workspacePath === server.projectPath);
     const ownedScopeKey =
       server.scope === "workspace"
@@ -1448,7 +1448,7 @@ export function McpSettingsSection({
     setShowForm(true);
   }
 
-  function handleOpenAuthorization(server: RobinDoneMcpServer) {
+  function handleOpenAuthorization(server: StepvokeMcpServer) {
     const authorizationUrl = server.authorization?.authorizationUrl;
     if (!authorizationUrl) {
       return;

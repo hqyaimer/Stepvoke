@@ -1,7 +1,7 @@
-import type { RobinDoneTaskChangeSummary } from "@robindone/shared";
+import type { StepvokeTaskChangeSummary } from "@stepvoke/shared";
 
 export function formatGroupedTaskHoverChangeParts(
-  summary: RobinDoneTaskChangeSummary | null,
+  summary: StepvokeTaskChangeSummary | null,
 ): string[] {
   if (!summary) {
     return [];

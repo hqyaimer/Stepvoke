@@ -48,8 +48,8 @@ describe("项目导航 E2E 动作归属", () => {
       }),
     };
     const window = {
-      __robindoneTabStoreE2E: { getState: () => ({ activeWorkspaceIdentity: identity }) },
-      __robindoneSessionStoreE2E: { getState: () => ({ workspaces: { [identity]: workspace } }) },
+      __stepvokeTabStoreE2E: { getState: () => ({ activeWorkspaceIdentity: identity }) },
+      __stepvokeSessionStoreE2E: { getState: () => ({ workspaces: { [identity]: workspace } }) },
     };
     vi.stubGlobal("$", () => ({
       waitForDisplayed: vi.fn(),

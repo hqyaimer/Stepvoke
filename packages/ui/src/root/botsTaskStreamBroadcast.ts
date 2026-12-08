@@ -1,18 +1,18 @@
 import {
   BOT_TASK_STREAM_BROADCAST_CHANNEL,
-  type RobinDoneStreamEvent,
+  type StepvokeStreamEvent,
   type BotTaskStreamBroadcastPayload,
-} from "@robindone/shared";
-import type { BroadcastMessage } from "@robindone/services";
+} from "@stepvoke/shared";
+import type { BroadcastMessage } from "@stepvoke/services";
 import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
 import type { WindowTabState } from "@/store/tabStore.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 
-function isRobinDoneStreamEvent(value: unknown): value is RobinDoneStreamEvent {
+function isStepvokeStreamEvent(value: unknown): value is StepvokeStreamEvent {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const event = value as Partial<RobinDoneStreamEvent>;
+  const event = value as Partial<StepvokeStreamEvent>;
   return typeof event.type === "string" && typeof event.taskId === "string";
 }
 
@@ -28,7 +28,7 @@ function isBotTaskStreamBroadcastPayload(
     typeof value.taskId === "string" &&
     typeof value.updatedAt === "number" &&
     (value.workspaceIdentity === undefined || typeof value.workspaceIdentity === "string") &&
-    isRobinDoneStreamEvent(value.event) &&
+    isStepvokeStreamEvent(value.event) &&
     value.event.taskId === value.taskId
   );
 }

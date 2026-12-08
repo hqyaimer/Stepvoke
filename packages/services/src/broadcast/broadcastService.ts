@@ -1,11 +1,11 @@
-import { Emitter } from "@robindone/rpc";
+import { Emitter } from "@stepvoke/rpc";
 import {
   HostResponseTypes,
   HostMessageTypes,
   broadcastMessageSchema,
   hostBroadcastClaimResultMessageSchema,
   hostBroadcastEnvelopeSchema,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type {
   BroadcastClaimAcquireResult,
   BroadcastClaimLease,

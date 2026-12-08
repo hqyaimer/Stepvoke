@@ -4,7 +4,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { clickTestIdByDom, readSettings, waitForTestIdByDom } from "./desktop-app.js";
 import {
   readRemoteTabSnapshot,

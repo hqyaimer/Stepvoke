@@ -2,7 +2,7 @@ import type { PresentationPageElement } from "@/presentation/types.js";
 import { sha256HexSmart } from "@/lib/sha256.js";
 
 export const PPTX_ELEMENT_REFERENCE_ADD_TO_CHAT_EVENT =
-  "robindone:pptx-element-reference-add-to-chat";
+  "stepvoke:pptx-element-reference-add-to-chat";
 const PPTX_ELEMENT_COMMENT_BLOCK_TITLE = "# Presentation element comments:";
 const PPTX_ELEMENT_COMMENT_BLOCK_DIRECTIVE =
   "Each item below is an independent comment on one presentation element. Treat every non-empty `comment` as the user's instruction for that element, process all of them, and never apply one item's comment to another reference.";

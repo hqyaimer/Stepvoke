@@ -1,5 +1,5 @@
-import type { IProviderSettingsService, ProviderSettingsView } from "@robindone/services";
-import { isApiKeyAccess } from "@robindone/provider";
+import type { IProviderSettingsService, ProviderSettingsView } from "@stepvoke/services";
+import { isApiKeyAccess } from "@stepvoke/provider";
 
 type ProviderSettingsApiKeyService = Pick<
   IProviderSettingsService,

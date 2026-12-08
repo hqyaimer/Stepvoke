@@ -1,4 +1,4 @@
-import type { RemoteWorkspaceSessionEntry } from "@robindone/shared";
+import type { RemoteWorkspaceSessionEntry } from "@stepvoke/shared";
 
 interface SshConnectionHistorySuggestions {
   hosts: string[];

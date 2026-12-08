@@ -1,24 +1,24 @@
-export interface RobinDoneStreamingToolInputState {
+export interface StepvokeStreamingToolInputState {
   deltaCount?: number;
   lastPreviewAt?: number;
   lastPreviewRawInputLength?: number;
   rawInput: string;
 }
 
-export interface RobinDoneStreamingToolInputPreview {
+export interface StepvokeStreamingToolInputPreview {
   complete: boolean;
   input: unknown;
   rawInput: string;
 }
 
-export type RobinDoneStreamingToolInputPreviewMode = "active-live" | "background-summary";
+export type StepvokeStreamingToolInputPreviewMode = "active-live" | "background-summary";
 
-export const ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_EAGER_DELTA_COUNT = 1;
-export const ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS = 750;
-export const ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_RAW_GROWTH = 8 * 1024;
-export const ROBINDONE_FILE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS = 1_000;
-export const ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_TIME_BUDGET_MAX_RAW_INPUT =
-  ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_RAW_GROWTH;
+export const STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_EAGER_DELTA_COUNT = 1;
+export const STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS = 750;
+export const STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_RAW_GROWTH = 8 * 1024;
+export const STEPVOKE_FILE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS = 1_000;
+export const STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_TIME_BUDGET_MAX_RAW_INPUT =
+  STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_RAW_GROWTH;
 
 const PARTIAL_JSON_STRING_FIELD_KEYS = [
   "file_path",
@@ -51,10 +51,10 @@ const PARTIAL_JSON_STRING_FIELD_KEYS = [
   "script",
 ] as const;
 
-export function appendRobinDoneStreamingToolInputDelta(
-  state: RobinDoneStreamingToolInputState | undefined,
+export function appendStepvokeStreamingToolInputDelta(
+  state: StepvokeStreamingToolInputState | undefined,
   delta: string,
-): RobinDoneStreamingToolInputState {
+): StepvokeStreamingToolInputState {
   return {
     ...state,
     deltaCount: (state?.deltaCount ?? 0) + 1,
@@ -62,10 +62,10 @@ export function appendRobinDoneStreamingToolInputDelta(
   };
 }
 
-export function buildRobinDoneStreamingToolInputPreview(
+export function buildStepvokeStreamingToolInputPreview(
   rawInput: string,
   completeInput?: unknown,
-): RobinDoneStreamingToolInputPreview {
+): StepvokeStreamingToolInputPreview {
   if (completeInput !== undefined) {
     return {
       complete: true,
@@ -90,10 +90,10 @@ export function buildRobinDoneStreamingToolInputPreview(
   };
 }
 
-export function shouldMaterializeRobinDoneStreamingToolInputPreview(
-  state: RobinDoneStreamingToolInputState,
+export function shouldMaterializeStepvokeStreamingToolInputPreview(
+  state: StepvokeStreamingToolInputState,
   options: {
-    mode?: RobinDoneStreamingToolInputPreviewMode;
+    mode?: StepvokeStreamingToolInputPreviewMode;
     now?: number;
     toolName?: string;
   } = {},
@@ -102,41 +102,41 @@ export function shouldMaterializeRobinDoneStreamingToolInputPreview(
     return false;
   }
   const deltaCount = state.deltaCount ?? 0;
-  if (deltaCount <= ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_EAGER_DELTA_COUNT) {
+  if (deltaCount <= STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_EAGER_DELTA_COUNT) {
     return true;
   }
   const lastPreviewAt = state.lastPreviewAt ?? 0;
-  if (isRobinDoneFileStreamingToolInputPreviewTool(options.toolName)) {
+  if (isStepvokeFileStreamingToolInputPreviewTool(options.toolName)) {
     // 性能修复：Write/Edit 的半截 JSON 会触发全量内容恢复和行级 diff。
     // 大字节 chunk 不能绕过一秒窗口，否则模型输出越快，UI 反而更新越频繁。
     return (
       (options.now ?? Date.now()) - lastPreviewAt >=
-      ROBINDONE_FILE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS
+      STEPVOKE_FILE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS
     );
   }
   const lastPreviewRawInputLength = state.lastPreviewRawInputLength ?? 0;
   const rawGrowth = state.rawInput.length - lastPreviewRawInputLength;
-  if (rawGrowth >= ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_RAW_GROWTH) {
+  if (rawGrowth >= STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_RAW_GROWTH) {
     return true;
   }
   const intervalElapsed =
     (options.now ?? Date.now()) - lastPreviewAt >=
-    ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS;
+    STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_PREVIEW_MIN_INTERVAL_MS;
   if (!intervalElapsed) {
     return false;
   }
   // 性能修复：大 Write/Edit 参数通常会被 provider 以 4KB 左右的慢速 chunk 推送。
   // 若只按时间预算，active 任务仍会每个 chunk 解析累计 JSON；超过小输入范围后改由 raw growth 控制。
-  return state.rawInput.length <= ROBINDONE_ACTIVE_STREAMING_TOOL_INPUT_TIME_BUDGET_MAX_RAW_INPUT;
+  return state.rawInput.length <= STEPVOKE_ACTIVE_STREAMING_TOOL_INPUT_TIME_BUDGET_MAX_RAW_INPUT;
 }
 
-export function isRobinDoneFileStreamingToolInputPreviewTool(toolName?: string): boolean {
+export function isStepvokeFileStreamingToolInputPreviewTool(toolName?: string): boolean {
   const normalized = toolName?.trim().toLowerCase();
   return normalized === "write" || normalized === "edit";
 }
 
-export function markRobinDoneStreamingToolInputPreviewMaterialized(
-  state: RobinDoneStreamingToolInputState,
+export function markStepvokeStreamingToolInputPreviewMaterialized(
+  state: StepvokeStreamingToolInputState,
   now = Date.now(),
 ): void {
   state.lastPreviewAt = now;

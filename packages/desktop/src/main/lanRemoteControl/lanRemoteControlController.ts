@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
-  buildRobinDoneEndpointUrls,
+  buildStepvokeEndpointUrls,
   buildWebRemoteControlExternalQrUrl,
   type LanRemoteControlStatus,
-  type RobinDoneEndpointUrls,
-} from "@robindone/shared";
+  type StepvokeEndpointUrls,
+} from "@stepvoke/shared";
 import {
   LAN_REMOTE_CONTROL_DEFAULT_PORT,
   LAN_REMOTE_CONTROL_STATIC_DIR,
@@ -38,7 +38,7 @@ export interface LanRemoteControlController {
   isLanModeActive(): boolean;
   getServerStatus(): LanRemoteControlServerStatus;
   /** LAN 激活时返回 manager 注入用的本地 endpointUrls；未激活返回 undefined。 */
-  buildEndpointUrls(appVersion: string): Promise<RobinDoneEndpointUrls | undefined>;
+  buildEndpointUrls(appVersion: string): Promise<StepvokeEndpointUrls | undefined>;
   /** 设置页/弹窗展示用状态（含可收藏链接）。 */
   buildLanRemoteControlStatus(enabled: boolean): Promise<LanRemoteControlStatus>;
   dispose(): Promise<void>;
@@ -68,7 +68,7 @@ export interface LanRemoteControlControllerOptions {
 export function resolveLanRemoteControlStaticRoot(
   resourcesPath?: string | undefined,
 ): string | undefined {
-  const envOverride = process.env["ROBINDONE_LAN_REMOTE_STATIC_ROOT"]?.trim();
+  const envOverride = process.env["STEPVOKE_LAN_REMOTE_STATIC_ROOT"]?.trim();
   if (envOverride) return resolve(envOverride);
   if (resourcesPath) {
     const packaged = join(resourcesPath, LAN_REMOTE_CONTROL_STATIC_DIR);
@@ -185,10 +185,10 @@ export function createLanRemoteControlController(
       return server?.getStatus() ?? { running: false, lanAddresses: [] };
     },
 
-    async buildEndpointUrls(appVersion: string): Promise<RobinDoneEndpointUrls | undefined> {
+    async buildEndpointUrls(appVersion: string): Promise<StepvokeEndpointUrls | undefined> {
       if (!startedThisRun || activePort === undefined) return undefined;
       // device 链路（HTTP 注册/token + WS）固定 loopback；二维码/链接按用户裁决统一 127.0.0.1。
-      const loopbackUrls = buildRobinDoneEndpointUrls(`http://127.0.0.1:${activePort}`, {
+      const loopbackUrls = buildStepvokeEndpointUrls(`http://127.0.0.1:${activePort}`, {
         appVersion,
       });
       const pairingCode = await pairingCodeStore.ensure();

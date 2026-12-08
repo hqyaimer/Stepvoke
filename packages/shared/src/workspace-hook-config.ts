@@ -17,7 +17,34 @@ export const WORKSPACE_HOOK_EVENT_NAMES = [
 ] as const;
 
 export type WorkspaceHookEventName = (typeof WORKSPACE_HOOK_EVENT_NAMES)[number];
-export type WorkspaceHookConfigFileKind = "robindone.json" | ".robindone/config.json" | "explicit";
+
+/**
+ * 项目配置文件「种类」= 文件名本身：根目录平铺的 `<brand>.json`，或 `<brand>` 目录内的
+ * `config.json`（记作 `.<brand>/config.json`）。
+ *
+ * 改名读兼容（specs/rename-stepvoke-migration.md §4.4）：历史代文件名是**被迁移的历史值**
+ * （冻结区，不随改名 sweep 改动）。上一代版本在用户项目里写下的 `robindone.json` /
+ * `.robindone/config.json`（更早是 robinrun）必须继续被发现——否则项目级 MCP / hooks /
+ * 插件声明被静默忽略；种类字符串还是 Hook 信任摘要的输入，改动即用户被重新提示信任全部 Hook。
+ * 再改名时把上一代插到「历史代」队首。
+ */
+const CURRENT_PROJECT_CONFIG_FILE_KINDS = ["stepvoke.json", ".stepvoke/config.json"] as const;
+const LEGACY_PROJECT_CONFIG_FILE_KINDS = [
+  "robindone.json",
+  ".robindone/config.json",
+  "robinrun.json",
+  ".robinrun/config.json",
+] as const;
+export type WorkspaceHookConfigFileKind =
+  | (typeof CURRENT_PROJECT_CONFIG_FILE_KINDS)[number]
+  | (typeof LEGACY_PROJECT_CONFIG_FILE_KINDS)[number]
+  | "explicit";
+/** 全部合法种类（供 zod 枚举与 UI 遍历；顺序：当前代 → 历史代由近及远 → explicit）。 */
+export const WORKSPACE_HOOK_CONFIG_FILE_KINDS: readonly WorkspaceHookConfigFileKind[] = [
+  ...CURRENT_PROJECT_CONFIG_FILE_KINDS,
+  ...LEGACY_PROJECT_CONFIG_FILE_KINDS,
+  "explicit",
+];
 
 const positiveNumberSchema = z.number().finite().positive();
 
@@ -174,12 +201,74 @@ export function resolveWorkspaceHookConfiguredGates(input: {
  * 从已发现的配置目录列表生成 workspace hook 候选文件路径。
  * 纯函数，sync/async discovery 共享，确保候选文件名与顺序规则只在此处维护一次
  * （sync/async 共享同一份 flatMap，避免候选路径的生成规则出现分歧）。
+ *
+ * 每个目录内的顺序：历史代（由远及近）在前、当前代在后。项目配置按「列表靠后者覆盖靠前者」
+ * 合并，所以同一目录里新旧文件并存时当前代优先。目录里没有历史代文件时候选被存在性过滤掉，
+ * 列表与 discoveryOrder 和改名前逐项一致（不影响既有 Hook 信任摘要）。
  */
+const PROJECT_CONFIG_FILE_NAME = "config.json";
+
+interface ProjectConfigFileSpec {
+  kind: WorkspaceHookConfigFileKind;
+  /** 目录内形态的品牌目录名（如 `.stepvoke`）；平铺形态为 undefined。 */
+  brandDirectory?: string;
+  fileName: string;
+}
+
+function projectConfigFileSpec(kind: string): ProjectConfigFileSpec {
+  if (!kind.startsWith(".")) {
+    return { kind: kind as WorkspaceHookConfigFileKind, fileName: kind };
+  }
+  return {
+    kind: kind as WorkspaceHookConfigFileKind,
+    brandDirectory: kind.slice(0, kind.lastIndexOf("/")),
+    fileName: PROJECT_CONFIG_FILE_NAME,
+  };
+}
+
+/**
+ * 每个目录内的候选顺序：代际由远及近；**每代内平铺在前、目录形态在后**（与旧实现的形态顺序
+ * 一致，不扰动既有 Hook 信任摘要的相对次序）。显式排列并与上方常量保持一一对应；
+ * 再改名时按同样规则插入新的一代。
+ */
+const PROJECT_CONFIG_FILE_SPECS: readonly ProjectConfigFileSpec[] = [
+  "robinrun.json",
+  ".robinrun/config.json",
+  "robindone.json",
+  ".robindone/config.json",
+  ...CURRENT_PROJECT_CONFIG_FILE_KINDS,
+].map(projectConfigFileSpec);
+
+function matchesProjectConfigFileSpec(configPath: string, spec: ProjectConfigFileSpec): boolean {
+  if (basename(configPath) !== spec.fileName) return false;
+  return spec.brandDirectory === undefined || basename(dirname(configPath)) === spec.brandDirectory;
+}
+
 function buildWorkspaceHookCandidatePaths(directories: readonly string[]): string[] {
-  return directories.flatMap((directory) => [
-    join(directory, "robindone.json"),
-    join(directory, ".robindone", "config.json"),
-  ]);
+  return directories.flatMap((directory) =>
+    PROJECT_CONFIG_FILE_SPECS.map((spec) =>
+      spec.brandDirectory
+        ? join(directory, spec.brandDirectory, spec.fileName)
+        : join(directory, spec.fileName),
+    ),
+  );
+}
+
+/**
+ * 配置文件所在的「配置基目录」：目录内形态（`<dir>/.<brand>/config.json`）取 `.<brand>` 的父目录，
+ * 平铺形态（`<dir>/<brand>.json`）即文件所在目录。两种形态、全部代际同一规则。
+ */
+export function resolveProjectConfigBaseDir(configPath: string): string {
+  const dirForm = PROJECT_CONFIG_FILE_SPECS.some((spec) => spec.brandDirectory !== undefined && matchesProjectConfigFileSpec(configPath, spec));
+  return dirForm ? dirname(dirname(configPath)) : dirname(configPath);
+}
+
+/** 由候选文件路径推出种类（仅用于自动发现的候选；explicit 由调用方先行判定）。 */
+function resolveProjectConfigFileKind(configPath: string): WorkspaceHookConfigFileKind {
+  const spec = PROJECT_CONFIG_FILE_SPECS.find((candidate) =>
+    matchesProjectConfigFileSpec(configPath, candidate),
+  );
+  return spec?.kind ?? (basename(configPath) as WorkspaceHookConfigFileKind);
 }
 
 /**
@@ -233,21 +322,19 @@ export function createWorkspaceHookSourceInput(input: {
 }): WorkspaceHookSourceInput {
   const canonicalPath = resolve(input.path);
   const explicitProjectConfig = input.explicitProjectConfig === true;
-  const configDirectory = dirname(canonicalPath);
   return {
     canonicalPath,
-    baseDir:
-      basename(configDirectory) === ".robindone" ? dirname(configDirectory) : configDirectory,
+    baseDir: resolveProjectConfigBaseDir(canonicalPath),
     discoveryOrder: input.discoveryOrder,
     configFileKind: explicitProjectConfig
       ? "explicit"
-      : basename(canonicalPath) === "robindone.json"
-        ? "robindone.json"
-        : ".robindone/config.json",
+      : resolveProjectConfigFileKind(canonicalPath),
     explicitProjectConfig,
+    // 可编辑目标永远是当前工作区、当前代名字的 `<workspace>/.stepvoke/config.json`；
+    // 历史代文件只读（UI 里的写入会落到当前代文件，历史代文件原地保留）。
     editable:
       !explicitProjectConfig &&
-      canonicalPath === resolve(input.workingDirectory, ".robindone", "config.json"),
+      canonicalPath === resolve(input.workingDirectory, ".stepvoke", "config.json"),
     hooks: input.hooks,
   };
 }

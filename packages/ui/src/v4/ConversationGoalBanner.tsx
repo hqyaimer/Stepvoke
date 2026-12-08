@@ -1,7 +1,7 @@
 import { memo } from "react";
-import { TID_V4_GOAL_BANNER } from "@robindone/shared/test-ids";
-import type { GoalState } from "@robindone/shared/robindone-protocol-v4";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { TID_V4_GOAL_BANNER } from "@stepvoke/shared/test-ids";
+import type { GoalState } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export interface ConversationGoalBannerProps {
   goal: GoalState;
@@ -12,7 +12,7 @@ export interface ConversationGoalBannerProps {
  * memo：goal 不变时不随 SessionPane 其他状态重渲染。
  */
 function ConversationGoalBannerImpl({ goal }: ConversationGoalBannerProps) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   return (
     <div
       data-testid={TID_V4_GOAL_BANNER}

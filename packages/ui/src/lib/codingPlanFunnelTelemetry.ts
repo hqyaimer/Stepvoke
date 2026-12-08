@@ -5,8 +5,8 @@ import {
   ZAI_PROVIDER_ID,
   type IPlatformService,
   type UsageEntitlementSnapshot,
-} from "@robindone/shared";
-import type { ProviderSettingsView } from "@robindone/services";
+} from "@stepvoke/shared";
+import type { ProviderSettingsView } from "@stepvoke/services";
 import { logger } from "@/logger.js";
 import { reportAppTelemetryEvent } from "@/lib/appTelemetry.js";
 

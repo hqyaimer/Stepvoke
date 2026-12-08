@@ -3,7 +3,7 @@ import {
   resolveWorkspaceKey,
   parseRemoteWorkspaceIdentity,
   remoteHostIdFromWorkspaceIdentity,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { tableExists } from "#src/project-storage/schema.js";
 
 export const HANDOFF_DELETE = 1;

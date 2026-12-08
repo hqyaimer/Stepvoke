@@ -1,5 +1,5 @@
 import { WebSocket, type RawData } from "ws";
-import { RemoteServiceAccess } from "@robindone/client";
+import { RemoteServiceAccess } from "@stepvoke/client";
 import {
   ChannelClient,
   ChannelServer,
@@ -8,16 +8,16 @@ import {
   VSBuffer,
   type ISocket,
   type IServerChannel,
-} from "@robindone/rpc";
-import type { IServiceAccessor } from "@robindone/services";
+} from "@stepvoke/rpc";
+import type { IServiceAccessor } from "@stepvoke/services";
 import {
-  ROBINDONE_RPC_HOST_CAPABILITY_HEADER,
+  STEPVOKE_RPC_HOST_CAPABILITY_HEADER,
   TOPIC_RESOURCE_RELAY_CHANNEL,
   serverRemoteHostCapabilitySchema,
   serverRemoteInfoSchema,
   type ServerConnectOptions,
   type ServerRemoteInfo,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   connectWebSocketOverDuplex,
   createReusableDuplexHttpAgent,
@@ -264,7 +264,7 @@ function connectNodeWebSocket(
     const socket = new WebSocket(authenticatedUrl(wsUrl, target), {
       headers: {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
-        [ROBINDONE_RPC_HOST_CAPABILITY_HEADER]: capability,
+        [STEPVOKE_RPC_HOST_CAPABILITY_HEADER]: capability,
       },
     });
     let settled = false;
@@ -393,7 +393,7 @@ export async function connectServerRemoteOverDuplex(
       url: endpoints.hostWsUrl,
       headers: {
         ...authorization,
-        [ROBINDONE_RPC_HOST_CAPABILITY_HEADER]: capability.data.capability,
+        [STEPVOKE_RPC_HOST_CAPABILITY_HEADER]: capability.data.capability,
       },
       createConnection: options.createConnection,
       agent,

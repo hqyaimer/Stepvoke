@@ -1,11 +1,11 @@
 import {
-  DEFAULT_ROBINDONE_ENDPOINT_ORIGIN,
-  ROBINDONE_VERSION,
+  DEFAULT_STEPVOKE_ENDPOINT_ORIGIN,
+  STEPVOKE_VERSION,
   buildHelpAppConfigUrl,
   createHelpAppConfigReader,
   resolveHelpAppConfig,
   type Locale,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import localDefaultAppConfig from "../../../config/default.json" with { type: "json" };
 
 interface ResolveWebCommunityUrlOptions {
@@ -22,11 +22,11 @@ export async function resolveWebHelpConfig(options: ResolveWebCommunityUrlOption
   const env = import.meta.env;
   const endpoint =
     options.endpointOrigin ??
-    (env?.VITE_ROBINDONE_BASE_URL?.trim() ||
-      env?.VITE_ROBINDONE_ENDPOINT_ORIGIN?.trim() ||
-      DEFAULT_ROBINDONE_ENDPOINT_ORIGIN);
+    (env?.VITE_STEPVOKE_BASE_URL?.trim() ||
+      env?.VITE_STEPVOKE_ENDPOINT_ORIGIN?.trim() ||
+      DEFAULT_STEPVOKE_ENDPOINT_ORIGIN);
   // 服务端拒绝 platform=web；浏览器省略可选平台参数，避免伪装桌面系统。
-  const url = buildHelpAppConfigUrl(endpoint, ROBINDONE_VERSION);
+  const url = buildHelpAppConfigUrl(endpoint, STEPVOKE_VERSION);
   let remote: unknown;
   try {
     remote = await (

@@ -1,10 +1,10 @@
 import type {
-  RobinDoneConfigOption,
-  RobinDoneProvider,
-  RobinDoneTaskMode,
-} from "@robindone/shared";
+  StepvokeConfigOption,
+  StepvokeProvider,
+  StepvokeTaskMode,
+} from "@stepvoke/shared";
 
-const CANONICAL_SESSION_MODES = new Set<RobinDoneTaskMode>([
+const CANONICAL_SESSION_MODES = new Set<StepvokeTaskMode>([
   "default",
   "yolo",
   "guarded",
@@ -28,22 +28,22 @@ function readTrimmedString(value: unknown): string | undefined {
 }
 
 function getModeConfigOption(
-  options: readonly RobinDoneConfigOption[],
-): RobinDoneConfigOption | undefined {
+  options: readonly StepvokeConfigOption[],
+): StepvokeConfigOption | undefined {
   return options.find((option) => option.category === "mode" && option.type === "select");
 }
 
 function normalizePersistedSessionMode(
   modeId: string | null | undefined,
-  _provider?: RobinDoneProvider,
-): RobinDoneTaskMode | undefined {
+  _provider?: StepvokeProvider,
+): StepvokeTaskMode | undefined {
   const trimmedModeId = readTrimmedString(modeId);
   if (!trimmedModeId) {
     return undefined;
   }
 
-  if (CANONICAL_SESSION_MODES.has(trimmedModeId as RobinDoneTaskMode)) {
-    return trimmedModeId as RobinDoneTaskMode;
+  if (CANONICAL_SESSION_MODES.has(trimmedModeId as StepvokeTaskMode)) {
+    return trimmedModeId as StepvokeTaskMode;
   }
 
   switch (trimmedModeId) {
@@ -75,9 +75,9 @@ function normalizePersistedSessionMode(
 }
 
 export function resolveProviderModeIdFromConfigOptions(params: {
-  configOptions: readonly RobinDoneConfigOption[];
+  configOptions: readonly StepvokeConfigOption[];
   modeId: string | null | undefined;
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
 }): string | undefined {
   const requestedMode = readTrimmedString(params.modeId);
   if (!requestedMode) {

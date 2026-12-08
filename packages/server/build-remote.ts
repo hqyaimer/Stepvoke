@@ -4,14 +4,14 @@ import { validateRemoteServerBundle } from "./buildRemoteValidation.js";
 import { loadBuiltinProviderConfig } from "../../scripts/builtin-provider-config.mjs";
 import { stageThirdPartyNotices } from "../../scripts/third-party-notices.mjs";
 
-const { version, robindoneCompatibility } = JSON.parse(
+const { version, stepvokeCompatibility } = JSON.parse(
   readFileSync("../../package.json", "utf-8"),
 ) as {
   version: string;
-  robindoneCompatibility?: { minCompatibleVersion?: string };
+  stepvokeCompatibility?: { minCompatibleVersion?: string };
 };
-const minCompatibleVersion = robindoneCompatibility?.minCompatibleVersion ?? version;
-const { content: robindoneBuiltinProviderConfigJson } = await loadBuiltinProviderConfig();
+const minCompatibleVersion = stepvokeCompatibility?.minCompatibleVersion ?? version;
+const { content: stepvokeBuiltinProviderConfigJson } = await loadBuiltinProviderConfig();
 
 /**
  * Let esbuild bundle node-pty's JS code normally, but keep .node native
@@ -36,7 +36,7 @@ const nativeAddonPlugin: Plugin = {
 const buildResult = await build({
   entryPoints: ["src/entry-stdio.ts"],
   bundle: true,
-  outfile: "dist/remote/robindone-server.cjs",
+  outfile: "dist/remote/stepvoke-server.cjs",
   platform: "node",
   format: "cjs",
   target: "node22",
@@ -49,17 +49,17 @@ const buildResult = await build({
   define: {
     "import.meta.url": "__import_meta_url",
     "import.meta.dirname": "__import_meta_dirname",
-    __ROBINDONE_VERSION__: JSON.stringify(version),
-    __ROBINDONE_MIN_COMPATIBLE_VERSION__: JSON.stringify(minCompatibleVersion),
-    __ROBINDONE_BUILTIN_PROVIDER_CONFIG_JSON__: JSON.stringify(robindoneBuiltinProviderConfigJson),
+    __STEPVOKE_VERSION__: JSON.stringify(version),
+    __STEPVOKE_MIN_COMPATIBLE_VERSION__: JSON.stringify(minCompatibleVersion),
+    __STEPVOKE_BUILTIN_PROVIDER_CONFIG_JSON__: JSON.stringify(stepvokeBuiltinProviderConfigJson),
   },
   metafile: true,
 });
 
-const remoteBundleSource = readFileSync("dist/remote/robindone-server.cjs", "utf-8");
+const remoteBundleSource = readFileSync("dist/remote/stepvoke-server.cjs", "utf-8");
 const bundledInputs = Object.keys(buildResult.metafile.inputs);
 validateRemoteServerBundle({ bundledInputs, source: remoteBundleSource });
 // 修复：remote 单文件 bundle 内联第三方代码，dist/remote 也必须附完整声明。
 await stageThirdPartyNotices("dist/remote");
 
-console.log("Built dist/remote/robindone-server.cjs");
+console.log("Built dist/remote/stepvoke-server.cjs");

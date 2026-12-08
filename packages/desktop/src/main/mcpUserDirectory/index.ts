@@ -14,8 +14,8 @@ import type {
   SettingsDirectorySource,
   NativeMcpServerRecord,
   SaveCliMcpToUserDirectoryRequest,
-} from "@robindone/shared";
-import { readJsonObjectFileForUpdate, updateJsonObjectFile } from "@robindone/services/node";
+} from "@stepvoke/shared";
+import { readJsonObjectFileForUpdate, updateJsonObjectFile } from "@stepvoke/services/node";
 import type { McpConfigKeyName } from "./types.js";
 import { isRecord } from "./utils.js";
 import { migrateLegacyCommonMcp } from "./legacy.js";
@@ -36,11 +36,11 @@ interface DirectoryMcpDescriptor {
   configKeyName: McpConfigKeyName;
 }
 
-const ROBINDONE_MCP_DESCRIPTOR: DirectoryMcpDescriptor = {
-  source: "robindoneagentmcp",
-  directorySource: "robindone",
-  userConfigDirSegments: [".robindone", "cli"],
-  workspaceConfigDirSegments: [".robindone"],
+const STEPVOKE_MCP_DESCRIPTOR: DirectoryMcpDescriptor = {
+  source: "stepvokeagentmcp",
+  directorySource: "stepvoke",
+  userConfigDirSegments: [".stepvoke", "cli"],
+  workspaceConfigDirSegments: [".stepvoke"],
   fileName: "config.json",
   format: "json",
   configKeyName: "mcp.servers",
@@ -52,7 +52,7 @@ const ENABLED_KEY = "enabled";
 const LEGACY_ENABLE_KEY = "enable";
 
 const AGENTS_MCP_DESCRIPTOR: DirectoryMcpDescriptor = {
-  source: "robindoneagentmcp",
+  source: "stepvokeagentmcp",
   directorySource: "agents",
   userConfigDirSegments: [".agents"],
   workspaceConfigDirSegments: [".agents"],
@@ -67,7 +67,7 @@ function resolveUserHomeDir(): string {
 }
 
 const DIRECTORY_MCP_DESCRIPTORS: readonly DirectoryMcpDescriptor[] = [
-  ROBINDONE_MCP_DESCRIPTOR,
+  STEPVOKE_MCP_DESCRIPTOR,
   AGENTS_MCP_DESCRIPTOR,
 ];
 
@@ -88,7 +88,7 @@ function buildDirectoryConfigPath(
 }
 
 function getUserCliConfigPath(): string {
-  return buildDirectoryConfigPath(ROBINDONE_MCP_DESCRIPTOR, "user");
+  return buildDirectoryConfigPath(STEPVOKE_MCP_DESCRIPTOR, "user");
 }
 
 function buildDirectoryMcpLocation(
@@ -346,26 +346,26 @@ async function readDirectoryServersFromPreferredSources(
   scope: Exclude<McpScope, "common">,
   workspacePath?: string,
 ): Promise<NativeMcpServerRecord[]> {
-  const robindoneServers = await readDirectoryServersFromFile(
-    ROBINDONE_MCP_DESCRIPTOR,
+  const stepvokeServers = await readDirectoryServersFromFile(
+    STEPVOKE_MCP_DESCRIPTOR,
     scope,
     workspacePath,
   );
-  // `.robindone` 是强优先级来源；只要读到 MCP server，同 scope 的 `.agents` 就不再参与。
-  if (robindoneServers.length > 0) {
-    return robindoneServers;
+  // `.stepvoke` 是强优先级来源；只要读到 MCP server，同 scope 的 `.agents` 就不再参与。
+  if (stepvokeServers.length > 0) {
+    return stepvokeServers;
   }
   return readDirectoryServersFromFile(AGENTS_MCP_DESCRIPTOR, scope, workspacePath);
 }
 
-/** 写前重读 `.robindone` 的 server map，只改 update 涉及的 server，其他字段原样保留。 */
-async function updateRobinDoneServersInFile(
+/** 写前重读 `.stepvoke` 的 server map，只改 update 涉及的 server，其他字段原样保留。 */
+async function updateStepvokeServersInFile(
   scope: Exclude<McpScope, "common">,
   workspacePath: string | undefined,
   update: (servers: Record<string, Record<string, unknown>>) => void,
 ): Promise<void> {
-  const filePath = buildDirectoryConfigPath(ROBINDONE_MCP_DESCRIPTOR, scope, workspacePath);
-  const key = ROBINDONE_MCP_DESCRIPTOR.configKeyName;
+  const filePath = buildDirectoryConfigPath(STEPVOKE_MCP_DESCRIPTOR, scope, workspacePath);
+  const key = STEPVOKE_MCP_DESCRIPTOR.configKeyName;
   await updateJsonObjectFile(filePath, (current) => {
     const servers = { ...migrateLegacyEnableFlag(readServerMapFromJson(current, key)).servers };
     update(servers);
@@ -378,7 +378,7 @@ export async function loadCliMcpFromUserDirectory(
 ): Promise<LoadCliMcpFromUserDirectoryResult> {
   const servers: NativeMcpServerRecord[] = [];
 
-  // 去掉其他 provider 后，RobinDone Agent 只按目录约定读取；先 workspace，再 user。
+  // 去掉其他 provider 后，Stepvoke Agent 只按目录约定读取；先 workspace，再 user。
   if (request?.workspacePath) {
     servers.push(
       ...(await readDirectoryServersFromPreferredSources("workspace", request.workspacePath)),
@@ -400,7 +400,7 @@ export async function saveCliMcpToUserDirectory(
     const scope: Exclude<McpScope, "common"> = payload.projectPath ? "workspace" : "user";
     const location =
       payload.location ??
-      buildDirectoryMcpLocation(ROBINDONE_MCP_DESCRIPTOR, scope, payload.projectPath);
+      buildDirectoryMcpLocation(STEPVOKE_MCP_DESCRIPTOR, scope, payload.projectPath);
     await writeServerEnabledToFile(
       findDescriptorByLocation(location),
       location,
@@ -416,7 +416,7 @@ export async function saveCliMcpToUserDirectory(
   if (payload.action === "upsert" && !config) {
     throw new Error("Missing MCP config for upsert action");
   }
-  await updateRobinDoneServersInFile(scope, payload.projectPath, (servers) => {
+  await updateStepvokeServersInFile(scope, payload.projectPath, (servers) => {
     if (config) {
       servers[payload.name] = config as Record<string, unknown>;
     } else {

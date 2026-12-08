@@ -5,20 +5,20 @@
 // shared channels.ts（旧 host 通道表）。
 // 运行时 zod schema 与 resolveWorkspaceKey 已迁 task-realtime-core.ts（幸存面）；
 // 基础传输类型（TaskRealtimeReason/TaskStreamMirrorOp/TaskStreamWatermark 等）已迁
-// robindone-task-types-core.ts。本文件与旧 realtime 总线组同生命周期。
+// stepvoke-task-types-core.ts。本文件与旧 realtime 总线组同生命周期。
 import type {
-  RobinDoneTaskClientMode,
-  RobinDoneTaskRuntimeCommand,
-  RobinDoneTaskMeta,
+  StepvokeTaskClientMode,
+  StepvokeTaskRuntimeCommand,
+  StepvokeTaskMeta,
   TraceId,
   TaskRealtimeReason,
   TaskStreamWatermark,
   TaskStreamMirrorUserMessageOp,
   TaskStreamMirrorStreamEventOp,
   TaskStreamMirrorOp,
-} from "./robindone-task-types-core.js";
-import type { RobinDonePermissionResponse } from "./robindone-protocol-legacy-types.js";
-import type { WorkspaceHookReviewDecision } from "./robindone-protocol-v4/workspace-hook-review.js";
+} from "./stepvoke-task-types-core.js";
+import type { StepvokePermissionResponse } from "./stepvoke-protocol-legacy-types.js";
+import type { WorkspaceHookReviewDecision } from "./stepvoke-protocol-v4/workspace-hook-review.js";
 
 export interface TaskRealtimeEnvelope {
   eventId: string;
@@ -42,7 +42,7 @@ export interface TaskSnapshotInvalidatedEvent extends TaskRealtimeInvalidationBa
 export interface WorkspaceTaskListInvalidatedEvent extends TaskRealtimeInvalidationBaseEvent {
   type: "workspace_task_list_invalidated";
   taskId?: string;
-  taskMeta?: RobinDoneTaskMeta;
+  taskMeta?: StepvokeTaskMeta;
 }
 
 export interface TaskStreamMirrorTarget {
@@ -112,7 +112,7 @@ export type TaskOwnerCommandRequest =
       runId: string;
       permissionRequestId: string;
       optionId: string;
-      response: RobinDonePermissionResponse;
+      response: StepvokePermissionResponse;
     }
   | {
       commandRequestId: string;
@@ -150,7 +150,7 @@ export type TaskOwnerCommandRequest =
       workspaceKey: string;
       taskId: string;
       runId: string;
-      taskCommand: Extract<RobinDoneTaskRuntimeCommand, { type: "send_prompt" }>;
+      taskCommand: Extract<StepvokeTaskRuntimeCommand, { type: "send_prompt" }>;
     }
   | {
       commandRequestId: string;
@@ -161,7 +161,7 @@ export type TaskOwnerCommandRequest =
       taskId: string;
       runId: string;
       commandId: string;
-      clientMode: Extract<RobinDoneTaskClientMode, "web-remote-replayable">;
+      clientMode: Extract<StepvokeTaskClientMode, "web-remote-replayable">;
     }
   | {
       commandRequestId: string;
@@ -172,7 +172,7 @@ export type TaskOwnerCommandRequest =
       taskId: string;
       runId: string;
       commandId: string;
-      clientMode: Extract<RobinDoneTaskClientMode, "web-remote-replayable">;
+      clientMode: Extract<StepvokeTaskClientMode, "web-remote-replayable">;
     };
 
 export type TaskOwnerCommandDelivery = TaskOwnerCommandRequest & {
@@ -185,7 +185,7 @@ export type TaskOwnerCommandErrorCode =
   | "OWNER_COMMAND_FAILED";
 
 export type TaskOwnerCommandResult =
-  | { commandRequestId: string; success: true; taskCommand?: RobinDoneTaskRuntimeCommand }
+  | { commandRequestId: string; success: true; taskCommand?: StepvokeTaskRuntimeCommand }
   | {
       commandRequestId: string;
       success: false;

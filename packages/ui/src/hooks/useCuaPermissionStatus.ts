@@ -14,7 +14,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type {
   CuaPermissionStatusQueryOptions,
   CuaPermissionStatusResult,
-} from "@robindone/services";
+} from "@stepvoke/services";
 import {
   cuaPermissionStatusKey,
   fetchCuaPermissionStatus,

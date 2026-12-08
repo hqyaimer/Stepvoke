@@ -10,7 +10,7 @@ import {
   type BotsConfigFile,
   type BotConfig,
   type BotGroupDelivery,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 interface ChannelReplyDependencies {
   readState(): Promise<BotsStateFile>;

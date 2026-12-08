@@ -4,7 +4,7 @@ export { prepareTasksIndexStorage } from "#src/project-storage/startup.js";
 export { migrateBrandProjectDirs } from "#src/project-storage/brand-project-dirs.js";
 export { markTasksStoragePrepared } from "#src/session/tasksDatabase/prepared.js";
 export { getTasksIndexDatabasePath } from "#src/paths.js";
-export { resolveDefaultRobinDoneAgentCommand } from "#src/robindone-agent/robindoneAgentProcessManager.js";
-export { resolveRobinDoneAgentSpawnCwd } from "#src/robindone-agent/robindoneAgentSpawnCwd.js";
+export { resolveDefaultStepvokeAgentCommand } from "#src/stepvoke-agent/stepvokeAgentProcessManager.js";
+export { resolveStepvokeAgentSpawnCwd } from "#src/stepvoke-agent/stepvokeAgentSpawnCwd.js";
 
 export { createSettingService } from "#src/setting/settingService.js";

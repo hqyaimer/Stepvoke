@@ -3,14 +3,14 @@ import type {
   McpServerStatus,
   SkillSummary,
   UserCommand,
-  RobinDoneCommand,
-  RobinDoneMcpServer,
-  RobinDoneMcpServerStatusSnapshot,
-  RobinDonePluginInfo,
-  RobinDonePluginComponentKind,
-  RobinDonePluginsDescribeResult,
-} from "@robindone/shared";
-import { isPluginCommand, isUserCommand, ROBINDONE_COMMAND_AGENT_SOURCE } from "@robindone/shared";
+  StepvokeCommand,
+  StepvokeMcpServer,
+  StepvokeMcpServerStatusSnapshot,
+  StepvokePluginInfo,
+  StepvokePluginComponentKind,
+  StepvokePluginsDescribeResult,
+} from "@stepvoke/shared";
+import { isPluginCommand, isUserCommand, STEPVOKE_COMMAND_AGENT_SOURCE } from "@stepvoke/shared";
 import type { PluginComponentDisplayGroup } from "@/settings/PluginComponentGroups.js";
 
 export interface ResourceGroups<TLocal, TPlugin> {
@@ -19,7 +19,7 @@ export interface ResourceGroups<TLocal, TPlugin> {
 }
 
 /** 详情分组的展示顺序，与 describeResultToDisplayGroups / buildInstalledPluginDisplayGroups 一致。 */
-const COMPONENT_KIND_ORDER: RobinDonePluginComponentKind[] = [
+const COMPONENT_KIND_ORDER: StepvokePluginComponentKind[] = [
   "agent",
   "command",
   "skill",
@@ -32,9 +32,9 @@ const COMPONENT_KIND_ORDER: RobinDonePluginComponentKind[] = [
  * 省略空分组。数量取 items.length（describe 已是权威枚举）。
  */
 export function describeResultToDisplayGroups(
-  result: RobinDonePluginsDescribeResult,
+  result: StepvokePluginsDescribeResult,
 ): PluginComponentDisplayGroup[] {
-  const byKind = new Map<RobinDonePluginComponentKind, PluginComponentDisplayGroup>();
+  const byKind = new Map<StepvokePluginComponentKind, PluginComponentDisplayGroup>();
   for (const group of result.components) {
     if (group.items.length === 0) continue;
     byKind.set(group.kind, {
@@ -61,9 +61,9 @@ export function describeResultToDisplayGroups(
  * 这里直接用它，彻底去掉脆弱的 join。
  */
 export function buildInstalledPluginDisplayGroups(
-  plugin: RobinDonePluginInfo,
+  plugin: StepvokePluginInfo,
 ): PluginComponentDisplayGroup[] {
-  const byKind = new Map<RobinDonePluginComponentKind, PluginComponentDisplayGroup>();
+  const byKind = new Map<StepvokePluginComponentKind, PluginComponentDisplayGroup>();
   for (const group of plugin.components ?? []) {
     if (group.items.length === 0) continue;
     byKind.set(group.kind, {
@@ -82,9 +82,9 @@ export function buildInstalledPluginDisplayGroups(
 
 export interface PluginMcpServerItem {
   active: boolean;
-  authorization?: RobinDoneMcpServerStatusSnapshot["authorization"];
+  authorization?: StepvokeMcpServerStatusSnapshot["authorization"];
   error?: string;
-  failureKind?: RobinDoneMcpServerStatusSnapshot["failureKind"];
+  failureKind?: StepvokeMcpServerStatusSnapshot["failureKind"];
   id: string;
   hostProvided?: boolean;
   name: string;
@@ -174,7 +174,7 @@ export function groupSkillsByPlugin(
 }
 
 export function groupCommandsByPlugin(
-  commands: RobinDoneCommand[],
+  commands: StepvokeCommand[],
   query: string,
 ): ResourceGroups<UserCommand, PluginCommand> {
   const local: UserCommand[] = [];
@@ -182,7 +182,7 @@ export function groupCommandsByPlugin(
   for (const command of commands) {
     if (
       isUserCommand(command) &&
-      command.agentSource === ROBINDONE_COMMAND_AGENT_SOURCE &&
+      command.agentSource === STEPVOKE_COMMAND_AGENT_SOURCE &&
       normalizedQueryMatches(query, [command.name, command.description, command.prompt])
     ) {
       local.push(command);
@@ -204,11 +204,11 @@ export function groupCommandsByPlugin(
 }
 
 export function filterLocalMcpServers(
-  servers: RobinDoneMcpServer[],
+  servers: StepvokeMcpServer[],
   query: string,
-): RobinDoneMcpServer[] {
+): StepvokeMcpServer[] {
   return servers.filter((server) => {
-    if (server.source !== "robindoneagentmcp") {
+    if (server.source !== "stepvokeagentmcp") {
       return false;
     }
     return normalizedQueryMatches(query, [server.name, server.config.url, server.config.command]);
@@ -216,9 +216,9 @@ export function filterLocalMcpServers(
 }
 
 export function buildPluginMcpServerItems(
-  plugins: RobinDonePluginInfo[],
+  plugins: StepvokePluginInfo[],
   query: string,
-  statusSnapshots: Record<string, RobinDoneMcpServerStatusSnapshot> = {},
+  statusSnapshots: Record<string, StepvokeMcpServerStatusSnapshot> = {},
 ): PluginMcpServerItem[] {
   return plugins.flatMap((plugin) => {
     const hostNames = new Set(plugin.hostMcpServerNames ?? []);
@@ -271,7 +271,7 @@ export function buildPluginMcpServerItems(
   });
 }
 
-function toPluginMcpServerDisplayName(plugin: RobinDonePluginInfo, serverName: string): string {
+function toPluginMcpServerDisplayName(plugin: StepvokePluginInfo, serverName: string): string {
   const namespacePrefix = `plugin:${plugin.name}:`;
   return serverName.startsWith(namespacePrefix)
     ? serverName.slice(namespacePrefix.length)
@@ -279,7 +279,7 @@ function toPluginMcpServerDisplayName(plugin: RobinDonePluginInfo, serverName: s
 }
 
 function resolvePluginMcpRuntimeServerName(
-  plugin: RobinDonePluginInfo,
+  plugin: StepvokePluginInfo,
   displayName: string,
 ): string {
   const activeName = plugin.mcpServerNames.find(
@@ -291,7 +291,7 @@ function resolvePluginMcpRuntimeServerName(
 }
 
 function mapPluginRuntimeStatus(
-  snapshot: RobinDoneMcpServerStatusSnapshot | undefined,
+  snapshot: StepvokeMcpServerStatusSnapshot | undefined,
 ): Pick<
   PluginMcpServerItem,
   "authorization" | "error" | "failureKind" | "serverRequestId" | "status" | "toolCount"

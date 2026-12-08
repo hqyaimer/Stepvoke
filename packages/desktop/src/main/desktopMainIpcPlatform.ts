@@ -1,7 +1,7 @@
 import { decorateRequestSecurityLogArgs } from "./request-security-edition/index.js";
 /* eslint-disable max-lines -- 桌面平台 IPC 集中装配，拆散会让权限边界更难审计；行数随平台能力增长。 */
 import { BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
-import { readRobinDoneStdioTapDevState } from "@robindone/services/node";
+import { readStepvokeStdioTapDevState } from "@stepvoke/services/node";
 import {
   DesktopCommandIds,
   appSettingsPatchSchema,
@@ -25,10 +25,10 @@ import {
   type WebRemoteControlWorkspaceTarget,
   type LanRemoteControlStatus,
   type WindowControlsOverlayReadyPayload,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { getAppIconDataUrl, getInstalledEditors } from "./editors.js";
 import { createFileApplicationService } from "@desktop/main/file-open-apps/index.js";
-import type { FileApplicationTarget } from "@robindone/shared";
+import type { FileApplicationTarget } from "@stepvoke/shared";
 import { getApplicationIcon } from "./applicationIcons.js";
 import { exportLogs } from "./exportLogs.js";
 import { resolveCommunityUrl } from "./desktopCommandHandlers.js";
@@ -108,7 +108,7 @@ export function registerPlatformIpcHandlers(options: {
   syncAppSettings: (patch: ReturnType<typeof appSettingsPatchSchema.parse>) => void;
   /** 关闭驻留托盘能力查询（spec：docs/desktop/linux-close-to-tray.md）；传入 monitor 的 refresh */
   refreshCloseToTrayCapability: () => Promise<
-    import("@robindone/shared").DesktopCloseToTrayCapability
+    import("@stepvoke/shared").DesktopCloseToTrayCapability
   >;
   /** 快捷键设置页录制态开关：true 时 main 重建菜单摘除可配置 accelerator（见 shortcut-settings-spec §7） */
   setShortcutRecordingActive?: (active: boolean, ownerWebContentsId?: number | null) => void;
@@ -227,8 +227,8 @@ export function registerPlatformIpcHandlers(options: {
   });
   registerResourceManagerStorageIpc();
   registerResourceManagerNetworkIpc();
-  ipcMain.handle(PlatformChannels.GetRobinDoneStdioTapDevState, () =>
-    readRobinDoneStdioTapDevState(),
+  ipcMain.handle(PlatformChannels.GetStepvokeStdioTapDevState, () =>
+    readStepvokeStdioTapDevState(),
   );
   ipcMain.on(PlatformChannels.OpenResourceManager, () => {
     openResourceManager();

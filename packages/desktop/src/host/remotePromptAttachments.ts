@@ -1,21 +1,21 @@
-import type { IRemoteBackend, RemoteUploadOptions } from "@robindone/server/remote";
-import { quotePosixPathArg } from "@robindone/server/remote/posixShell.js";
-import type { TraceId, RobinDonePromptAttachment } from "@robindone/shared";
+import type { IRemoteBackend, RemoteUploadOptions } from "@stepvoke/server/remote";
+import { quotePosixPathArg } from "@stepvoke/server/remote/posixShell.js";
+import type { TraceId, StepvokePromptAttachment } from "@stepvoke/shared";
 import { randomUUID } from "node:crypto";
 
-export const REMOTE_PROMPT_ATTACHMENT_ROOT = "~/.robindone/tmp/prompt-attachments";
-const REMOTE_PROMPT_ATTACHMENT_RELATIVE_ROOT = ".robindone/tmp/prompt-attachments";
+export const REMOTE_PROMPT_ATTACHMENT_ROOT = "~/.stepvoke/tmp/prompt-attachments";
+const REMOTE_PROMPT_ATTACHMENT_RELATIVE_ROOT = ".stepvoke/tmp/prompt-attachments";
 
 export interface RemotePromptAttachmentMaterializeInput {
   taskId?: string;
   content: string;
   traceId: TraceId | string;
-  attachments?: RobinDonePromptAttachment[];
+  attachments?: StepvokePromptAttachment[];
 }
 
 export interface RemotePromptAttachmentMaterializeResult {
   content: string;
-  attachments?: RobinDonePromptAttachment[];
+  attachments?: StepvokePromptAttachment[];
   uploadedCount: number;
 }
 
@@ -32,7 +32,7 @@ export async function materializeRemotePromptAttachments(
   }
 
   const replacements = new Map<string, string>();
-  const nextAttachments: RobinDonePromptAttachment[] = [];
+  const nextAttachments: StepvokePromptAttachment[] = [];
   let remoteRootPromise: Promise<string> | undefined;
   let uploadedCount = 0;
   let changed = false;
@@ -88,7 +88,7 @@ export async function materializeRemotePromptAttachments(
     nextAttachments.push({
       ...attachment,
       localPath: remotePath,
-    } as RobinDonePromptAttachment);
+    } as StepvokePromptAttachment);
     replacements.set(localPath, remotePath);
     uploadedCount += 1;
     changed = true;
@@ -222,7 +222,7 @@ async function waitForRemoteCommand(
   });
 }
 
-function getAttachmentLocalPath(attachment: RobinDonePromptAttachment): string | undefined {
+function getAttachmentLocalPath(attachment: StepvokePromptAttachment): string | undefined {
   const localPath = attachment.localPath?.trim();
   return localPath ? attachment.localPath : undefined;
 }

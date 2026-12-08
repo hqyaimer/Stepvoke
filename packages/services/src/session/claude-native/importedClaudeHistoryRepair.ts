@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import type {
-  RobinDoneAgentMcpServer,
-  RobinDoneSessionImportHistory,
-  RobinDoneSessionImportMessage,
-  RobinDoneSessionStateSnapshot,
-} from "@robindone/shared";
+  StepvokeAgentMcpServer,
+  StepvokeSessionImportHistory,
+  StepvokeSessionImportMessage,
+  StepvokeSessionStateSnapshot,
+} from "@stepvoke/shared";
 import {
   getLegacyDeletedTaskSessionSnapshotPath,
   getLegacyTaskSessionSnapshotPath,
@@ -24,29 +24,29 @@ export interface ImportedClaudeHistoryRepairResult {
   title?: string;
   createdAt?: number;
   updatedAt?: number;
-  messages: RobinDoneSessionImportMessage[];
+  messages: StepvokeSessionImportMessage[];
   source: "legacySnapshot" | "nativeJsonl";
 }
 
 export interface ImportedClaudeSessionRepairTarget extends ImportedClaudeHistoryRepairTarget {
-  mcpServers?: RobinDoneAgentMcpServer[];
+  mcpServers?: StepvokeAgentMcpServer[];
 }
 
 export interface ImportedClaudeSessionRepairCreateParams {
   workspacePath: string;
   workspaceIdentity?: string;
   sessionId: string;
-  mode: RobinDoneSessionStateSnapshot["session"]["mode"];
-  model: RobinDoneSessionStateSnapshot["settings"]["model"]["current"];
+  mode: StepvokeSessionStateSnapshot["session"]["mode"];
+  model: StepvokeSessionStateSnapshot["settings"]["model"]["current"];
   thoughtLevel?: string;
   persistence: "immediate";
-  mcpServers?: RobinDoneAgentMcpServer[];
-  importedHistory: RobinDoneSessionImportHistory;
+  mcpServers?: StepvokeAgentMcpServer[];
+  importedHistory: StepvokeSessionImportHistory;
 }
 
 function toImportMessages(
   messages: readonly { role: string; content: string; timestamp?: number }[],
-): RobinDoneSessionImportMessage[] {
+): StepvokeSessionImportMessage[] {
   return messages
     .filter((message) => message.role === "user" || message.role === "assistant")
     .map((message) => ({
@@ -56,12 +56,12 @@ function toImportMessages(
     }));
 }
 
-function countAssistantMessages(messages: readonly RobinDoneSessionImportMessage[]): number {
+function countAssistantMessages(messages: readonly StepvokeSessionImportMessage[]): number {
   return messages.filter((message) => message.role === "assistant").length;
 }
 
 export function shouldRepairImportedClaudeSnapshot(
-  snapshot: Pick<RobinDoneSessionStateSnapshot, "messages" | "runtime" | "session">,
+  snapshot: Pick<StepvokeSessionStateSnapshot, "messages" | "runtime" | "session">,
 ): boolean {
   if (snapshot.session.status === "running" || snapshot.runtime.activeTurnId) {
     return false;
@@ -72,7 +72,7 @@ export function shouldRepairImportedClaudeSnapshot(
   if (!snapshot.session.sessionId.startsWith("claude-import-") && !hasLegacyFixedMessageIds) {
     // user-only / assistant-first 只是异常形态，不等于 Claude 导入。
     // 只有稳定导入 taskId 或旧版全局 msg_import_* 污染能证明它属于迁移修复边界，
-    // 避免普通 RobinDone session 被同名 legacy 备份误回填成 Claude 历史。
+    // 避免普通 Stepvoke session 被同名 legacy 备份误回填成 Claude 历史。
     return false;
   }
   const hasAssistant = snapshot.messages.some((message) => message.info.role === "assistant");
@@ -177,7 +177,7 @@ export async function resolveImportedClaudeHistoryForRepair(
 }
 
 export async function repairImportedClaudeSessionSnapshot<T>(params: {
-  snapshot: RobinDoneSessionStateSnapshot;
+  snapshot: StepvokeSessionStateSnapshot;
   target: ImportedClaudeSessionRepairTarget;
   createSession(input: ImportedClaudeSessionRepairCreateParams): Promise<T>;
   onRepair?(history: ImportedClaudeHistoryRepairResult): void;
@@ -191,8 +191,8 @@ export async function repairImportedClaudeSessionSnapshot<T>(params: {
   }
 
   params.onRepair?.(history);
-  // 早期导入可能已经创建了真实 RobinDone session，但没有把 Claude 历史写入
-  // robindone-cli sessionStore，或用了全局 msg_import_* 导致串会话。这里统一用同名 sessionId
+  // 早期导入可能已经创建了真实 Stepvoke session，但没有把 Claude 历史写入
+  // stepvoke-cli sessionStore，或用了全局 msg_import_* 导致串会话。这里统一用同名 sessionId
   // 幂等回填 importedHistory，让 session/read、task snapshot 和远控恢复路径走同一套修复。
   return params.createSession({
     workspacePath: params.target.workspacePath,

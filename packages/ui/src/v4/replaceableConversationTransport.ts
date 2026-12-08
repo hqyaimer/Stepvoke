@@ -1,4 +1,4 @@
-import type { SessionLifecycleSnapshot } from "@robindone/shared";
+import type { SessionLifecycleSnapshot } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import type { ConversationTransport } from "@/v4/transport.js";
 

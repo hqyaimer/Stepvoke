@@ -5,9 +5,9 @@ import { Terminal as XTerm } from "@xterm/xterm";
 import { ClipboardPaste, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import type { ILink, ILinkHandler, ITheme, IWindowsPty } from "@xterm/xterm";
-import type { IServiceAccessor } from "@robindone/services";
-import type { IDisposable } from "@robindone/rpc";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { IServiceAccessor } from "@stepvoke/services";
+import type { IDisposable } from "@stepvoke/rpc";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useComposerClientNamespace, useTerminalOwnerId } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 import {
@@ -124,7 +124,7 @@ export function TerminalSession({
    */
   workspaceKey?: string;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const clientNamespace = useComposerClientNamespace();
   const terminalOwnerId = useTerminalOwnerId();
   const containerRef = useRef<HTMLDivElement>(null);

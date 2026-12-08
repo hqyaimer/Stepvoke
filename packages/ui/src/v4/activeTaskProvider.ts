@@ -1,19 +1,19 @@
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeProvider } from "@stepvoke/shared";
 import {
-  selectWorkspaceRobinDoneState,
-  useRobinDoneSessionStore,
-} from "@/store/robindoneSessionStore.js";
-import type { WorkspaceRobinDoneUIState } from "@/store/robindoneSessionStoreTypes.js";
+  selectWorkspaceStepvokeState,
+  useStepvokeSessionStore,
+} from "@/store/stepvokeSessionStore.js";
+import type { WorkspaceStepvokeUIState } from "@/store/stepvokeSessionStoreTypes.js";
 import { useTabStore } from "@/store/TabStoreProvider.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 
 export function resolveChatViewActiveTaskProvider(
   taskId: string | null,
   workspaceState: Pick<
-    WorkspaceRobinDoneUIState,
+    WorkspaceStepvokeUIState,
     "selectedProvider" | "taskListCache" | "optimisticTaskListByTaskId"
   >,
-): RobinDoneProvider {
+): StepvokeProvider {
   if (!taskId) {
     return workspaceState.selectedProvider;
   }
@@ -50,8 +50,8 @@ export function useChatViewActiveTaskProvider(
   });
   const resolvedWorkspaceIdentity = workspaceIdentity ?? activeTabWorkspaceIdentity;
 
-  return useRobinDoneSessionStore((state) => {
-    const workspaceState = selectWorkspaceRobinDoneState(
+  return useStepvokeSessionStore((state) => {
+    const workspaceState = selectWorkspaceStepvokeState(
       state,
       workspacePath,
       resolvedWorkspaceIdentity,

@@ -6,7 +6,7 @@ import {
   type MemoryDiagnosticsRegistry,
   type MemorySample,
   type RendererHeapSample,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { logMemoryDiagnostics } from "@/logger.js";
 
 /**

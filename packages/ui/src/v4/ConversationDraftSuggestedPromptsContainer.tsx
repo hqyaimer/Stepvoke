@@ -19,17 +19,17 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ROBINDONE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@robindone/shared";
+import { STEPVOKE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@stepvoke/shared";
 import { cn } from "@/components/lib/utils.js";
 import { toast } from "@/components/ui/toast.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useWorkspaceServicesResolution } from "@/hooks/useWorkspaceServices.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import type { AutomationsNavigationTab } from "@/lib/taskNavigationHistory.js";
 import { reportPromptTemplateClick } from "@/lib/promptTemplateTelemetry.js";
-import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/robindoneDraftSkillInvalidation.js";
-import { useRobinDoneSessionStore } from "@/store/robindoneSessionStore.js";
+import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/stepvokeDraftSkillInvalidation.js";
+import { useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 import {
   ConversationDraftSuggestedPrompts,
   type DraftSuggestedPromptItem,
@@ -89,7 +89,7 @@ export function ConversationDraftSuggestedPromptsContainer({
   isDesktop = false,
   isWebRemoteControl = false,
 }: Props) {
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const platform = usePlatform();
   const isOfficeMode = useIsOfficeMode();
   const { update } = useSettings();
@@ -147,7 +147,7 @@ export function ConversationDraftSuggestedPromptsContainer({
     () =>
       (proactive ? recommendedItems : allItems).filter(
         (item) =>
-          // RobinDone(2026-11-29): 闲时任务页只应随上游灰度配置显隐，但 Client Scenes
+          // Stepvoke(2026-11-29): 闲时任务页只应随上游灰度配置显隐，但 Client Scenes
           // 下发的 NAVIGATE:AUTOMATIONS:OFFPEAK 推荐项（「闲时任务」chip）是一条不受
           // 本端灰度门控的固定入口，会把已隐藏的 Automations「闲时任务」页重新拉起。
           // 草稿推荐里直接过滤该类导航项；定时任务导航项（NAVIGATE:AUTOMATIONS）不受影响。
@@ -229,7 +229,7 @@ export function ConversationDraftSuggestedPromptsContainer({
       // 推荐流程的状态与展示图标都由目标 Host 的同一次可信解析返回；当前不存在
       // workspace 级 Plugin，再读取 referenceCatalog 会重复校验并引入额外 RPC。
       const mention = buildDraftSuggestedPluginMention(plugin, icon);
-      return useRobinDoneSessionStore
+      return useStepvokeSessionStore
         .getState()
         .requestComposerTextInsert(
           workspacePath,
@@ -251,7 +251,7 @@ export function ConversationDraftSuggestedPromptsContainer({
       ) {
         return null;
       }
-      return useRobinDoneSessionStore
+      return useStepvokeSessionStore
         .getState()
         .requestComposerTextInsert(workspacePath, prompt, workspaceIdentity);
     },
@@ -279,13 +279,13 @@ export function ConversationDraftSuggestedPromptsContainer({
         const text = hasTarget
           ? prompt
           : `${buildDraftSuggestedPluginMention(plugin, icon).markdown} ${prompt}`;
-        return useRobinDoneSessionStore
+        return useStepvokeSessionStore
           .getState()
           .requestComposerTextInsert(workspacePath, text, workspaceIdentity);
       }
       const mention = buildDraftSuggestedPluginMention(plugin, icon);
       const text = prompt.trim() ? `${mention.markdown} ${prompt.trim()}` : mention.markdown;
-      return useRobinDoneSessionStore
+      return useStepvokeSessionStore
         .getState()
         .requestComposerTextInsert(workspacePath, text, workspaceIdentity, mention);
     },
@@ -382,7 +382,7 @@ export function ConversationDraftSuggestedPromptsContainer({
         requestVersion !== requestVersionRef.current ||
         (kind === "install" &&
           (!flow.result?.pluginName ||
-            flow.result.marketplace !== ROBINDONE_OFFICIAL_PLUGIN_MARKETPLACE_ID ||
+            flow.result.marketplace !== STEPVOKE_OFFICIAL_PLUGIN_MARKETPLACE_ID ||
             flow.result.sourceTrust !== "official"))
       ) {
         return;

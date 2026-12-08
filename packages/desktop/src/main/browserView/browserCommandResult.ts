@@ -1,4 +1,4 @@
-import type { BrowserCommandResult } from "@robindone/shared";
+import type { BrowserCommandResult } from "@stepvoke/shared";
 
 export type BrowserCommandDone = (
   partial: Omit<BrowserCommandResult, "elapsedMs">,

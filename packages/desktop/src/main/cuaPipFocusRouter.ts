@@ -1,4 +1,4 @@
-import type { PipSessionEvent } from "@robindone/robindone-cua/pip-session";
+import type { PipSessionEvent } from "@stepvoke/stepvoke-cua/pip-session";
 
 type FocusEvent = Extract<PipSessionEvent, { kind: "focus-changed" }>;
 

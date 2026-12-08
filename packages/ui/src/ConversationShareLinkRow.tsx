@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
 import { Spinner } from "@/components/ui/spinner.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function ConversationShareLinkRow({
   isPublic,
@@ -16,7 +16,7 @@ export function ConversationShareLinkRow({
   onOpen: () => void;
   onCopy: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
 
   return (
     <div className="flex flex-col gap-2 px-2 pb-2">

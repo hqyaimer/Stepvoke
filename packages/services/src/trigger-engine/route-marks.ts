@@ -2,7 +2,7 @@ import {
   parseTriggerSessionKey,
   resolveRoutingForSessionKey,
   type TriggerRegistry,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { TriggerDispatchPort, TriggerEvent, RoutedEventBatch } from "./contract.js";
 
 /**

@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
-import { PlatformChannels } from "@robindone/shared";
-import type { BrowserViewCloseTabNotification } from "@robindone/shared";
+import { PlatformChannels } from "@stepvoke/shared";
+import type { BrowserViewCloseTabNotification } from "@stepvoke/shared";
 import { DEFAULT_WORKSPACE, clearAppData, waitForWorkspaceApp } from "./helpers/desktop-app.js";
 import {
   SMALL_AGENT_WARMUP_SCENARIO,

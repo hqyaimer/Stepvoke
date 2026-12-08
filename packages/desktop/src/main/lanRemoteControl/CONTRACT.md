@@ -22,6 +22,6 @@ LAN 局域网远控的本地 mini-relay（正身 docs/web-remote-control/lan-rem
 
 - `webRemoteControlManager`（desktop main）：经 index.ts 注入的 `getLogin`/`getEndpointUrls`
   在 `isLanModeActive()` 时切换到本模块（合成登录 + 本地 URL）；manager 代码不感知 LAN。
-- `@robindone/shared/web-remote-relay`：复用 V2 契约解析器与 WS 路径常量，不复制协议定义。
+- `@stepvoke/shared/web-remote-relay`：复用 V2 契约解析器与 WS 路径常量，不复制协议定义。
 - 手机端 LAN 分支：packages/web 的 `WebRemoteControlEntry`（读 `pair` 参数跳过登录/设备列表），
   不经本模块代码，仅共享 QR 链接契约。

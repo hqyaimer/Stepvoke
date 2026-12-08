@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import type { ModelConfigObject, ModelConfigResolution } from "@robindone/provider";
+import type { ModelConfigObject, ModelConfigResolution } from "@stepvoke/provider";
 import type { ProviderSettingsFormModel } from "@/lib/providerSettingsFormTypes.js";
 import {
   createProviderModelDraftValues,

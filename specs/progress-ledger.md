@@ -98,10 +98,10 @@ worker 不读不写：worker 的完成汇报走 ContactAgent → master 落账�
 ## 10. 实现落点（供开发；实现面已探明）
 
 - **shared 词汇表**：`packages/shared/src/ops-panel/progress.ts`（新文件：PRG 编号规则、progressEntrySchema / progressViewSchema、links 词表），经 `ops-panel/index.ts` 导出——不进 entries.ts 的 kind 判别体系
-- **协议**：`packages/shared/src/robindone-protocol/index.ts` 新增 `opsPanel/appendProgress`、`opsPanel/getProgressView` 方法名与 params/result schema
+- **协议**：`packages/shared/src/stepvoke-protocol/index.ts` 新增 `opsPanel/appendProgress`、`opsPanel/getProgressView` 方法名与 params/result schema
 - **迁移**：`packages/services/src/ops-panel/migration-v10.ts`（冻结 SQL，`progress_entries` 表，含幂等播种所需的索引）+ `session/tasksDatabase/migrations.ts` definitions 追加 `0010_progress_entries`
 - **服务**：`IOpsPanelService`（contract.ts）+ `OpsPanelService` 新增 `appendProgress` / `getProgressView`（不触碰 REQ/APP/FBK 状态机与唤醒队列）；锚条目播种在 ensure 链路内幂等完成，项目真实 createdAt 经窄端口解析（node.ts 已有 readTree 匹配 rootPath 先例）
-- **工具链**：contracts `manage-ops-panel.ts`（master 动作集/输入 schema 扩展）→ core handler → `ops-panel.port.ts` 两方法 → bootstrap 协议端口 → `robindoneAgentService.ts` 分派 → `node.ts` opsPanelExecutor 两分支
+- **工具链**：contracts `manage-ops-panel.ts`（master 动作集/输入 schema 扩展）→ core handler → `ops-panel.port.ts` 两方法 → bootstrap 协议端口 → `stepvokeAgentService.ts` 分派 → `node.ts` opsPanelExecutor 两分支
 - **UI**：`OpsPanelPage.tsx`（页签置首 + 进度列表分支 + 滚动定位/回到最新）、`useOpsPanelView.ts`（进度数据 + 三路刷新复用）、i18n 两语言、test-ids 沿用/按需新增；文件打开走既有 openCodeViewer 链路；既有 e2e 若断言面板页签结构需同步修订
 
 ## 11. 留给开发与用户直接沟通的事项

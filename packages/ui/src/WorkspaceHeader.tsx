@@ -1,14 +1,14 @@
 import type {
-  RobinDoneProvider,
-  RobinDoneTaskMeta,
-  RobinDoneTaskChangeSummary,
+  StepvokeProvider,
+  StepvokeTaskMeta,
+  StepvokeTaskChangeSummary,
   EditorInfo,
   GitRepositorySummary,
   RemoteTarget,
   UserInfo,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { useState } from "react";
-import { TID_WORKSPACE_HEADER } from "@robindone/shared/test-ids";
+import { TID_WORKSPACE_HEADER } from "@stepvoke/shared/test-ids";
 import type { ConversationDropTargetController } from "@/v4/composer/conversationDropTarget.js";
 import { cn } from "@/components/lib/utils.js";
 import {
@@ -100,16 +100,16 @@ export function WorkspaceHeader({
   localWorkspacePath?: string;
   projectName: string;
   activeTaskTitle: string;
-  activeTaskChangeSummary?: RobinDoneTaskChangeSummary | null;
+  activeTaskChangeSummary?: StepvokeTaskChangeSummary | null;
   hasUpdateReady: boolean;
   activeTaskId: string | null;
   user?: UserInfo | null;
   activeTraceId: string | null;
   activeSessionId: string | null;
-  activeTaskProvider: RobinDoneProvider | null;
-  resolvedActiveTaskMeta?: RobinDoneTaskMeta | null;
+  activeTaskProvider: StepvokeProvider | null;
+  resolvedActiveTaskMeta?: StepvokeTaskMeta | null;
   sessionLogPath: string | null;
-  nativeSessionLogProvider: RobinDoneProvider | null;
+  nativeSessionLogProvider: StepvokeProvider | null;
   nativeSessionLogPath: string | null;
   nativeSessionLogExists: boolean;
   nativeSessionLogLoading: boolean;
@@ -137,7 +137,7 @@ export function WorkspaceHeader({
   toggleSidePaneShortcutLabel?: string;
   onReloadSession: (options?: {
     resumeTaskId?: string | null;
-    provider?: RobinDoneProvider | null;
+    provider?: StepvokeProvider | null;
   }) => void | Promise<void>;
   reloadSessionDisabled?: boolean;
   reloadSessionPending?: boolean;

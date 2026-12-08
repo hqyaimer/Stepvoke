@@ -1,11 +1,11 @@
 import {
   DEFAULT_FEEDBACK_TICKET_FRAMEWORK,
-  type RobinDoneProvider,
+  type StepvokeProvider,
   type FeedbackTicketFramework,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export function inferFeedbackFrameworkFromAgentProvider(
-  _provider: RobinDoneProvider | null | undefined,
+  _provider: StepvokeProvider | null | undefined,
 ): FeedbackTicketFramework {
   return DEFAULT_FEEDBACK_TICKET_FRAMEWORK;
 }

@@ -1,5 +1,5 @@
-import type { OutputStyle, OutputStyleConfig } from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+import type { OutputStyle, OutputStyleConfig } from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface IOutputStyleService {

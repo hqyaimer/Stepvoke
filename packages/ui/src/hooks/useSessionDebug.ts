@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { SessionDebugSnapshot } from "@robindone/shared";
+import type { SessionDebugSnapshot } from "@stepvoke/shared";
 import { useServices } from "@/hooks/useServices.js";
 
 const REFRESH_INTERVAL_MS = 1000;
@@ -16,11 +16,11 @@ export function useSessionDebug({
   taskId: string | null;
   enabled?: boolean;
 }) {
-  const { robindoneAgentService } = useServices();
+  const { stepvokeAgentService } = useServices();
   const scopeKey = JSON.stringify([workspaceIdentity?.trim() || workspacePath, taskId]);
   const [result, setResult] = useState<{
     key: string;
-    service: typeof robindoneAgentService;
+    service: typeof stepvokeAgentService;
     data: SessionDebugSnapshot | null;
     error: boolean;
   } | null>(null);
@@ -30,20 +30,20 @@ export function useSessionDebug({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = async () => {
       try {
-        const data = await robindoneAgentService.readSessionDebug({
+        const data = await stepvokeAgentService.readSessionDebug({
           workspacePath,
           workspaceIdentity,
           sessionId: taskId,
         });
         if (!disposed)
-          setResult({ key: scopeKey, service: robindoneAgentService, data, error: false });
+          setResult({ key: scopeKey, service: stepvokeAgentService, data, error: false });
       } catch {
         if (!disposed)
           setResult((previous) => ({
             key: scopeKey,
-            service: robindoneAgentService,
+            service: stepvokeAgentService,
             data:
-              previous?.key === scopeKey && previous.service === robindoneAgentService
+              previous?.key === scopeKey && previous.service === stepvokeAgentService
                 ? previous.data
                 : null,
             error: true,
@@ -58,8 +58,8 @@ export function useSessionDebug({
       disposed = true;
       clearTimeout(timer);
     };
-  }, [enabled, scopeKey, taskId, workspaceIdentity, workspacePath, robindoneAgentService]);
+  }, [enabled, scopeKey, taskId, workspaceIdentity, workspacePath, stepvokeAgentService]);
   const current =
-    result?.key === scopeKey && result.service === robindoneAgentService ? result : null;
+    result?.key === scopeKey && result.service === stepvokeAgentService ? result : null;
   return { ...(current?.data ?? EMPTY_DEBUG), error: current?.error ?? false };
 }

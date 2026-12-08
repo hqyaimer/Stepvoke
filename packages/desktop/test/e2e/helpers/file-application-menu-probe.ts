@@ -2,7 +2,7 @@ import {
   PlatformChannels,
   type FileApplicationInfo,
   type FileApplicationTarget,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 type Handler = (...args: unknown[]) => unknown;
 declare global {

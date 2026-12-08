@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  isRobinDoneAgentProvider,
-  ROBINDONE_AGENT_PROVIDER,
-  type RobinDoneProvider,
-} from "@robindone/shared";
-import type { IModelSelectionService, ModelSelectionView } from "@robindone/services";
+  isStepvokeAgentProvider,
+  STEPVOKE_AGENT_PROVIDER,
+  type StepvokeProvider,
+} from "@stepvoke/shared";
+import type { IModelSelectionService, ModelSelectionView } from "@stepvoke/services";
 import {
   buildModelConfigMissingUiError,
   type ModelConfigMissingUiError,
@@ -46,14 +46,14 @@ export function resolveModelSelectionReadinessStatus(
 export function useDraftModelReadinessGate(params: {
   workspacePath: string;
   workspaceIdentity?: string;
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
   sessionId: string | null;
   modelSelectionService: Pick<IModelSelectionService, "getView" | "onDidChange">;
 }): DraftModelReadinessGate {
   const { workspacePath, workspaceIdentity, provider, sessionId, modelSelectionService } = params;
   const workspaceKey = workspaceIdentity?.trim() || workspacePath;
-  const displayProvider = provider ?? ROBINDONE_AGENT_PROVIDER;
-  const enabled = sessionId === null && isRobinDoneAgentProvider(displayProvider);
+  const displayProvider = provider ?? STEPVOKE_AGENT_PROVIDER;
+  const enabled = sessionId === null && isStepvokeAgentProvider(displayProvider);
   const gateKey = `${workspaceKey}\u0000${displayProvider}`;
   const scope = useMemo(() => ({ gateKey }), [enabled, gateKey, modelSelectionService]);
   const [state, setState] = useState<DraftModelReadinessState>(() => ({

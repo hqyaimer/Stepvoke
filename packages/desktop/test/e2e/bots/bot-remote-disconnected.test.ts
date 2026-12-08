@@ -1,4 +1,4 @@
-import type { BotsConfigFile, BotsStateFile } from "@robindone/shared";
+import type { BotsConfigFile, BotsStateFile } from "@stepvoke/shared";
 
 import {
   createBotsServiceHarness,
@@ -78,9 +78,9 @@ describe("Bot remote workspace delivery E2E", () => {
           ensureConnectedCalls += 1;
           return { ok: true };
         },
-        getRobinDoneTaskService: async () => {
+        getStepvokeTaskService: async () => {
           remoteTaskServiceCalls += 1;
-          return harness.robindoneTaskService;
+          return harness.stepvokeTaskService;
         },
       },
     });

@@ -103,7 +103,7 @@ Active Model（既有执行机制，不变）
 | 1 | UI 新任务默认模型（派生面） | `useDraftConfigControl` 草稿派生（`resolvePresetDraftEffectiveSelection`） | 有活跃方案且草稿**无显式意图** → 有效选择**实时** = `general` 槽位（不写草稿 intent；提交经 `createComposerSubmissionConfig` 冻结派生结果，与显式选择同一出口）。设置页切方案即时刷新。上游 Recent/preferred 种子在有方案时跳过——否则 Recent 会被当成显式选择压过跟随（2026-12-03 真机勘误配套） |
 | 2 | UI 计划模式提交 | 同上派生 | `planEnabled=true` 的提交：有效 `modelSelection` = `plan` 槽位（全局裁决，覆盖显式选择）；关闭回到显式选择/角色槽位。切模型伴随既有的 model_change marker/toast 投影（真实模型变化，非伪装）。工具主动 `EnterPlanMode`（轮内）不换当前轮模型——轮已起跑，下一提交按该轮结束时 planEnabled 走本条。**普通态显式优先**（2026-12-03 真机勘误）：首版实现无条件返回槽位、显式手选被吞掉导致模型切不动，已改为「显式选择 > 方案槽位 > 既有链」 |
 | 3 | UI 已绑定会话回跟随方案 | 既有 `switchModelConfig` CAS（SessionPane 链） | 模型菜单「跟随方案」选中 → 对当前会话按派生槽位（planEnabled→plan 槽否则 general 槽，含槽位档位）发一次 CAS；草稿（未绑定）只更新草稿意图。CAS 失败按既有恢复链，不循环 |
-| 4 | 宿主自动创建会话 | `robindoneTaskServiceAdapter.createTask`（`resolveAutoSessionDefaultMode` 同构位置） | `params.modelSelection/model` 缺席且 `params.agentIdentity={kind:"worker"}` → 读名册取该 worker 解析槽位；无 agentIdentity（触发器订阅者=master 等）→ `general` 槽位；解析失败 warn 后落空（既有链），不阻断创建 |
+| 4 | 宿主自动创建会话 | `stepvokeTaskServiceAdapter.createTask`（`resolveAutoSessionDefaultMode` 同构位置） | `params.modelSelection/model` 缺席且 `params.agentIdentity={kind:"worker"}` → 读名册取该 worker 解析槽位；无 agentIdentity（触发器订阅者=master 等）→ `general` 槽位；解析失败 warn 后落空（既有链），不阻断创建 |
 | 5 | subagent 缺省 | `subagents/readRuntimeConfig` ready 快照加可选 `presetSubtaskModelSelection`（Host 读设置解析）→ `resolveSubagentSelection` 新增 `defaultSelection` 入参：override > profile 显式 > **方案 subtask** > 父继承 | 快照随每个父轮刷新，方案切换下一父轮生效；无方案字段缺席 = 既有父继承 |
 | 6 | worker 会话唤醒续聊 | 触发器/ContactAgent 对已存在会话的投递（resume 路径） | **后置**（见 §9）：MVP 里已存在会话保持其模型；方案切换对 worker 的下一次**物化**（新会话）生效 |
 
@@ -162,9 +162,9 @@ Active Model（既有执行机制，不变）
 | 层 | 文件 | 改动 |
 | -- | ---- | ---- |
 | shared 类型 | `packages/shared/src/model-presets.ts`（新） | schema + `resolvePresetSlot` 纯解析 + 类别常量 |
-| AppSettings | `packages/shared/src/protocol.ts`、`validationAppSettings.ts` | 两键 + 校验（编译期双向守卫对齐 robindoneProjects 模式） |
+| AppSettings | `packages/shared/src/protocol.ts`、`validationAppSettings.ts` | 两键 + 校验（编译期双向守卫对齐 stepvokeProjects 模式） |
 | 名册 | `packages/shared/src/worker-roster/worker-registry.ts`、contracts `manage-workers.ts`、core handler | `modelCategory` 字段/工具面/描述 |
-| 宿主解析 | `packages/services/src/robindone-agent/robindoneTaskServiceAdapter.ts`（createTask）、新 `model-preset-resolution/` 纯模块 | 注入点 #4（镜像 auto-session-default-mode 结构） |
+| 宿主解析 | `packages/services/src/stepvoke-agent/stepvokeTaskServiceAdapter.ts`（createTask）、新 `model-preset-resolution/` 纯模块 | 注入点 #4（镜像 auto-session-default-mode 结构） |
 | subagent | `packages/shared/src/subagent-runtime-config.ts`（快照字段）、`packages/services/src/subagents/*`（Host 组装）、core `subagent-selection.ts` + `methods/subagent.ts` | 注入点 #5 |
 | 设置页 | `packages/ui/src/settings/ModelPresetsSection.tsx`（新）+ `SettingsPage.tsx` 接线 + i18n | §6 |
 | composer | `packages/ui/src/v4/composer/`（`ModelPresetSelect` 新件 + `useDraftConfigControl` 派生 + `V4ComposerToolbar` 分支） | §7 + 注入点 #1/#2/#3 |

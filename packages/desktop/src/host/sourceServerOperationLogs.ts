@@ -1,4 +1,4 @@
-import { Emitter } from "@robindone/rpc";
+import { Emitter } from "@stepvoke/rpc";
 import {
   normalizeRemoteConnectionError,
   remoteConnectionFailureLogLevel,
@@ -7,8 +7,8 @@ import {
   type ConnectionProfile,
   type RemoteTarget,
   type SourceServerOperationLog,
-} from "@robindone/shared";
-import type { TransportContext } from "@robindone/server/source-server";
+} from "@stepvoke/shared";
+import type { TransportContext } from "@stepvoke/server/source-server";
 
 type Operation = { sequence: number; logs: SourceServerOperationLog[] };
 

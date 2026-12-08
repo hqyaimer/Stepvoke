@@ -1,5 +1,5 @@
 import { createSourceServerMigrationCounts } from "./sourceServerMigrationCounts.js";
-import { Emitter, type Event } from "@robindone/rpc";
+import { Emitter, type Event } from "@stepvoke/rpc";
 import {
   sourceServerManagementSnapshotSchema,
   sourceServerLifecycleSourceIdSchema,
@@ -22,7 +22,7 @@ import {
   type SourceServerManagementStateDelta,
   type SourceServerOperationLog,
   type SourceServerRunningTasksResult,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type {
   SourceServerDirectorySnapshot,
   SourceServerReconnectCandidate,
@@ -35,7 +35,7 @@ import type {
 import type {
   ISourceServerManagementService,
   UpdateConnectionProfileInput,
-} from "@robindone/services";
+} from "@stepvoke/services";
 
 interface SourceServerManagementDirectory {
   readonly onDidChange?: Event<void>;

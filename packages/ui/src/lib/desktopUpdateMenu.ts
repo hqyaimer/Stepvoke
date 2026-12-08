@@ -1,12 +1,12 @@
 import {
-  ROBINDONE_PRODUCT_FLAVOR,
-  type RobinDoneProductFlavor,
+  STEPVOKE_PRODUCT_FLAVOR,
+  type StepvokeProductFlavor,
   type UpdateStatePayload,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 // 更新入口跟随产品身份而不是后端环境：Preview 身份（含生产后端的 Preview）禁用更新器。
 export function shouldShowDesktopUpdateEntry(
-  flavor: RobinDoneProductFlavor = ROBINDONE_PRODUCT_FLAVOR,
+  flavor: StepvokeProductFlavor = STEPVOKE_PRODUCT_FLAVOR,
 ): boolean {
   return flavor === "production";
 }

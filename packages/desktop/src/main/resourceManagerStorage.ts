@@ -11,14 +11,14 @@ import {
   PlatformChannels,
   type StorageCleanRequest,
   type StorageRootSpec,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   createFsStorageCleaner,
   createStorageRootsResolver,
   createStorageService,
   getDataBaseDir,
   type IStorageService,
-} from "@robindone/services/node";
+} from "@stepvoke/services/node";
 import { logger } from "./logger.js";
 import { createStorageScanWorkerRunner } from "./storageScanWorkerClient.js";
 

@@ -1,6 +1,6 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { TID_TASK_ITEM, testId } from "@robindone/shared/test-ids";
+import { TID_TASK_ITEM, testId } from "@stepvoke/shared/test-ids";
 import {
   clickV4Stop,
   getV4PaneSnapshot,
@@ -12,7 +12,7 @@ import {
 
 async function readQueryCounts() {
   const directory = await browser.electron.execute(
-    () => process.env.ROBINDONE_E2E_RUNTIME_LOG_DIR!,
+    () => process.env.STEPVOKE_E2E_RUNTIME_LOG_DIR!,
   );
   const logs = await Promise.all(
     (await readdir(directory))
@@ -42,7 +42,7 @@ describe("TSL40：完整桌面连续输出不重复读取侧栏目录", () => {
     await waitForV4TimelineContaining("ACTIVITY_29", 30_000);
     const after = await readQueryCounts();
     await writeFile(
-      join(process.env.ROBINDONE_E2E_ARTIFACT_DIR!, "sidebar-query-counts.json"),
+      join(process.env.STEPVOKE_E2E_ARTIFACT_DIR!, "sidebar-query-counts.json"),
       JSON.stringify({ before, after }),
     );
     expect(after).toEqual(before);
@@ -63,7 +63,7 @@ describe("TSL40：完整桌面连续输出不重复读取侧栏目录", () => {
       (await $(selector).getText()).includes("E2E_ACTIVITY_RENAMED"),
     );
     await browser.saveScreenshot(
-      join(process.env.ROBINDONE_E2E_ARTIFACT_DIR!, "sidebar-activity-renamed.png"),
+      join(process.env.STEPVOKE_E2E_ARTIFACT_DIR!, "sidebar-activity-renamed.png"),
     );
   });
 });

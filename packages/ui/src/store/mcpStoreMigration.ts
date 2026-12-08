@@ -1,4 +1,4 @@
-import type { McpServerConfig, NativeMcpServerRecord } from "@robindone/shared";
+import type { McpServerConfig, NativeMcpServerRecord } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import {
   fetchNativeMcpServers,
@@ -16,15 +16,15 @@ interface CommonMcpMigrationResult extends MigrateLegacyResult {
   changed: boolean;
 }
 
-function isRobinDoneAgentUserServer(server: NativeMcpServerRecord): boolean {
+function isStepvokeAgentUserServer(server: NativeMcpServerRecord): boolean {
   return (
-    server.source === "robindoneagentmcp" &&
+    server.source === "stepvokeagentmcp" &&
     server.scope === "user" &&
-    (!server.location || server.location.source === "robindone")
+    (!server.location || server.location.source === "stepvoke")
   );
 }
 
-export async function importLegacyCommonServersToRobinDoneAgent(
+export async function importLegacyCommonServersToStepvokeAgent(
   platform: McpPlatformService | null,
   legacyServers: Record<string, McpServerConfig>,
   nativeServers: NativeMcpServerRecord[],
@@ -44,7 +44,7 @@ export async function importLegacyCommonServersToRobinDoneAgent(
   }
 
   const existingNames = new Set(
-    nativeServers.filter(isRobinDoneAgentUserServer).map((server) => server.name),
+    nativeServers.filter(isStepvokeAgentUserServer).map((server) => server.name),
   );
   let importedCount = 0;
   let skippedCount = 0;
@@ -58,7 +58,7 @@ export async function importLegacyCommonServersToRobinDoneAgent(
     try {
       const persisted = await persistCliMcpToUserDirectory(platform, {
         action: "upsert",
-        source: "robindoneagentmcp",
+        source: "stepvokeagentmcp",
         name,
         config,
       });
@@ -98,7 +98,7 @@ export async function importLegacyCommonServersToRobinDoneAgent(
   };
 }
 
-export async function migrateStoredCommonMcpToRobinDoneAgent(
+export async function migrateStoredCommonMcpToStepvokeAgent(
   platform: McpPlatformService | null,
   nativeServers: NativeMcpServerRecord[],
   workspacePath?: string,
@@ -109,14 +109,14 @@ export async function migrateStoredCommonMcpToRobinDoneAgent(
   }
 
   // 旧通用 MCP 保存在 localStorage，不迁移就直接去掉 common 读取会让用户配置从设置页和运行时消失。
-  const migration = await importLegacyCommonServersToRobinDoneAgent(
+  const migration = await importLegacyCommonServersToStepvokeAgent(
     platform,
     legacyServers,
     nativeServers,
-    "localStorage:robindone-mcp-config",
+    "localStorage:stepvoke-mcp-config",
   );
   if (migration.completed) {
-    // 只有确认写入 robindone agent 目录后才清理旧数据，避免 Web 端没有 desktop bridge 时丢配置。
+    // 只有确认写入 stepvoke agent 目录后才清理旧数据，避免 Web 端没有 desktop bridge 时丢配置。
     clearLegacyCommonMcpServers();
   }
   if (!migration.changed) {
@@ -124,7 +124,7 @@ export async function migrateStoredCommonMcpToRobinDoneAgent(
   }
 
   logger.info(
-    `[mcpStore] migrated ${migration.importedCount} legacy common MCP servers to robindone agent config`,
+    `[mcpStore] migrated ${migration.importedCount} legacy common MCP servers to stepvoke agent config`,
   );
   return fetchNativeMcpServers(platform, { workspacePath });
 }

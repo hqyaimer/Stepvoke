@@ -4,7 +4,7 @@ import type {
   GitBranchMutationResult,
   GitFileChange,
   GitHeadRefType,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 interface GitDirtySectionLike {
   changes: Array<{

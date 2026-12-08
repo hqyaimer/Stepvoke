@@ -11,11 +11,11 @@ import {
 } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type ReactNode } from "react";
-import type { BotConfig, BotServiceStatus } from "@robindone/shared";
-import { isFeishuBotProvider } from "@robindone/shared";
+import type { BotConfig, BotServiceStatus } from "@stepvoke/shared";
+import { isFeishuBotProvider } from "@stepvoke/shared";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 import { cn } from "@/components/lib/utils.js";
 import { logger } from "@/logger.js";
@@ -38,7 +38,7 @@ function TelegramBotFatherQrPanel({
   onCredentialValueChange: (value: string) => void;
   onSaveSecret: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -157,7 +157,7 @@ export function ProviderSettingsCard({
   onUnbind: () => void;
   onCopyBindCommand: () => void;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   if (bot.provider === "webhook") {
     return null;
   }

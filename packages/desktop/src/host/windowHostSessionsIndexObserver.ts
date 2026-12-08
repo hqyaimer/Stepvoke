@@ -1,11 +1,11 @@
-import { createServiceLogger } from "@robindone/services/node";
+import { createServiceLogger } from "@stepvoke/services/node";
 import { createHash } from "node:crypto";
-import { collectMobilePushEvents, type MobilePushEvent } from "@robindone/shared/web-remote-relay";
-import type { IDisposable } from "@robindone/rpc";
+import { collectMobilePushEvents, type MobilePushEvent } from "@stepvoke/shared/web-remote-relay";
+import type { IDisposable } from "@stepvoke/rpc";
 import {
-  ROBINDONE_AGENT_RUNTIME_UNAVAILABLE_CODE,
-  type IRobinDoneAgentService,
-} from "@robindone/services";
+  STEPVOKE_AGENT_RUNTIME_UNAVAILABLE_CODE,
+  type IStepvokeAgentService,
+} from "@stepvoke/services";
 import {
   PROTOCOL_V4_LIMITS,
   sessionsIndexTopic,
@@ -14,7 +14,7 @@ import {
   type SessionsIndexTopicFrame,
   type SessionsIndexTopicWireCandidate,
   type SessionSummary,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 
 const notificationLogger = createServiceLogger("mobile-push");
 
@@ -23,14 +23,14 @@ const MAX_STAGED_WIRES = 1_024;
 const MAX_STAGED_BYTES = 32 * 1024 * 1024;
 
 type SessionsIndexAgentService = Pick<
-  IRobinDoneAgentService,
+  IStepvokeAgentService,
   | "subscribeSessionsIndexV4"
   | "resyncSessionsIndexV4"
   | "unsubscribeSessionsIndexV4"
   | "onDynamicSessionsIndexFrame"
   | "onAgentRuntimeRestarted"
 > &
-  Partial<Pick<IRobinDoneAgentService, "onAgentRuntimeLifecycle">>;
+  Partial<Pick<IStepvokeAgentService, "onAgentRuntimeLifecycle">>;
 
 export interface WindowHostSessionsIndexObserver {
   start(): Promise<void>;
@@ -41,7 +41,7 @@ function isRuntimeUnavailableError(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
-    (error as { code?: unknown }).code === ROBINDONE_AGENT_RUNTIME_UNAVAILABLE_CODE
+    (error as { code?: unknown }).code === STEPVOKE_AGENT_RUNTIME_UNAVAILABLE_CODE
   );
 }
 
@@ -57,7 +57,7 @@ export function createWindowHostSessionsIndexObserver(options: {
   agentService: SessionsIndexAgentService;
   target: { workspacePath: string; workspaceIdentity?: string };
   onSessionsChange: (sessions: SessionSummary[]) => void;
-  onRunStarted?: (run: import("@robindone/shared/web-remote-relay").MobilePushRun) => void;
+  onRunStarted?: (run: import("@stepvoke/shared/web-remote-relay").MobilePushRun) => void;
   onNotification?: (event: MobilePushEvent) => void;
   onError?: (error: unknown) => void;
 }): WindowHostSessionsIndexObserver {

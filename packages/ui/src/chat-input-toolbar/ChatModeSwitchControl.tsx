@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
-import type { RobinDoneConfigOption, RobinDoneProvider } from "@robindone/shared";
+import type { StepvokeConfigOption, StepvokeProvider } from "@stepvoke/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { ConfigSelect } from "@/chat-input-toolbar/display.js";
-import type { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function ChatModeSwitchControl({
   compactIconOnly = false,
@@ -22,16 +22,16 @@ export function ChatModeSwitchControl({
   compactIconOnly?: boolean;
   disabled?: boolean;
   disabledReason?: string;
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"];
+  intl: ReturnType<typeof useStepvokeIntl>["intl"];
   labelVisibilityClassName?: string;
-  modeOption: RobinDoneConfigOption;
+  modeOption: StepvokeConfigOption;
   modeShortcutLabel: string;
   modeTriggerRef: RefObject<HTMLSpanElement | null>;
-  onConfigValueChange: (option: RobinDoneConfigOption, value: string) => void;
+  onConfigValueChange: (option: StepvokeConfigOption, value: string) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   restoreFocusSelector?: string | null;
-  selectedProvider: RobinDoneProvider;
+  selectedProvider: StepvokeProvider;
 }) {
   return (
     <ConfigSelect

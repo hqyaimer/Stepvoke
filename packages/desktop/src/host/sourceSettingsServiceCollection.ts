@@ -21,8 +21,8 @@ import {
   ISettingsSyncService,
   type IServiceAccessor,
   type ServiceDescriptor,
-} from "@robindone/services";
-import type { SourceServerConnectionState } from "@robindone/shared";
+} from "@stepvoke/services";
+import type { SourceServerConnectionState } from "@stepvoke/shared";
 
 export function shouldDetachSourceSettingsAttachment(state: SourceServerConnectionState): boolean {
   // 只有 online generation 可继续服务设置，updating 也可能已经 dispose 旧连接。

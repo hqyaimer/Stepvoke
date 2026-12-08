@@ -43,7 +43,7 @@ function expectStatus(result, status, label) {
 function verifyBashEmbeddedSearch(plan) {
   const buildResult = execute(
     "pnpm",
-    ["--dir", repoRoot, "--filter", "@robindone/bootstrap^...", "--if-present", "build"],
+    ["--dir", repoRoot, "--filter", "@stepvoke/bootstrap^...", "--if-present", "build"],
     { cwd: repoRoot, env: process.env },
   );
   expectStatus(buildResult, 0, "Bash embedded search dependency build");
@@ -52,7 +52,7 @@ function verifyBashEmbeddedSearch(plan) {
     "pnpm",
     [
       "--dir",
-      join(repoRoot, "apps/robindone-cli"),
+      join(repoRoot, "apps/stepvoke-cli"),
       "exec",
       "vitest",
       "run",
@@ -64,10 +64,10 @@ function verifyBashEmbeddedSearch(plan) {
       cwd: repoRoot,
       env: {
         ...process.env,
-        ...(plan.bfsPath ? { ROBINDONE_BFS_BINARY: plan.bfsPath } : {}),
-        ROBINDONE_REQUIRE_NATIVE_SEARCH_E2E: "1",
-        ROBINDONE_RG_BINARY: plan.rgPath,
-        ROBINDONE_UGREP_BINARY: plan.ugrepPath,
+        ...(plan.bfsPath ? { STEPVOKE_BFS_BINARY: plan.bfsPath } : {}),
+        STEPVOKE_REQUIRE_NATIVE_SEARCH_E2E: "1",
+        STEPVOKE_RG_BINARY: plan.rgPath,
+        STEPVOKE_UGREP_BINARY: plan.ugrepPath,
       },
     },
   );
@@ -80,11 +80,11 @@ function verifyBashEmbeddedSearch(plan) {
 }
 
 async function resolveNativeSearchPlan(outputDir) {
-  const targetPlatform = process.env.ROBINDONE_TARGET_OS?.trim() || process.platform;
-  const targetArch = process.env.ROBINDONE_TARGET_ARCH?.trim() || process.arch;
-  const bfsPath = process.env.ROBINDONE_BFS_BINARY?.trim();
-  const rgPath = process.env.ROBINDONE_RG_BINARY?.trim();
-  const ugrepPath = process.env.ROBINDONE_UGREP_BINARY?.trim();
+  const targetPlatform = process.env.STEPVOKE_TARGET_OS?.trim() || process.platform;
+  const targetArch = process.env.STEPVOKE_TARGET_ARCH?.trim() || process.arch;
+  const bfsPath = process.env.STEPVOKE_BFS_BINARY?.trim();
+  const rgPath = process.env.STEPVOKE_RG_BINARY?.trim();
+  const ugrepPath = process.env.STEPVOKE_UGREP_BINARY?.trim();
   const normalizedPlatform = normalizeNativeSearchPlatform(targetPlatform);
   const requiresBfs = normalizedPlatform !== "win32";
   if (!requiresBfs) {
@@ -101,8 +101,8 @@ async function resolveNativeSearchPlan(outputDir) {
       Boolean(bfsPath || rgPath || ugrepPath),
       false,
       requiresBfs
-        ? "ROBINDONE_BFS_BINARY, ROBINDONE_RG_BINARY, and ROBINDONE_UGREP_BINARY must be provided together"
-        : "ROBINDONE_RG_BINARY and ROBINDONE_UGREP_BINARY must be provided together",
+        ? "STEPVOKE_BFS_BINARY, STEPVOKE_RG_BINARY, and STEPVOKE_UGREP_BINARY must be provided together"
+        : "STEPVOKE_RG_BINARY and STEPVOKE_UGREP_BINARY must be provided together",
     );
     buildNativeSearchTools({
       platform: targetPlatform,
@@ -146,7 +146,7 @@ async function main() {
     process.platform === "darwin" || process.platform === "linux" || process.platform === "win32",
     "this E2E must run on macOS, Linux, or Windows",
   );
-  const e2eRoot = mkdtempSync(join(tmpdir(), "robindone-native-search-e2e-"));
+  const e2eRoot = mkdtempSync(join(tmpdir(), "stepvoke-native-search-e2e-"));
 
   try {
     const plan = await resolveNativeSearchPlan(join(e2eRoot, "runtime-tools"));

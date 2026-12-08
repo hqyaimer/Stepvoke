@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   SESSION_DATABASE_IDENTITY_MIGRATION,
   runSessionDatabaseIdentityMigration,
-} from "@robindone/shared/sqlite-migrations";
+} from "@stepvoke/shared/sqlite-migrations";
 import { readSessionDatabaseIdentity } from "#src/session/sourceServerWorkspaceAliasRepo.js";
 
 const sha = (text: string) => createHash("sha256").update(text.trim()).digest("hex");

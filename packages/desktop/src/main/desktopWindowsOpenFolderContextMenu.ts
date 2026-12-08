@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
-import type { Locale } from "@robindone/shared";
+import type { Locale } from "@stepvoke/shared";
 
-const MENU_KEY_NAME = "RobinDone.OpenInRobinDone";
+const MENU_KEY_NAME = "Stepvoke.OpenInStepvoke";
 const DIRECTORY_MENU_KEY = `HKCU\\Software\\Classes\\Directory\\shell\\${MENU_KEY_NAME}`;
 const DRIVE_MENU_KEY = `HKCU\\Software\\Classes\\Drive\\shell\\${MENU_KEY_NAME}`;
 const MENU_LABELS: Record<Locale, string> = {
-  "zh-CN": "在RobinDone中打开",
-  "en-US": "Open in RobinDone",
+  "zh-CN": "在Stepvoke中打开",
+  "en-US": "Open in Stepvoke",
 };
 
 type Logger = {

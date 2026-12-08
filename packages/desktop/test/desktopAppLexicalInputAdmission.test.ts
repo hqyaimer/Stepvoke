@@ -19,7 +19,7 @@ function mountInput(unlockAfterProbe: boolean) {
   const writes: Array<{ editable: boolean; text: string }> = [];
   const focus = vi.fn();
   Object.assign(input, {
-    __robindoneLexicalInputE2E: {
+    __stepvokeLexicalInputE2E: {
       focus,
       getText: () => input.textContent ?? "",
       setText: (text: string) => {

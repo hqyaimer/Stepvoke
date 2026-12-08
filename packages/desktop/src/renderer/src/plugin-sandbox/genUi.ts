@@ -16,15 +16,19 @@ import {
   genUiTweakMessageSchema,
   genUiTweakResultSchema,
   genUiTweakAnnotationSchema,
-} from "@robindone/shared/gen-ui";
+} from "@stepvoke/shared/gen-ui";
 import { installGenUiTweakRuntime } from "./genUiTweakRuntime.js";
+import {
+  defineLegacyBrandPageApiAliases,
+  dispatchBrandPageEvent,
+} from "./legacyBrandPageApi.js";
 
 const initial = JSON.parse(
-  document.getElementById("robindone-gen-ui-initial-state")?.textContent ?? "null",
+  document.getElementById("stepvoke-gen-ui-initial-state")?.textContent ?? "null",
 ) as unknown;
 let state: GenUiWidgetState | null =
   initial === null ? null : genUiWidgetStateSchema.parse(initial);
-const app = new App({ name: "robindone-gen-ui", version: "1" }, {}, { autoResize: false });
+const app = new App({ name: "stepvoke-gen-ui", version: "1" }, {}, { autoResize: false });
 
 function observeContentSize() {
   const body = document.body;
@@ -64,9 +68,7 @@ function observeContentSize() {
       return;
     void app
       .sendSizeChanged({ width: next.width, height: Math.ceil(next.height) })
-      .catch((error) =>
-        window.dispatchEvent(new CustomEvent("robindone:error", { detail: String(error) })),
-      );
+      .catch((error) => dispatchBrandPageEvent(window, "stepvoke:error", String(error)));
   };
   const schedule = () => {
     frame ??= requestAnimationFrame(report);
@@ -123,20 +125,17 @@ const update = (context: Record<string, unknown>) => {
   const controls = genUiStyleVariablesSchema.parse(context[GEN_UI_STYLE_CONTEXT_KEY] ?? {});
   for (const [name, value] of Object.entries({ ...variables, ...controls }))
     if (name.startsWith("--")) document.documentElement.style.setProperty(name, value);
-  window.dispatchEvent(
-    new CustomEvent(GEN_UI_GLOBALS_EVENT, {
-      detail: {
-        globals: {
-          widgetState: structuredClone(state),
-          theme: document.documentElement.dataset.theme,
-          visualizationAnnotation:
-            context[GEN_UI_TWEAK_CONTEXT_KEY] === undefined
-              ? null
-              : genUiTweakAnnotationSchema.parse(context[GEN_UI_TWEAK_CONTEXT_KEY]),
-        },
-      },
-    }),
-  );
+  // 事件同时以历史代事件名派发（旧片段监听 `robindone:set_globals`），见 legacyBrandPageApi。
+  dispatchBrandPageEvent(window, GEN_UI_GLOBALS_EVENT, {
+    globals: {
+      widgetState: structuredClone(state),
+      theme: document.documentElement.dataset.theme,
+      visualizationAnnotation:
+        context[GEN_UI_TWEAK_CONTEXT_KEY] === undefined
+          ? null
+          : genUiTweakAnnotationSchema.parse(context[GEN_UI_TWEAK_CONTEXT_KEY]),
+    },
+  });
 };
 app.onhostcontextchanged = update;
 const ready = app.connect(new PostMessageTransport(window.parent, window.parent)).then(() => {
@@ -145,9 +144,7 @@ const ready = app.connect(new PostMessageTransport(window.parent, window.parent)
     document.addEventListener("DOMContentLoaded", observeContentSize, { once: true });
   else observeContentSize();
 });
-void ready.catch((error) =>
-  window.dispatchEvent(new CustomEvent("robindone:error", { detail: String(error) })),
-);
+void ready.catch((error) => dispatchBrandPageEvent(window, "stepvoke:error", String(error)));
 let saves = Promise.resolve();
 const api = Object.freeze({
   get widgetState() {
@@ -178,7 +175,10 @@ const api = Object.freeze({
     if (result.isError) throw new Error("External link was denied");
   },
 });
-Object.defineProperty(window, "robindone", { value: api, writable: false, configurable: false });
+Object.defineProperty(window, "stepvoke", { value: api, writable: false, configurable: false });
+// 改名读兼容（specs/rename-stepvoke-migration.md §4.8）：存量会话的 gen-UI 片段按上一代的页面 API
+// 说明书生成，调用的是 `window.robindone.*`；别名指向同一个运行时对象，不新增能力。
+defineLegacyBrandPageApiAliases(window, api);
 const openAnchor = (event: MouseEvent) => {
   if (event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return;
   const anchor = event.composedPath().find((node) => node instanceof HTMLAnchorElement);
@@ -190,9 +190,7 @@ const openAnchor = (event: MouseEvent) => {
   if (!event.isTrusted || anchor.hasAttribute("download")) return;
   void api
     .openExternal({ href })
-    .catch((error) =>
-      window.dispatchEvent(new CustomEvent("robindone:error", { detail: String(error) })),
-    );
+    .catch((error) => dispatchBrandPageEvent(window, "stepvoke:error", String(error)));
 };
 window.addEventListener("click", openAnchor);
 window.addEventListener("auxclick", openAnchor);

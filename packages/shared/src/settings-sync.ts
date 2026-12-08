@@ -1,5 +1,5 @@
 export type SettingsSyncAgent =
-  | "robindone"
+  | "stepvoke"
   | "claudeCode"
   | "codexCli"
   | "openCode"

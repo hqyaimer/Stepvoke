@@ -1,10 +1,10 @@
 import { join } from "node:path";
 import { access } from "node:fs/promises";
-import type { StdioStream } from "@robindone/server/remote/backend.js";
-import { quotePosixPathArg } from "@robindone/server/remote/posixShell.js";
-import type { RemoteAssetNetworkPort } from "@robindone/server/remote/remoteAssetNetwork.js";
+import type { StdioStream } from "@stepvoke/server/remote/backend.js";
+import { quotePosixPathArg } from "@stepvoke/server/remote/posixShell.js";
+import type { RemoteAssetNetworkPort } from "@stepvoke/server/remote/remoteAssetNetwork.js";
 
-export const REMOTE_BASE = "~/.robindone/server";
+export const REMOTE_BASE = "~/.stepvoke/server";
 
 export interface RemoteAssetDeployOptions {
   /** 取消当前连接初始化；共享 cache 仍可独立完成，但不得继续写入远端 staging。 */

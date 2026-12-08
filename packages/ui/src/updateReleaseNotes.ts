@@ -1,4 +1,4 @@
-import type { Locale, PostUpdateReleaseNotesPayload } from "@robindone/shared";
+import type { Locale, PostUpdateReleaseNotesPayload } from "@stepvoke/shared";
 
 export type LocalizedUpdateReleaseNotes = {
   title: string;

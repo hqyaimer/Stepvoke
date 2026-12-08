@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { RemoteSyncWriteAccessResult } from "@robindone/shared";
+import type { RemoteSyncWriteAccessResult } from "@stepvoke/shared";
 
 export async function checkRemoteSyncDirectoryWriteAccess(
   directoryPath: string,
 ): Promise<RemoteSyncWriteAccessResult> {
   const markerPath = join(
     directoryPath,
-    `.robindone-sync-preflight-${process.pid}-${randomUUID()}`,
+    `.stepvoke-sync-preflight-${process.pid}-${randomUUID()}`,
   );
   try {
     await mkdir(directoryPath, { recursive: true });

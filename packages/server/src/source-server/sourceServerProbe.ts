@@ -2,31 +2,31 @@ import {
   normalizeRemoteArch,
   normalizeRemotePlatform,
   resolveRemotePlatform,
-} from "@robindone/server/remote/detectEnv.js";
-import type { IRemoteBackend } from "@robindone/server/remote/backend.js";
+} from "@stepvoke/server/remote/detectEnv.js";
+import type { IRemoteBackend } from "@stepvoke/server/remote/backend.js";
 import {
   assertSupportedRemoteEnvironment,
   createUnsupportedRemotePlatformError,
   WINDOWS_NATIVE_REMOTE_UNSUPPORTED_MESSAGE,
-} from "@robindone/server/remote/remotePlatformSupport.js";
+} from "@stepvoke/server/remote/remotePlatformSupport.js";
 import {
   collectCommand,
   readLastJsonLine,
   readUniqueVersion,
   throwIfAborted,
-} from "@robindone/server/source-server/sourceServerTransportRuntime.js";
+} from "@stepvoke/server/source-server/sourceServerTransportRuntime.js";
 import type {
   SourceServerProbeOptions,
   SourceServerProbeResult,
   TransportContext,
-} from "@robindone/server/source-server/transportAdapter.js";
+} from "@stepvoke/server/source-server/transportAdapter.js";
 
-const SERVER_ROOT_SHELL = '"$HOME/.robindone/server"';
-const SERVER_BIN_SHELL = '"$HOME/.robindone/server/bin/robindone"';
+const SERVER_ROOT_SHELL = '"$HOME/.stepvoke/server"';
+const SERVER_BIN_SHELL = '"$HOME/.stepvoke/server/bin/stepvoke"';
 const SERVER_CURRENT_SHELL = `${SERVER_ROOT_SHELL}/current.json`;
 const SERVER_STATUS_SHELL = `${SERVER_ROOT_SHELL}/run/status.json`;
 const SERVER_DOWNGRADE_SHELL = `${SERVER_ROOT_SHELL}/downgrade.json`;
-const SOURCE_SERVER_PROBE_MARKER_PREFIX = "__ROBINDONE_PROBE_";
+const SOURCE_SERVER_PROBE_MARKER_PREFIX = "__STEPVOKE_PROBE_";
 
 function buildSourceServerProbeCommand(includeReleaseIdentity: boolean): string {
   return [
@@ -68,7 +68,7 @@ function buildSourceServerProbeCommand(includeReleaseIdentity: boolean): string 
 }
 
 function readSourceServerProbeSections(output: string): Map<string, string> {
-  const parts = output.split(/__ROBINDONE_PROBE_([A-Z]+)__\r?\n/gu);
+  const parts = output.split(/__STEPVOKE_PROBE_([A-Z]+)__\r?\n/gu);
   const sections = new Map<string, string>();
   for (let index = 1; index + 1 < parts.length; index += 2) {
     sections.set(parts[index]!, parts[index + 1]!.trim());
@@ -115,7 +115,7 @@ function warnUnsupportedLibc(platform: string, libcText: string, context: Transp
     phase: "probe",
     level: "warn",
     message:
-      `${detected} glibc ${required} required by the bundled RobinDone Source Server runtime. RobinDone Source Server may fail to start. ` +
+      `${detected} glibc ${required} required by the bundled Stepvoke Source Server runtime. Stepvoke Source Server may fail to start. ` +
       "Continuing installation or connection.",
   });
 }

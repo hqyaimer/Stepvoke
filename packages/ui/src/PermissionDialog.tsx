@@ -15,11 +15,11 @@ import {
 import {
   OFFICIAL_CUA_PERMISSION_RULE_TOOL_NAME,
   WORKFLOW_REFINE_PERMISSION_OPTION_ID,
-  type RobinDonePermissionOption,
-  type RobinDonePermissionRequest,
-  type RobinDoneProvider,
-} from "@robindone/shared";
-import { MAX_PERMISSION_FEEDBACK_CHARS } from "@robindone/shared/robindone-protocol-v4";
+  type StepvokePermissionOption,
+  type StepvokePermissionRequest,
+  type StepvokeProvider,
+} from "@stepvoke/shared";
+import { MAX_PERMISSION_FEEDBACK_CHARS } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
 import { Textarea } from "@/components/ui/textarea.js";
@@ -60,9 +60,9 @@ import {
 } from "@/permissionWorkflowSettings.js";
 import { SaveWorkflowPermissionBlock } from "@/SaveWorkflowPermissionBlock.js";
 import { isSaveWorkflowToolCall } from "@/lib/workflowToolNames.js";
-import { useRobinDoneStoreWithDefault } from "@/store/StoreProvider.js";
+import { useStepvokeStoreWithDefault } from "@/store/StoreProvider.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
-import { useRobinDoneIntl } from "./i18n/IntlProvider.js";
+import { useStepvokeIntl } from "./i18n/IntlProvider.js";
 import { Info, LoaderIcon, WrenchIcon } from "lucide-react";
 
 const MCP_PERMISSION_TOOL_ICON = <WrenchIcon className="size-4 shrink-0 text-foreground-subtle" />;
@@ -107,7 +107,7 @@ function formatPermissionRuleScope(content: string): PermissionRuleScope {
   return { display: `${visible}${suffix}`, truncated };
 }
 
-function readPermissionRuleScopes(option: RobinDonePermissionOption): PermissionRuleScope[] {
+function readPermissionRuleScopes(option: StepvokePermissionOption): PermissionRuleScope[] {
   const scopes: PermissionRuleScope[] = [];
   for (const update of option.response?.permissionUpdates ?? []) {
     if (update.type !== "addRules" || update.behavior !== "allow") continue;
@@ -121,7 +121,7 @@ function readPermissionRuleScopes(option: RobinDonePermissionOption): Permission
   return scopes.slice(0, 5);
 }
 
-function isOfficialCuaProjectPermission(option: RobinDonePermissionOption): boolean {
+function isOfficialCuaProjectPermission(option: StepvokePermissionOption): boolean {
   return (option.response?.permissionUpdates ?? []).some(
     (update) =>
       update.type === "addRules" &&
@@ -135,7 +135,7 @@ function isOfficialCuaProjectPermission(option: RobinDonePermissionOption): bool
  * 该选项不渲染成按钮，而是作为反馈行的应答目标：用户在其他确认窗同一行编号输入行里写修改意见，
  * 提交时应答携带 freeText，CLI broker 据此把 deny 升级为带 workflow_refine_feedback 的用户反馈。
  */
-function isWorkflowRefineOption(option: RobinDonePermissionOption): boolean {
+function isWorkflowRefineOption(option: StepvokePermissionOption): boolean {
   return option.optionId === WORKFLOW_REFINE_PERMISSION_OPTION_ID;
 }
 
@@ -177,10 +177,10 @@ function getOptionLabelMessageId(kind: string): string | null {
 }
 
 const PROVIDER_PERMISSION_OPTION_NAME_LABELS: Partial<
-  Record<RobinDoneProvider, Record<string, string>>
+  Record<StepvokeProvider, Record<string, string>>
 > = {
   glm: {
-    // GLM/RobinDone Agent 通过 RobinDone Agent 发来的项目级记忆授权文案是英文原文。
+    // GLM/Stepvoke Agent 通过 Stepvoke Agent 发来的项目级记忆授权文案是英文原文。
     // 这里把已知 provider-native 权限文案统一归一到 i18n，避免被当成自定义选项直出英文。
     "always allow in this project": "chat.permission.allowForProject",
   },
@@ -208,7 +208,7 @@ const GLOBAL_PERMISSION_OPTION_NAME_LABELS: Record<string, PermissionOptionNameM
 };
 
 function getProviderOptionNameMessageIds(
-  provider: RobinDoneProvider | undefined,
+  provider: StepvokeProvider | undefined,
   name: string,
 ): PermissionOptionNameMessageIds | null {
   const normalizedName = name.trim().replace(/\s+/g, " ").toLowerCase();
@@ -248,7 +248,7 @@ function readUserFacingPermissionReason(value: unknown): string | null {
   return reason && !NON_USER_FACING_PERMISSION_REASONS.has(reason) ? reason : null;
 }
 
-function getPermissionDisplayReason(request: RobinDonePermissionRequest): string | null {
+function getPermissionDisplayReason(request: StepvokePermissionRequest): string | null {
   const rawInput = readRawToolCallInput(request.raw);
   const inputReason = isPlainRecord(rawInput)
     ? (readUserFacingPermissionReason(rawInput.description) ??
@@ -355,7 +355,7 @@ function getPermissionBlockInteraction(blockKind: PermissionBlockKind): Permissi
 }
 
 function buildPermissionToolCall(
-  request: RobinDonePermissionRequest,
+  request: StepvokePermissionRequest,
   preview: ReturnType<typeof getPermissionRequestPreview>,
 ): TaskChatToolCall {
   const rawInput = readRawToolCallInput(request.raw);
@@ -475,7 +475,7 @@ export function PermissionDialog({
   responseError,
   permissionMode,
 }: {
-  request: RobinDonePermissionRequest;
+  request: StepvokePermissionRequest;
   responding?: boolean;
   permissionMode?: string;
   responseError?: string;
@@ -485,7 +485,7 @@ export function PermissionDialog({
    */
   onRespond: (
     requestId: string,
-    option: RobinDonePermissionOption,
+    option: StepvokePermissionOption,
     feedback?: string,
     content?: Record<string, unknown>,
   ) => void;
@@ -494,10 +494,10 @@ export function PermissionDialog({
   workspaceIdentity?: string;
   remoteSessionId?: string;
   workflowSessionModel?: { providerId: string; modelId: string };
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
   isWebRemoteControl?: boolean;
 }) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   // 项目权限全量同步（2026-11-18）：权限窗里的「完全访问」同样按项目去重确认。
   const confirmMode = useYoloModeConfirmation(
     JSON.stringify([
@@ -520,8 +520,8 @@ export function PermissionDialog({
     isWebRemoteControl,
   });
   // M5②.5 store 耦合剥离：主题/代码预览设置在宿主处取 store，向下走 props/render context。
-  const theme = useRobinDoneStoreWithDefault((state) => state.theme, "system");
-  const codePreviewSettings = useRobinDoneStoreWithDefault(
+  const theme = useStepvokeStoreWithDefault((state) => state.theme, "system");
+  const codePreviewSettings = useStepvokeStoreWithDefault(
     (state) => state.codePreviewSettings,
     DEFAULT_CODE_PREVIEW_SETTINGS,
   );
@@ -573,7 +573,7 @@ export function PermissionDialog({
   const workflowSettings = usePermissionWorkflowSettings(request.requestId);
   const workflowSettingsContent = isWorkflowAsk ? workflowSettings.content : undefined;
   const isOptionBlocked = useCallback(
-    (option: RobinDonePermissionOption) =>
+    (option: StepvokePermissionOption) =>
       isWorkflowAsk && workflowSettings.blocked && isWorkflowSettingsCarrier(option),
     [isWorkflowAsk, workflowSettings.blocked],
   );
@@ -644,7 +644,7 @@ export function PermissionDialog({
   );
 
   const respondWithOption = useCallback(
-    (option: RobinDonePermissionOption) => {
+    (option: StepvokePermissionOption) => {
       // 所选子代理模型已不可用：放行要等用户换一个，与「配置」弹层的 Apply 同一条规则。
       if (responding || isOptionBlocked(option)) return;
       const selectedKind = getPermissionOptionDisplayKind(option.kind);
@@ -825,7 +825,7 @@ export function PermissionDialog({
               : blockKind === "execute"
                 ? ExecuteToolCallBlock
                 : FallbackToolCallBlock;
-  // 当前 RobinDone Agent 的 ExitPlanMode 权限请求不再传 legacy switch_mode。
+  // 当前 Stepvoke Agent 的 ExitPlanMode 权限请求不再传 legacy switch_mode。
   // 这里复用 tool identity，避免审批弹窗和聊天区的计划模式工具分流再次漂移。
   const shouldUseSwitchModePlaceholder = resolveToolCallIdentity(toolCall).family === "switch-mode";
   // 工作流确认窗自带本地化标题（「运行此工作流？」）和图主体，走独立块而不是通用预览块。
@@ -949,7 +949,7 @@ export function PermissionDialog({
                 const knownNameLabel = nameMessageIds
                   ? intl.formatMessage({ id: nameMessageIds.label })
                   : null;
-                // RobinDone Agent 协议里 option.name 才是给用户看的真实选项文案，kind 只表示按钮语义。
+                // Stepvoke Agent 协议里 option.name 才是给用户看的真实选项文案，kind 只表示按钮语义。
                 // 之前这里一律按 kind 本地化，像 switch_mode 这类不同语义但同属 allow_always 的选项，
                 // 会被错误压成两条一模一样的“始终允许”。
                 const preferOptionName = shouldPreferPermissionOptionName(option);

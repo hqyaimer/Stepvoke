@@ -1,4 +1,4 @@
-import type { GitRepositorySummary } from "@robindone/shared";
+import type { GitRepositorySummary } from "@stepvoke/shared";
 
 type GitActionMenuPrimaryActionId = "commit" | "push";
 

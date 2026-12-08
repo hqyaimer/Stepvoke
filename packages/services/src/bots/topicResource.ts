@@ -3,9 +3,9 @@ import type {
   BotInboundAttachment,
   BotsConfigFile,
   BotsStateFile,
-  RobinDoneProtocolTrace,
-} from "@robindone/shared";
-import { PROTOCOL_V4_LIMITS } from "@robindone/shared/robindone-protocol-v4";
+  StepvokeProtocolTrace,
+} from "@stepvoke/shared";
+import { PROTOCOL_V4_LIMITS } from "@stepvoke/shared/stepvoke-protocol-v4";
 
 export interface TopicResourceRequest {
   taskId: string;
@@ -16,7 +16,7 @@ export interface TopicResourceRequest {
   workspaceIdentity?: string;
   resourceIndex?: number;
   signal?: AbortSignal;
-  trace?: RobinDoneProtocolTrace;
+  trace?: StepvokeProtocolTrace;
   remoteSessionId?: string;
 }
 

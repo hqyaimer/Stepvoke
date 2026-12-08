@@ -1,4 +1,4 @@
-export type RobinDoneBackgroundTaskControlStatus =
+export type StepvokeBackgroundTaskControlStatus =
   | "pending"
   | "running"
   | "completed"
@@ -6,14 +6,14 @@ export type RobinDoneBackgroundTaskControlStatus =
   | "killed"
   | "lost";
 
-export interface RobinDoneBackgroundTaskControlItem {
+export interface StepvokeBackgroundTaskControlItem {
   jobId: string;
   toolCallId?: string;
   command: string;
   taskKind: "agent" | "bash";
   cancellable?: boolean;
   title?: string;
-  status: RobinDoneBackgroundTaskControlStatus;
+  status: StepvokeBackgroundTaskControlStatus;
   startedAt?: number;
   elapsedMs?: number;
   pid?: number;
@@ -23,7 +23,7 @@ export interface RobinDoneBackgroundTaskControlItem {
   raw?: unknown;
 }
 
-const ACTIVE_BACKGROUND_TASK_CONTROL_STATUSES = new Set<RobinDoneBackgroundTaskControlStatus>([
+const ACTIVE_BACKGROUND_TASK_CONTROL_STATUSES = new Set<StepvokeBackgroundTaskControlStatus>([
   "running",
 ]);
 
@@ -148,7 +148,7 @@ function normalizeToken(value: string | undefined): string {
   );
 }
 
-type BackgroundTaskControlKind = RobinDoneBackgroundTaskControlItem["taskKind"];
+type BackgroundTaskControlKind = StepvokeBackgroundTaskControlItem["taskKind"];
 
 function taskKindFromToken(token: string): BackgroundTaskControlKind | undefined {
   if (
@@ -223,7 +223,7 @@ function resolveTaskKind(record: Record<string, unknown>): BackgroundTaskControl
  * 旧 background task 事件的唯一 kind 兼容入口。
  * 新协议应直接携带 taskKind；只有历史记录缺字段时才从工具名/类型别名恢复。
  */
-export function resolveRobinDoneBackgroundTaskControlKind(
+export function resolveStepvokeBackgroundTaskControlKind(
   value: unknown,
 ): BackgroundTaskControlKind | undefined {
   return isPlainRecord(value) ? resolveTaskKind(value) : undefined;
@@ -243,7 +243,7 @@ function readDisplayCommand(
   );
 }
 
-function normalizeStatus(value: string | undefined): RobinDoneBackgroundTaskControlStatus {
+function normalizeStatus(value: string | undefined): StepvokeBackgroundTaskControlStatus {
   const normalized = normalizeToken(value);
   if (
     normalized === "queued" ||
@@ -297,7 +297,7 @@ function normalizeStatus(value: string | undefined): RobinDoneBackgroundTaskCont
 
 function readJobId(record: Record<string, unknown>, command: string): string {
   const explicitId = readStringField(record, [
-    // RobinDone Protocol 后台任务取消入口按 taskId 查找 runtime task 记录；
+    // Stepvoke Protocol 后台任务取消入口按 taskId 查找 runtime task 记录；
     // 若这里落到 toolCallId，UI 会发送 call_*，后端只能返回 background_task_not_found。
     "taskId",
     "task_id",
@@ -317,18 +317,18 @@ function readJobId(record: Record<string, unknown>, command: string): string {
   return `background-task:${pid ?? "no-pid"}:${startedAt ?? "no-start"}:${command}`;
 }
 
-export function parseRobinDoneBackgroundTaskControlItems(
+export function parseStepvokeBackgroundTaskControlItems(
   value: unknown,
-): RobinDoneBackgroundTaskControlItem[] {
+): StepvokeBackgroundTaskControlItem[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  const jobsById = new Map<string, RobinDoneBackgroundTaskControlItem>();
+  const jobsById = new Map<string, StepvokeBackgroundTaskControlItem>();
   for (const item of value) {
     if (!isPlainRecord(item)) {
       continue;
     }
-    const taskKind = resolveRobinDoneBackgroundTaskControlKind(item);
+    const taskKind = resolveStepvokeBackgroundTaskControlKind(item);
     if (!taskKind) {
       continue;
     }
@@ -352,7 +352,7 @@ export function parseRobinDoneBackgroundTaskControlItems(
     const stdoutTail = readStringField(item, ["stdoutTail", "stdout_tail"]);
     const stderrTail = readStringField(item, ["stderrTail", "stderr_tail"]);
     const outputTail = readStringField(item, ["outputTail", "output_tail"]);
-    const job: RobinDoneBackgroundTaskControlItem = {
+    const job: StepvokeBackgroundTaskControlItem = {
       jobId,
       ...(toolCallId ? { toolCallId } : {}),
       command,
@@ -373,14 +373,14 @@ export function parseRobinDoneBackgroundTaskControlItems(
   return Array.from(jobsById.values());
 }
 
-export function isActiveRobinDoneBackgroundTaskControlItem(
-  job: RobinDoneBackgroundTaskControlItem,
+export function isActiveStepvokeBackgroundTaskControlItem(
+  job: StepvokeBackgroundTaskControlItem,
 ): boolean {
   return ACTIVE_BACKGROUND_TASK_CONTROL_STATUSES.has(job.status);
 }
 
-export function getRobinDoneBackgroundTaskControlItemElapsedMs(
-  job: RobinDoneBackgroundTaskControlItem,
+export function getStepvokeBackgroundTaskControlItemElapsedMs(
+  job: StepvokeBackgroundTaskControlItem,
   now = Date.now(),
 ): number {
   const elapsedFromStart =
@@ -388,16 +388,16 @@ export function getRobinDoneBackgroundTaskControlItemElapsedMs(
   return Math.max(elapsedFromStart ?? 0, job.elapsedMs ?? 0);
 }
 
-export function collectVisibleRobinDoneBackgroundTaskControlItems(
-  jobs: readonly RobinDoneBackgroundTaskControlItem[],
+export function collectVisibleStepvokeBackgroundTaskControlItems(
+  jobs: readonly StepvokeBackgroundTaskControlItem[],
   now = Date.now(),
   thresholdMs = 30_000,
-): Array<RobinDoneBackgroundTaskControlItem & { elapsedMs: number }> {
+): Array<StepvokeBackgroundTaskControlItem & { elapsedMs: number }> {
   return jobs
-    .filter(isActiveRobinDoneBackgroundTaskControlItem)
+    .filter(isActiveStepvokeBackgroundTaskControlItem)
     .map((job) => ({
       ...job,
-      elapsedMs: getRobinDoneBackgroundTaskControlItemElapsedMs(job, now),
+      elapsedMs: getStepvokeBackgroundTaskControlItemElapsedMs(job, now),
     }))
     .filter((job) => job.elapsedMs >= thresholdMs)
     .sort((left, right) => right.elapsedMs - left.elapsedMs);

@@ -1,6 +1,6 @@
-import type { Hook, RobinDoneWorkspaceHookTrustGrantResult } from "@robindone/shared";
-import type { WorkspaceHookBundleSnapshotData } from "@robindone/shared/workspace-hook-discovery";
-import { ServiceChannels } from "@robindone/shared";
+import type { Hook, StepvokeWorkspaceHookTrustGrantResult } from "@stepvoke/shared";
+import type { WorkspaceHookBundleSnapshotData } from "@stepvoke/shared/workspace-hook-discovery";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface IHooksService {
@@ -39,7 +39,7 @@ export interface IHooksService {
     workspacePath: string;
     bundleDigest: string;
     hookDeclarationDigest: string;
-  }): Promise<RobinDoneWorkspaceHookTrustGrantResult>;
+  }): Promise<StepvokeWorkspaceHookTrustGrantResult>;
 }
 
 export const IHooksService = createServiceDescriptor<IHooksService>(ServiceChannels.Hooks);

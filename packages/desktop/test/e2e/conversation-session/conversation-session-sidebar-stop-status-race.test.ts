@@ -1,7 +1,7 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@robindone/rpc";
-import type { ProjectTree } from "@robindone/services";
-import { ServiceChannels } from "@robindone/shared";
-import { TID_TASK_ITEM, testId } from "@robindone/shared/test-ids";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@stepvoke/rpc";
+import type { ProjectTree } from "@stepvoke/services";
+import { ServiceChannels } from "@stepvoke/shared";
+import { TID_TASK_ITEM, testId } from "@stepvoke/shared/test-ids";
 import { clearAppData } from "../helpers/desktop-app.js";
 import {
   callHandoffHost,
@@ -172,12 +172,12 @@ async function installSidebarIndicatorProbe(taskId: string) {
   const installed = await browser.execute(
     (taskItemTestId) => {
       type ProbeWindow = Window & {
-        __robindoneSidebarIndicatorProbe?: SidebarIndicatorProbe & {
+        __stepvokeSidebarIndicatorProbe?: SidebarIndicatorProbe & {
           observer: MutationObserver;
         };
       };
       const probeWindow = window as ProbeWindow;
-      probeWindow.__robindoneSidebarIndicatorProbe?.observer.disconnect();
+      probeWindow.__stepvokeSidebarIndicatorProbe?.observer.disconnect();
       const probe = {
         seenTerminal: false,
         loadingReappeared: false,
@@ -199,7 +199,7 @@ async function installSidebarIndicatorProbe(taskId: string) {
         subtree: true,
         attributes: true,
       });
-      probeWindow.__robindoneSidebarIndicatorProbe = probe;
+      probeWindow.__stepvokeSidebarIndicatorProbe = probe;
       sample();
       return Boolean(document.querySelector(`[data-testid="${taskItemTestId}"]`));
     },
@@ -212,9 +212,9 @@ async function getSidebarIndicatorProbe(): Promise<SidebarIndicatorProbe | null>
   return browser.execute(() => {
     const probe = (
       window as Window & {
-        __robindoneSidebarIndicatorProbe?: SidebarIndicatorProbe;
+        __stepvokeSidebarIndicatorProbe?: SidebarIndicatorProbe;
       }
-    ).__robindoneSidebarIndicatorProbe;
+    ).__stepvokeSidebarIndicatorProbe;
     return probe
       ? {
           seenTerminal: probe.seenTerminal,
@@ -227,13 +227,13 @@ async function getSidebarIndicatorProbe(): Promise<SidebarIndicatorProbe | null>
 async function disposeSidebarIndicatorProbe() {
   await browser.execute(() => {
     type ProbeWindow = Window & {
-      __robindoneSidebarIndicatorProbe?: SidebarIndicatorProbe & {
+      __stepvokeSidebarIndicatorProbe?: SidebarIndicatorProbe & {
         observer?: MutationObserver;
       };
     };
     const probeWindow = window as ProbeWindow;
-    probeWindow.__robindoneSidebarIndicatorProbe?.observer?.disconnect();
-    delete probeWindow.__robindoneSidebarIndicatorProbe;
+    probeWindow.__stepvokeSidebarIndicatorProbe?.observer?.disconnect();
+    delete probeWindow.__stepvokeSidebarIndicatorProbe;
   });
 }
 

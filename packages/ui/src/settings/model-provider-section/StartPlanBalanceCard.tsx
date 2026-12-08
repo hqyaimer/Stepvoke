@@ -1,6 +1,6 @@
 import { Loader2Icon } from "lucide-react";
-import type { UsageEntitlementSubscriptionDetail, UsageQuotaLimit } from "@robindone/shared";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import type { UsageEntitlementSubscriptionDetail, UsageQuotaLimit } from "@stepvoke/shared";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { formatStartPlanBucketResetTime } from "@/lib/codingPlanQuotaPresentation.js";
 import { formatStartPlanExpireDate } from "./CodingPlanStatusMeta.js";
 import { formatQuotaModelDisplayName } from "./quotaModelDisplayName.js";
@@ -16,7 +16,7 @@ export function StartPlanBalanceCard({
   expireTime?: string | null;
   embedded?: boolean;
 }) {
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const visibleLimits = limits.filter((limit) => {
     const total = resolveLimitTotal(limit);
     const remaining = resolveLimitRemaining(limit);
@@ -161,7 +161,7 @@ function formatStartPlanBalanceExpireTimeLabel({
   locale,
 }: {
   expireTime?: string | null;
-  intl: ReturnType<typeof useRobinDoneIntl>["intl"];
+  intl: ReturnType<typeof useStepvokeIntl>["intl"];
   locale: string;
 }): string | null {
   const normalizedExpireTime = expireTime?.trim();

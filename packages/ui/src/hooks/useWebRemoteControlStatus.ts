@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { WebRemoteControlStatus } from "@robindone/shared";
+import type { WebRemoteControlStatus } from "@stepvoke/shared";
 import { useOptionalPlatform } from "@/hooks/usePlatform.js";
 import { logger } from "@/logger.js";
 

@@ -155,9 +155,9 @@ export class AccountProviderService implements ProviderSource<AccountProviderCon
       let config: ProviderConfigSnapshot | undefined;
       try {
         config = await this.#configSource.read();
-        const configuredProviders = config.robindoneBuiltinProviders;
+        const configuredProviders = config.stepvokeBuiltinProviders;
         const { providers, states } = await this.#resolve({
-          configRevision: config.robindoneBuiltinRevision,
+          configRevision: config.stepvokeBuiltinRevision,
           configuredProviders,
           previousProviders: latest?.providers ?? ProviderConfigMap.empty(),
           previousStates: latest?.states,
@@ -172,14 +172,14 @@ export class AccountProviderService implements ProviderSource<AccountProviderCon
         this.#assertNotDisposed();
         if (
           this.#pendingReasons.size > 0 ||
-          currentConfig.robindoneBuiltinRevision !== config.robindoneBuiltinRevision
+          currentConfig.stepvokeBuiltinRevision !== config.stepvokeBuiltinRevision
         ) {
           this.#pendingReasons.add("superseded-resolution");
           continue;
         }
-        const basedOnRobinDoneBuiltinRevision = config.robindoneBuiltinRevision;
+        const basedOnStepvokeBuiltinRevision = config.stepvokeBuiltinRevision;
         const next = createAccountProviderConfigSnapshot(
-          basedOnRobinDoneBuiltinRevision,
+          basedOnStepvokeBuiltinRevision,
           providers,
           states,
         );

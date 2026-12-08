@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
-import type { IServiceAccessor } from "@robindone/services";
-import { basenameOf, upsertRobindoneProjectEntry } from "@/robindone/projectRegistry.js";
+import type { IServiceAccessor } from "@stepvoke/services";
+import { basenameOf, upsertStepvokeProjectEntry } from "@/stepvoke/projectRegistry.js";
 import { updateSettingsAndRefreshSnapshot } from "@/hooks/useSettingService.js";
 import { useOptionalServices } from "@/hooks/useServices.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useConfirmDialogStore } from "@/store/confirmDialogStore.js";
 
 export function useConfirmDialog() {
@@ -22,7 +22,7 @@ async function isProjectFullAccessConfirmed(
   workspacePath: string,
 ): Promise<boolean> {
   const settings = await services.settingService.get();
-  return (settings.robindoneProjects ?? []).some(
+  return (settings.stepvokeProjects ?? []).some(
     (entry) => entry.path === workspacePath && entry.fullAccessConfirmedAt !== undefined,
   );
 }
@@ -38,8 +38,8 @@ async function markProjectFullAccessConfirmed(
 ): Promise<void> {
   const now = Date.now();
   const settings = await services.settingService.get();
-  const nextProjects = upsertRobindoneProjectEntry(
-    settings.robindoneProjects ?? [],
+  const nextProjects = upsertStepvokeProjectEntry(
+    settings.stepvokeProjects ?? [],
     project.workspacePath,
     basenameOf(project.workspacePath),
   ).map((entry) =>
@@ -47,16 +47,16 @@ async function markProjectFullAccessConfirmed(
   );
   await updateSettingsAndRefreshSnapshot({
     settingService: services.settingService,
-    patch: { robindoneProjects: nextProjects },
+    patch: { stepvokeProjects: nextProjects },
   });
   try {
-    const activeTaskIds = await services.robindoneTaskService.listActiveTaskIds({
+    const activeTaskIds = await services.stepvokeTaskService.listActiveTaskIds({
       workspacePath: project.workspacePath,
       ...(project.workspaceIdentity ? { workspaceIdentity: project.workspaceIdentity } : {}),
     });
     await Promise.allSettled(
       activeTaskIds.map((taskId) =>
-        services.robindoneTaskService.setMode({ taskId, mode: "yolo" }),
+        services.stepvokeTaskService.setMode({ taskId, mode: "yolo" }),
       ),
     );
   } catch {
@@ -70,7 +70,7 @@ export function useYoloModeConfirmation(
   currentMode: string | undefined,
   project?: YoloConfirmationProjectContext | null,
 ) {
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const requestConfirmation = useConfirmDialog();
   const services = useOptionalServices();
   const pending = useRef<AbortController | null>(null);

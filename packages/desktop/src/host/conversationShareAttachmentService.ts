@@ -1,1 +1,1 @@
-export { scopeConversationShareServiceForAttachment } from "@robindone/services/node";
+export { scopeConversationShareServiceForAttachment } from "@stepvoke/services/node";

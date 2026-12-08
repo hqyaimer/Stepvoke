@@ -1,4 +1,4 @@
-import { resolveWorkspaceKey } from "@robindone/shared";
+import { resolveWorkspaceKey } from "@stepvoke/shared";
 import type {
   ConversationWorkspaceTab,
   ConversationWorkspaceTarget,

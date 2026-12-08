@@ -1,18 +1,18 @@
 import type {
-  RobinDoneTaskListKind,
-  RobinDoneTaskListSortBy,
-  RobinDoneTaskListWorkspaceScope,
-} from "@robindone/services";
-import type { RobinDoneTaskMeta } from "@robindone/shared";
-import { resolveWorkspaceStateKey } from "@/store/robindoneSessionStoreSelectors.js";
+  StepvokeTaskListKind,
+  StepvokeTaskListSortBy,
+  StepvokeTaskListWorkspaceScope,
+} from "@stepvoke/services";
+import type { StepvokeTaskMeta } from "@stepvoke/shared";
+import { resolveWorkspaceStateKey } from "@/store/stepvokeSessionStoreSelectors.js";
 
 export type TaskEntityKey = string;
 export type TaskListCacheKey = string;
-export type TaskListQueryKind = RobinDoneTaskListKind | "workspace";
+export type TaskListQueryKind = StepvokeTaskListKind | "workspace";
 
 export interface TaskListCacheDescriptor {
   kind: TaskListQueryKind;
-  sortBy: RobinDoneTaskListSortBy;
+  sortBy: StepvokeTaskListSortBy;
   search: string;
   expanded: boolean;
   visibleLimit: number | null;
@@ -42,15 +42,15 @@ export function buildTaskWorkspaceKey(workspacePath: string, workspaceIdentity?:
 }
 
 export function buildTaskEntityKey(
-  task: Pick<RobinDoneTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
+  task: Pick<StepvokeTaskMeta, "taskId" | "workspacePath" | "workspaceIdentity">,
 ): TaskEntityKey {
   return `${buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity)}::${task.taskId}`;
 }
 
 export function normalizeTaskListWorkspaceScopes(
-  scopes: RobinDoneTaskListWorkspaceScope[],
-): RobinDoneTaskListWorkspaceScope[] {
-  const uniqueScopes = new Map<string, RobinDoneTaskListWorkspaceScope>();
+  scopes: StepvokeTaskListWorkspaceScope[],
+): StepvokeTaskListWorkspaceScope[] {
+  const uniqueScopes = new Map<string, StepvokeTaskListWorkspaceScope>();
 
   for (const scope of scopes) {
     const workspaceKey = buildTaskWorkspaceKey(scope.workspacePath, scope.workspaceIdentity);
@@ -71,8 +71,8 @@ function normalizeTaskListSearch(search?: string): string {
 
 export function buildTaskListCacheDescriptor(params: {
   kind: TaskListQueryKind;
-  workspaceScopes: RobinDoneTaskListWorkspaceScope[];
-  sortBy: RobinDoneTaskListSortBy;
+  workspaceScopes: StepvokeTaskListWorkspaceScope[];
+  sortBy: StepvokeTaskListSortBy;
   search?: string;
   expanded: boolean;
   visibleLimit?: number | null;

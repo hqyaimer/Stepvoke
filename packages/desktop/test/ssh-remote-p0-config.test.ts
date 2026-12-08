@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readSingleSSHWorkspaceRuntimeConfig } from "./e2e/helpers/ssh-remote-p0.js";
 
 const ENV_KEYS = [
-  "ROBINDONE_E2E_SSH_HOST",
-  "ROBINDONE_E2E_SSH_PORT",
-  "ROBINDONE_E2E_SSH_USERNAME",
-  "ROBINDONE_E2E_SSH_PASSWORD",
-  "ROBINDONE_E2E_SSH_WORKSPACE_PATH",
-  "ROBINDONE_E2E_SSH_SHARED_WORKSPACE_PATH",
+  "STEPVOKE_E2E_SSH_HOST",
+  "STEPVOKE_E2E_SSH_PORT",
+  "STEPVOKE_E2E_SSH_USERNAME",
+  "STEPVOKE_E2E_SSH_PASSWORD",
+  "STEPVOKE_E2E_SSH_WORKSPACE_PATH",
+  "STEPVOKE_E2E_SSH_SHARED_WORKSPACE_PATH",
 ] as const;
 
 const originalEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
@@ -22,11 +22,11 @@ afterEach(() => {
 
 describe("SSH remote E2E config helpers", () => {
   it("reads a single target without requiring a second SSH identity", () => {
-    process.env.ROBINDONE_E2E_SSH_HOST = "e2e.example.test";
-    process.env.ROBINDONE_E2E_SSH_USERNAME = "e2e-user";
-    process.env.ROBINDONE_E2E_SSH_PASSWORD = "e2e-password";
-    process.env.ROBINDONE_E2E_SSH_PORT = "2222";
-    process.env.ROBINDONE_E2E_SSH_WORKSPACE_PATH = "/root/workspace";
+    process.env.STEPVOKE_E2E_SSH_HOST = "e2e.example.test";
+    process.env.STEPVOKE_E2E_SSH_USERNAME = "e2e-user";
+    process.env.STEPVOKE_E2E_SSH_PASSWORD = "e2e-password";
+    process.env.STEPVOKE_E2E_SSH_PORT = "2222";
+    process.env.STEPVOKE_E2E_SSH_WORKSPACE_PATH = "/root/workspace";
 
     expect(readSingleSSHWorkspaceRuntimeConfig("E2E_SSH_SINGLE")).toEqual({
       host: "e2e.example.test",

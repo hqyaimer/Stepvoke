@@ -58,7 +58,7 @@ function artifactPaths(plan, depsRoot) {
 export function canPublishNativeSearchDeps(env = process.env) {
   return (
     env.CI_COMMIT_REF_PROTECTED?.trim().toLowerCase() === "true" ||
-    env.ROBINDONE_NATIVE_SEARCH_ALLOW_PUBLISH?.trim() === "1"
+    env.STEPVOKE_NATIVE_SEARCH_ALLOW_PUBLISH?.trim() === "1"
   );
 }
 
@@ -96,18 +96,18 @@ export function publishNativeSearchArchive({ sourcePath, destinationPath, expect
 }
 
 export async function ensureNativeSearchDeps({
-  platform = process.env.ROBINDONE_TARGET_OS || process.platform,
-  arch = process.env.ROBINDONE_TARGET_ARCH || process.arch,
-  depsRoot = process.env.ROBINDONE_NATIVE_SEARCH_DEPS_ROOT,
+  platform = process.env.STEPVOKE_TARGET_OS || process.platform,
+  arch = process.env.STEPVOKE_TARGET_ARCH || process.arch,
+  depsRoot = process.env.STEPVOKE_NATIVE_SEARCH_DEPS_ROOT,
   env = process.env,
   allowPublish = canPublishNativeSearchDeps(env),
-  tempBaseDir = env.ROBINDONE_CI_TMPDIR || tmpdir(),
+  tempBaseDir = env.STEPVOKE_CI_TMPDIR || tmpdir(),
   packageTools = packageNativeSearchTools,
   log = console.log,
   prebuiltPlan,
 } = {}) {
   if (!depsRoot?.trim()) {
-    throw new Error("ROBINDONE_NATIVE_SEARCH_DEPS_ROOT is required");
+    throw new Error("STEPVOKE_NATIVE_SEARCH_DEPS_ROOT is required");
   }
 
   const resolvedDepsRoot = resolve(depsRoot);
@@ -148,13 +148,13 @@ export async function ensureNativeSearchDeps({
         .map(({ artifact }) => artifact.releaseFileName)
         .join(
           ", ",
-        )}. Run a protected pipeline or set ROBINDONE_NATIVE_SEARCH_ALLOW_PUBLISH=1 in a trusted pipeline`,
+        )}. Run a protected pipeline or set STEPVOKE_NATIVE_SEARCH_ALLOW_PUBLISH=1 in a trusted pipeline`,
     );
   }
 
   mkdirSync(resolve(tempBaseDir), { recursive: true });
   const workDir = mkdtempSync(
-    join(resolve(tempBaseDir), `robindone-native-search-deps-${plan.platformKey}-`),
+    join(resolve(tempBaseDir), `stepvoke-native-search-deps-${plan.platformKey}-`),
   );
   const stagingDepsRoot = join(workDir, "deps");
   const buildOutputDir = join(workDir, "binaries");
@@ -217,9 +217,9 @@ function readOption(name) {
 
 async function main() {
   await ensureNativeSearchDeps({
-    platform: readOption("platform") ?? process.env.ROBINDONE_TARGET_OS ?? process.platform,
-    arch: readOption("arch") ?? process.env.ROBINDONE_TARGET_ARCH ?? process.arch,
-    depsRoot: readOption("deps-root") ?? process.env.ROBINDONE_NATIVE_SEARCH_DEPS_ROOT,
+    platform: readOption("platform") ?? process.env.STEPVOKE_TARGET_OS ?? process.platform,
+    arch: readOption("arch") ?? process.env.STEPVOKE_TARGET_ARCH ?? process.arch,
+    depsRoot: readOption("deps-root") ?? process.env.STEPVOKE_NATIVE_SEARCH_DEPS_ROOT,
   });
 }
 

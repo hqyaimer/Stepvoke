@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@robindone/shared";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@stepvoke/shared";
 import {
   TID_TASK_SETTINGS_BUTTON,
   TID_SETTINGS_SECTION_NAV,
   TID_MODEL_PROVIDER_NAV_ITEM,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import {
   clickTestIdByDom,
   clearAppData,

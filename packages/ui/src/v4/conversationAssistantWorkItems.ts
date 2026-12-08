@@ -1,4 +1,4 @@
-import type { SubagentRow, ToolCallRow } from "@robindone/shared/robindone-protocol-v4";
+import type { SubagentRow, ToolCallRow } from "@stepvoke/shared/stepvoke-protocol-v4";
 import {
   isExecuteToolCall,
   isExploreToolCall,

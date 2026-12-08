@@ -1,9 +1,9 @@
 import type {
   PluginScope,
   PluginsOverviewResult,
-  RobinDonePluginsMarketplaceMutationResult,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+  StepvokePluginsMarketplaceMutationResult,
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface IPluginsService {
@@ -25,7 +25,7 @@ export interface IPluginsService {
     workspacePath: string;
     workspaceIdentity?: string;
     marketplace?: string;
-  }): Promise<RobinDonePluginsMarketplaceMutationResult | void>;
+  }): Promise<StepvokePluginsMarketplaceMutationResult | void>;
   installPlugin(params: {
     workspacePath: string;
     workspaceIdentity?: string;

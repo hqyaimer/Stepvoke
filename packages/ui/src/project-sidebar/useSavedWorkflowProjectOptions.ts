@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { buildRemoteHostWorkspaceIdentity } from "@robindone/shared";
+import { buildRemoteHostWorkspaceIdentity } from "@stepvoke/shared";
 import type { AutomationWorkspaceOption } from "@/settings/automationWorkspaceOptions.js";
 import { useOptionalProjectDirectory } from "@/project-sidebar/ProjectDirectoryProvider.js";
 import { projectKey } from "@/project-sidebar/view.js";

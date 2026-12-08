@@ -38,7 +38,7 @@ export async function resolveChromedriverBuild({
 }
 
 function cacheRecordPath({ cacheDir, electronVersion, platform }) {
-  return join(cacheDir, `robindone-chromedriver-${electronVersion}-${platform}.json`);
+  return join(cacheDir, `stepvoke-chromedriver-${electronVersion}-${platform}.json`);
 }
 
 export async function prepareChromedriver({

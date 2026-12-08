@@ -1,17 +1,17 @@
 import { useWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useCallback, useRef, useState } from "react";
-import type { IServiceAccessor } from "@robindone/services";
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { IServiceAccessor } from "@stepvoke/services";
+import type { StepvokeProvider } from "@stepvoke/shared";
 import { toast } from "@/components/ui/toast.js";
 import {
   buildWorkspaceSessionReloadDraftError,
   shouldDebounceWorkspaceSessionReload,
 } from "@/lib/workspaceSessionReloadPlan.js";
 import { resolveWorkspaceModelConfigSyncScope } from "@/lib/modelConfigSync.js";
-import { prepareWorkspaceWithRobinDoneSessionService } from "@/hooks/useWorkspacePrepare.js";
+import { prepareWorkspaceWithStepvokeSessionService } from "@/hooks/useWorkspacePrepare.js";
 import { logger } from "@/logger.js";
-import { useRobinDoneSessionStore } from "@/store/robindoneSessionStore.js";
+import { useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 import { useTabStore } from "@/store/TabStoreProvider.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 
@@ -42,7 +42,7 @@ export function useWorkspaceSessionReload({
   const lastReloadSessionTriggeredAtRef = useRef<number | null>(null);
 
   const handleReloadSession = useCallback(
-    async (options?: { resumeTaskId?: string | null; provider?: RobinDoneProvider | null }) => {
+    async (options?: { resumeTaskId?: string | null; provider?: StepvokeProvider | null }) => {
       if (reloadSessionDisabled || reloadSessionPending) {
         return;
       }
@@ -57,13 +57,13 @@ export function useWorkspaceSessionReload({
       lastReloadSessionTriggeredAtRef.current = now;
       setReloadSessionPending(true);
 
-      const robindoneSessionStore = useRobinDoneSessionStore.getState();
-      const latestWorkspaceState = robindoneSessionStore.getWorkspaceState(
+      const stepvokeSessionStore = useStepvokeSessionStore.getState();
+      const latestWorkspaceState = stepvokeSessionStore.getWorkspaceState(
         workspaceAbsPath,
         workspaceIdentity,
       );
       const actionScope = resolveWorkspaceModelConfigSyncScope(latestWorkspaceState);
-      const provider: RobinDoneProvider = options?.provider ?? actionScope.provider;
+      const provider: StepvokeProvider = options?.provider ?? actionScope.provider;
       const resumeTaskId =
         options?.resumeTaskId?.trim() || latestWorkspaceState.activeTaskId || undefined;
       const shouldPrepareWorkspace = !resumeTaskId;
@@ -71,26 +71,26 @@ export function useWorkspaceSessionReload({
       // Reload session 之前只调用了服务层重建流程，没有同步 workspaceInit 状态到 UI store。
       // 草稿态下后续准备流程会继续读到旧状态，用户会误判本次重建没有生效。
       // 这里显式写入 initializing/ready/failed，保证重建状态和会话流程保持一致。
-      robindoneSessionStore.setWorkspaceInitState(
+      stepvokeSessionStore.setWorkspaceInitState(
         workspaceAbsPath,
         "initializing",
         null,
         workspaceIdentity,
       );
       if (shouldPrepareWorkspace) {
-        robindoneSessionStore.setConfigOptionsStatus(
+        stepvokeSessionStore.setConfigOptionsStatus(
           workspaceAbsPath,
           "loading",
           workspaceIdentity,
         );
         // 草稿态点击 reload 后若不清空旧错误，输入区会继续显示上一轮失败提示，
         // 用户会误判本次重建仍失败。这里在新一轮重建开始时先清空草稿错误。
-        robindoneSessionStore.setDraftError(workspaceAbsPath, null, workspaceIdentity);
-        robindoneSessionStore.setTaskState(workspaceAbsPath, "idle", null, workspaceIdentity);
+        stepvokeSessionStore.setDraftError(workspaceAbsPath, null, workspaceIdentity);
+        stepvokeSessionStore.setTaskState(workspaceAbsPath, "idle", null, workspaceIdentity);
       }
 
       try {
-        await services.robindoneTaskService.restartWorkspaceProcess({
+        await services.stepvokeTaskService.restartWorkspaceProcess({
           workspacePath: workspaceAbsPath,
           ...(workspaceIdentity ? { workspaceIdentity } : {}),
           provider,
@@ -98,45 +98,45 @@ export function useWorkspaceSessionReload({
         });
 
         if (shouldPrepareWorkspace) {
-          const prepareResult = await prepareWorkspaceWithRobinDoneSessionService({
+          const prepareResult = await prepareWorkspaceWithStepvokeSessionService({
             workspacePath: workspaceAbsPath,
             workspaceIdentity,
             provider,
-            robindoneSessionService: services.robindoneSessionService,
+            stepvokeSessionService: services.stepvokeSessionService,
           });
 
-          const latestAfterPrepare = robindoneSessionStore.getWorkspaceState(
+          const latestAfterPrepare = stepvokeSessionStore.getWorkspaceState(
             workspaceAbsPath,
             workspaceIdentity,
           );
           if (latestAfterPrepare.selectedProvider === provider) {
-            const latestAfterResolve = robindoneSessionStore.getWorkspaceState(
+            const latestAfterResolve = stepvokeSessionStore.getWorkspaceState(
               workspaceAbsPath,
               workspaceIdentity,
             );
             if (latestAfterResolve.selectedProvider === provider) {
-              robindoneSessionStore.setConfigOptions(
+              stepvokeSessionStore.setConfigOptions(
                 workspaceAbsPath,
                 prepareResult.configOptions ?? [],
                 workspaceIdentity,
               );
-              robindoneSessionStore.setConfigOptionsStatus(
+              stepvokeSessionStore.setConfigOptionsStatus(
                 workspaceAbsPath,
                 "ready",
                 workspaceIdentity,
               );
-              robindoneSessionStore.setSlashCommands(
+              stepvokeSessionStore.setSlashCommands(
                 workspaceAbsPath,
                 prepareResult.slashCommands ?? [],
                 workspaceIdentity,
               );
-              robindoneSessionStore.setDraftError(workspaceAbsPath, null, workspaceIdentity);
+              stepvokeSessionStore.setDraftError(workspaceAbsPath, null, workspaceIdentity);
             }
           }
         }
 
-        robindoneSessionStore.setWorkspaceInitAttempts(workspaceAbsPath, 0, workspaceIdentity);
-        robindoneSessionStore.setWorkspaceInitState(
+        stepvokeSessionStore.setWorkspaceInitAttempts(workspaceAbsPath, 0, workspaceIdentity);
+        stepvokeSessionStore.setWorkspaceInitState(
           workspaceAbsPath,
           "ready",
           null,
@@ -160,21 +160,21 @@ export function useWorkspaceSessionReload({
             message,
           },
         );
-        robindoneSessionStore.setWorkspaceInitState(
+        stepvokeSessionStore.setWorkspaceInitState(
           workspaceAbsPath,
           "failed",
           message,
           workspaceIdentity,
         );
         if (shouldPrepareWorkspace) {
-          robindoneSessionStore.setConfigOptionsStatus(
+          stepvokeSessionStore.setConfigOptionsStatus(
             workspaceAbsPath,
             "error",
             workspaceIdentity,
           );
           // 草稿态下 reload 前会先清空旧错误；如果失败后不回填 draftError，
           // 聊天区只剩 toast，用户看不到可重试的详细报错。这里统一回填标准化错误到输入区。
-          robindoneSessionStore.setDraftError(
+          stepvokeSessionStore.setDraftError(
             workspaceAbsPath,
             reloadDraftError,
             workspaceIdentity,
@@ -189,8 +189,8 @@ export function useWorkspaceSessionReload({
       intl,
       reloadSessionDisabled,
       reloadSessionPending,
-      services.robindoneTaskService,
-      services.robindoneSessionService,
+      services.stepvokeTaskService,
+      services.stepvokeSessionService,
       workspaceAbsPath,
       workspaceIdentity,
     ],
@@ -214,7 +214,7 @@ export function useSessionRuntimeRestart(
     remoteSessionId ?? undefined,
     workspaceIdentity,
   );
-  const { intl } = useRobinDoneIntl();
+  const { intl } = useStepvokeIntl();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const key = `${workspaceIdentity || workspacePath}\0${sessionId ?? ""}`;
   const flight = useRef<{ key: string; promise: Promise<boolean> } | null>(null);
@@ -222,7 +222,7 @@ export function useSessionRuntimeRestart(
     if (!sessionId) return Promise.resolve(false);
     if (flight.current?.key === key) return flight.current.promise;
     setPendingKey(key);
-    const request = services.robindoneAgentService
+    const request = services.stepvokeAgentService
       .restartSessionRuntime({
         workspacePath,
         sessionId,
@@ -252,6 +252,6 @@ export function useSessionRuntimeRestart(
       });
     flight.current = { key, promise: request };
     return request;
-  }, [key, services.robindoneAgentService, workspacePath, workspaceIdentity, sessionId, intl]);
+  }, [key, services.stepvokeAgentService, workspacePath, workspaceIdentity, sessionId, intl]);
   return { restart, pending: pendingKey === key };
 }

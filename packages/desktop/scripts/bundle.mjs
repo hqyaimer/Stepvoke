@@ -42,7 +42,7 @@ const runtimeModuleLookupRoots = [
 const pnpmCommand = "pnpm";
 const DEFAULT_TARGET_OS = "mac";
 const DEFAULT_TARGET_ARCH = "arm64";
-const desktopDistDir = process.env.ROBINDONE_DESKTOP_DIST_DIR || "dist";
+const desktopDistDir = process.env.STEPVOKE_DESKTOP_DIST_DIR || "dist";
 const desktopDistRoot = resolve(desktopRoot, desktopDistDir);
 const desktopProductIdentity = resolveDesktopProductIdentity(process.env);
 
@@ -160,7 +160,7 @@ export function resolveElectronMirror(env = process.env) {
 
 export function createElectronRuntimeMirrorEnv(mirror) {
   return {
-    ROBINDONE_ELECTRON_RUNTIME_MIRROR: mirror,
+    STEPVOKE_ELECTRON_RUNTIME_MIRROR: mirror,
     // @electron/get 的 Electron runtime 环境变量是全局读取的。
     // 如果传给 electron-builder 主进程，会覆盖 dmg-builder 等 generic artifact 的 mirrorOptions。
     ELECTRON_MIRROR: "",
@@ -219,8 +219,8 @@ export function createElectronBuilderBinariesMirrorEnv(mirror) {
 
 export function createBundleProcessEnvs({ os, arch, electronMirror, electronBuilderMirror }) {
   const commonEnv = {
-    ROBINDONE_TARGET_OS: os,
-    ROBINDONE_TARGET_ARCH: arch,
+    STEPVOKE_TARGET_OS: os,
+    STEPVOKE_TARGET_ARCH: arch,
     ...createElectronRuntimeMirrorEnv(electronMirror),
   };
   const clearedElectronBuilderEnv = createElectronBuilderBinariesMirrorEnv("");
@@ -304,8 +304,8 @@ function printHelp() {
   -h, --help                   查看帮助
 
 环境变量:
-  ROBINDONE_TARGET_OS              与 --os 等价
-  ROBINDONE_TARGET_ARCH            与 --arch 等价
+  STEPVOKE_TARGET_OS              与 --os 等价
+  STEPVOKE_TARGET_ARCH            与 --arch 等价
 `);
 }
 
@@ -327,10 +327,10 @@ function normalizeArch(rawArch) {
 
 function parseArgs(argv) {
   const options = {
-    os: process.env.ROBINDONE_TARGET_OS ?? null,
-    arch: process.env.ROBINDONE_TARGET_ARCH ?? null,
-    skipPrepare: process.env.ROBINDONE_SKIP_PREPARE === "1",
-    skipBuild: process.env.ROBINDONE_SKIP_BUILD === "1",
+    os: process.env.STEPVOKE_TARGET_OS ?? null,
+    arch: process.env.STEPVOKE_TARGET_ARCH ?? null,
+    skipPrepare: process.env.STEPVOKE_SKIP_PREPARE === "1",
+    skipBuild: process.env.STEPVOKE_SKIP_BUILD === "1",
     dryRun: false,
     positionals: [],
   };
@@ -776,7 +776,7 @@ async function main() {
     // LAN 局域网远控手机页随包（正身 docs/web-remote-control/lan-remote-control.md §6）：
     // 构建手机页产物并 stage 到 build/remote-frontend，electron-builder 的 extraResources
     // 校验缺失即抛错，这里保证发布链总是产出。
-    run(pnpmCommand, ["--filter", "@robindone/web", "exec", "vite", "build", "--base=/remote/v4/"], buildEnv);
+    run(pnpmCommand, ["--filter", "@stepvoke/web", "exec", "vite", "build", "--base=/remote/v4/"], buildEnv);
     run(process.execPath, [resolve(workspaceRoot, "scripts", "stage-lan-remote-frontend.mjs")], buildEnv);
   }
 

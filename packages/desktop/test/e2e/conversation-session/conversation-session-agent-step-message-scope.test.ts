@@ -139,19 +139,19 @@ async function prepareArmsCapture(): Promise<FinalArmsCaptureMode> {
   const hasFinalBridge = await browser.execute(
     async (targetArmsEvents) => {
       type DebugWindow = Window & {
-        __robindoneArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
-        __robindoneFinalArmsCustomEventsE2E?: {
+        __stepvokeArmsCustomEventsE2E?: Array<ArmsCustomEventPayload & { recordedAt?: number }>;
+        __stepvokeFinalArmsCustomEventsE2E?: {
           clear(): Promise<void>;
           configure(request: { suppressedEventNames: string[] }): Promise<void>;
         };
-        robindone?: {
+        stepvoke?: {
           reportArmsCustomEvent?: (payload: ArmsCustomEventPayload) => Promise<unknown>;
         };
       };
       const host = window as DebugWindow;
-      host.__robindoneArmsCustomEventsE2E = [];
+      host.__stepvokeArmsCustomEventsE2E = [];
 
-      const finalBridge = host.__robindoneFinalArmsCustomEventsE2E;
+      const finalBridge = host.__stepvokeFinalArmsCustomEventsE2E;
       if (finalBridge) {
         await finalBridge.clear();
         await finalBridge.configure({ suppressedEventNames: [...targetArmsEvents] });
@@ -163,7 +163,7 @@ async function prepareArmsCapture(): Promise<FinalArmsCaptureMode> {
   );
   if (hasFinalBridge) return "bridge";
 
-  if (!process.env.ROBINDONE_TELEMETRY_PARITY_LEGACY_ARMS_PATH?.trim()) {
+  if (!process.env.STEPVOKE_TELEMETRY_PARITY_LEGACY_ARMS_PATH?.trim()) {
     throw new Error("旧版缺少 main sendCustom 临时捕获路径，已在发送前停止");
   }
   return "legacy-file";
@@ -216,11 +216,11 @@ async function readTargetRendererArms(): Promise<ArmsCustomEventPayload[]> {
       const buffer =
         (
           window as Window & {
-            __robindoneArmsCustomEventsE2E?: Array<
+            __stepvokeArmsCustomEventsE2E?: Array<
               ArmsCustomEventPayload & { recordedAt?: number }
             >;
           }
-        ).__robindoneArmsCustomEventsE2E ?? [];
+        ).__stepvokeArmsCustomEventsE2E ?? [];
       return buffer
         .filter(
           (entry) =>
@@ -265,7 +265,7 @@ async function waitForTargetFinalArms(
 
 async function readTargetFinalArms(mode: FinalArmsCaptureMode): Promise<JsonRecord[]> {
   if (mode === "legacy-file") {
-    const capturePath = process.env.ROBINDONE_TELEMETRY_PARITY_LEGACY_ARMS_PATH?.trim();
+    const capturePath = process.env.STEPVOKE_TELEMETRY_PARITY_LEGACY_ARMS_PATH?.trim();
     if (!capturePath) return [];
     try {
       const contents = await readFile(capturePath, "utf8");
@@ -290,11 +290,11 @@ async function readTargetFinalArms(mode: FinalArmsCaptureMode): Promise<JsonReco
     async (targetArmsEvents) => {
       const bridge = (
         window as Window & {
-          __robindoneFinalArmsCustomEventsE2E?: {
+          __stepvokeFinalArmsCustomEventsE2E?: {
             read(): Promise<Array<{ payload: JsonRecord }>>;
           };
         }
-      ).__robindoneFinalArmsCustomEventsE2E;
+      ).__stepvokeFinalArmsCustomEventsE2E;
       if (!bridge) return [];
       const entries = await bridge.read();
       return entries
@@ -315,7 +315,7 @@ async function writeParityArtifact(params: {
   armsRenderer?: ArmsCustomEventPayload[];
   armsFinal?: JsonRecord[];
 }): Promise<void> {
-  const artifactPath = process.env.ROBINDONE_TELEMETRY_PARITY_CAPTURE_PATH?.trim();
+  const artifactPath = process.env.STEPVOKE_TELEMETRY_PARITY_CAPTURE_PATH?.trim();
   if (!artifactPath) return;
   const artifact: TelemetryParityArtifact = {
     version: 1,

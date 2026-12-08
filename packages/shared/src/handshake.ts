@@ -1,5 +1,5 @@
 export interface HelloMessage {
-  type: "robindone-hello";
+  type: "stepvoke-hello";
   version: string;
   platform: string;
   arch: string;
@@ -7,7 +7,7 @@ export interface HelloMessage {
 }
 
 export interface HelloAckMessage {
-  type: "robindone-hello-ack";
+  type: "stepvoke-hello-ack";
   version: string;
   clientId: string;
 }

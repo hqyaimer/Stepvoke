@@ -6,7 +6,7 @@ import type {
   V4SessionDataMeasureResult,
   V4SessionDataParams,
   V4SessionDataPurgeResult,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 import { createServiceLogger } from "#src/logger/serviceLogger.js";
 import type { ProjectDataPort, ProjectDataSession } from "#src/project/data/contract.js";
 

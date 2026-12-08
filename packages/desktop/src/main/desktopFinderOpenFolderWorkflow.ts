@@ -2,14 +2,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import type { Locale } from "@robindone/shared";
+import type { Locale } from "@stepvoke/shared";
 
-const WORKFLOW_NAME = "Open in RobinDone.workflow";
-const WORKFLOW_BUNDLE_ID = "dev.robindone.app.finder-open-workflow";
+const WORKFLOW_NAME = "Open in Stepvoke.workflow";
+const WORKFLOW_BUNDLE_ID = "dev.stepvoke.app.finder-open-workflow";
 const WORKFLOW_VERSION = "5";
 const SERVICES_MENU_LABELS: Record<Locale, string> = {
-  "zh-CN": "在RobinDone中打开",
-  "en-US": "Open in RobinDone",
+  "zh-CN": "在Stepvoke中打开",
+  "en-US": "Open in Stepvoke",
 };
 
 const workflowScript = `first=""
@@ -22,7 +22,7 @@ done
 
 if [ -n "$first" ]; then
   encoded=$(/usr/bin/osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]); }' "$first")
-  /usr/bin/open "robindone://workspace/open?path=\${encoded}"
+  /usr/bin/open "stepvoke://workspace/open?path=\${encoded}"
 fi
 `;
 

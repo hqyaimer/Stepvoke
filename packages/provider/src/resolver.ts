@@ -1,6 +1,6 @@
 /* oxlint-disable eslint(max-lines) -- Resolver 同时产出 Settings 分层结果与唯一 Registry 完整类型证明。 */
 import type { z } from "zod";
-import type { completeModelConfigDataSchema } from "@robindone/shared/model-config";
+import type { completeModelConfigDataSchema } from "@stepvoke/shared/model-config";
 import type {
   completeApiKeyAccessDataSchema,
   completeZhipuAccountAccessDataSchema,
@@ -126,10 +126,10 @@ export function createRegistryModelConfig(
 }
 
 export interface ProviderConfigResolverInput {
-  readonly robindoneBuiltinProviders: ProviderConfigMap;
-  readonly robindoneBuiltinProviderTemplates?: ProviderTemplateMap;
+  readonly stepvokeBuiltinProviders: ProviderConfigMap;
+  readonly stepvokeBuiltinProviderTemplates?: ProviderTemplateMap;
   readonly personalProviders: ProviderConfigMap;
-  readonly robindoneBuiltinModelRules: ModelConfigRules;
+  readonly stepvokeBuiltinModelRules: ModelConfigRules;
   readonly personalModels: ModelConfigRules;
   readonly accountProviders: ProviderConfigMap;
   readonly accountStates?: AccountProviderStates;
@@ -184,11 +184,11 @@ export class ProviderConfigResolver {
     const accountProviders = new ProviderConfigMap(
       input.accountProviders
         .entries()
-        .filter(([providerId]) => input.robindoneBuiltinProviders.has(providerId))
+        .filter(([providerId]) => input.stepvokeBuiltinProviders.has(providerId))
         .map(([providerId, config]) => [providerId, config.withoutGroup()] as const),
     );
-    const concreteBuiltinProviders = input.robindoneBuiltinProviders.overlay(accountProviders);
-    const providerTemplates = input.robindoneBuiltinProviderTemplates;
+    const concreteBuiltinProviders = input.stepvokeBuiltinProviders.overlay(accountProviders);
+    const providerTemplates = input.stepvokeBuiltinProviderTemplates;
     const effectiveBuiltinProviders = concreteBuiltinProviders.mapConfigs((concrete, _id, rule) => {
       const template = rule.templateId
         ? providerTemplates?.get(rule.templateId)?.config
@@ -228,7 +228,7 @@ export class ProviderConfigResolver {
         return logo ? config.overlay(new ProviderConfig({ logo })) : config;
       });
     const effectiveModelRules = ModelConfigRules.composeEffective(
-      input.robindoneBuiltinModelRules,
+      input.stepvokeBuiltinModelRules,
       input.personalModels,
     );
     const issues: ConfigValidationIssue[] = [];
@@ -282,7 +282,7 @@ export class ProviderConfigResolver {
           apiType: config.api?.type,
           baseUrl: config.api?.baseUrl,
         });
-        const effectiveBuiltinConfig = input.robindoneBuiltinModelRules.resolve({
+        const effectiveBuiltinConfig = input.stepvokeBuiltinModelRules.resolve({
           providerId,
           templateId,
           modelId,
@@ -383,7 +383,7 @@ function resolveProviderOrder(
     return group === "zai-family" || group === "bigmodel-family";
   });
   const familySet = new Set(familyIds);
-  const builtinIds = input.robindoneBuiltinProviders
+  const builtinIds = input.stepvokeBuiltinProviders
     .keys()
     .filter((providerId) => !familySet.has(providerId));
   const builtinSet = new Set(builtinIds);

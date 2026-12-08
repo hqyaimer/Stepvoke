@@ -1,19 +1,19 @@
-import type { IRobinDoneAgentService } from "@robindone/services";
+import type { IStepvokeAgentService } from "@stepvoke/services";
 import {
   attributeHostProcessTree,
   createProcessResourceSampler,
   createProcessResourceTableReader,
   type ProcessResourceSampler,
-} from "@robindone/services/node";
+} from "@stepvoke/services/node";
 import {
   HostResponseTypes,
   type HostResourceUsageSnapshotRequestMessage,
   type HostResourceUsageSnapshotResultResponse,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface CreateHostResourceUsageResponderOptions {
   getAgentService: () =>
-    | Pick<IRobinDoneAgentService, "collectLocalRuntimeChildProcesses">
+    | Pick<IStepvokeAgentService, "collectLocalRuntimeChildProcesses">
     | undefined;
   postMessage: (message: HostResourceUsageSnapshotResultResponse) => void;
   hostPid?: number;

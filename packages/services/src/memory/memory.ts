@@ -1,5 +1,5 @@
-import type { Memory, MemoryConfig } from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+import type { Memory, MemoryConfig } from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export const PROJECT_MEMORY_PREVIEW_LIMIT_EXCEEDED_ERROR_CODE =

@@ -1,5 +1,5 @@
-import type { StorageRootSpec } from "@robindone/services";
-import type { StorageScanProgress } from "@robindone/services/node";
+import type { StorageRootSpec } from "@stepvoke/services";
+import type { StorageScanProgress } from "@stepvoke/services/node";
 
 export interface StorageScanWorkerData {
   roots: StorageRootSpec[];

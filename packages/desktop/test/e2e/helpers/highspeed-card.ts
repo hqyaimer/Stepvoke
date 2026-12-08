@@ -1,4 +1,4 @@
-import { TID_CHAT_MODEL_SELECT_TRIGGER } from "@robindone/shared/test-ids";
+import { TID_CHAT_MODEL_SELECT_TRIGGER } from "@stepvoke/shared/test-ids";
 import {
   E2E_BIGMODEL_PLAN_PROVIDER_ID,
   E2E_PLAN_FIRST_MODEL,
@@ -49,8 +49,8 @@ const HIGHSPEED_E2E_CONNECTION = {
 
 declare global {
   interface Window {
-    __robindoneHighspeedEntranceProbe?: HighspeedEntranceProbe;
-    __robindoneHighspeedComposerProbe?: HighspeedComposerProbe;
+    __stepvokeHighspeedEntranceProbe?: HighspeedEntranceProbe;
+    __stepvokeHighspeedComposerProbe?: HighspeedComposerProbe;
   }
 }
 
@@ -140,7 +140,7 @@ export async function waitForHighspeedComposerCleared(timeoutMsg: string) {
 /** 从此刻起记录扩散 Canvas 是否挂载过；按新增节点判定，挂载后很快卸载也能记到。 */
 export async function startHighspeedEntranceProbe() {
   await browser.execute(() => {
-    window.__robindoneHighspeedEntranceProbe?.observer.disconnect();
+    window.__stepvokeHighspeedEntranceProbe?.observer.disconnect();
     const state = { diffusionMounted: false };
     const observer = new MutationObserver((records) => {
       for (const record of records) {
@@ -156,16 +156,16 @@ export async function startHighspeedEntranceProbe() {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    window.__robindoneHighspeedEntranceProbe = { observer, state };
+    window.__stepvokeHighspeedEntranceProbe = { observer, state };
   });
 }
 
 /** 停止探针并读取入场快照：入场方式、背景阶段、模型标识是否已呈现，以及期间扩散 Canvas 是否挂载过。 */
 export function takeHighspeedEntranceProbe(): Promise<HighspeedEntranceSnapshot> {
   return browser.execute(() => {
-    const probe = window.__robindoneHighspeedEntranceProbe;
+    const probe = window.__stepvokeHighspeedEntranceProbe;
     probe?.observer.disconnect();
-    delete window.__robindoneHighspeedEntranceProbe;
+    delete window.__stepvokeHighspeedEntranceProbe;
     const surface = document.querySelector<HTMLElement>('[data-highspeed-composer="true"]');
     return {
       diffusionMounted: probe ? probe.state.diffusionMounted : null,
@@ -186,7 +186,7 @@ export function takeHighspeedEntranceProbe(): Promise<HighspeedEntranceSnapshot>
  */
 export async function startHighspeedComposerProbe() {
   await browser.execute(() => {
-    window.__robindoneHighspeedComposerProbe?.observer.disconnect();
+    window.__stepvokeHighspeedComposerProbe?.observer.disconnect();
     const state = {
       highspeedSeen: document.querySelector('[data-highspeed-composer="true"]') !== null,
     };
@@ -199,16 +199,16 @@ export async function startHighspeedComposerProbe() {
       childList: true,
       subtree: true,
     });
-    window.__robindoneHighspeedComposerProbe = { observer, state };
+    window.__stepvokeHighspeedComposerProbe = { observer, state };
   });
 }
 
 /** 停止探针；探针缺失时返回 null，调用方用 `toBe(false)` 断言可避免否定断言空转通过。 */
 export function takeHighspeedComposerProbe(): Promise<boolean | null> {
   return browser.execute(() => {
-    const probe = window.__robindoneHighspeedComposerProbe;
+    const probe = window.__stepvokeHighspeedComposerProbe;
     probe?.observer.disconnect();
-    delete window.__robindoneHighspeedComposerProbe;
+    delete window.__stepvokeHighspeedComposerProbe;
     return probe ? probe.state.highspeedSeen : null;
   });
 }

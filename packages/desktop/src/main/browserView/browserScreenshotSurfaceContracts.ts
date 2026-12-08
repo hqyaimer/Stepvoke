@@ -3,7 +3,7 @@ import type {
   BrowserViewScreenshotSurfacePreparePayload,
   BrowserViewScreenshotSurfaceReleasePayload,
   BrowserViewSurfaceScaleMode,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 const VIEWPORT_TOLERANCE_PX = 1;
 

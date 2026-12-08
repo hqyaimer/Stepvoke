@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
-import { PlatformChannels } from "@robindone/shared";
+import { PlatformChannels } from "@stepvoke/shared";
 
 import { resolveCuaPipWindowKey } from "./cuaPipFocusRouter.js";
 

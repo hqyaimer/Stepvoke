@@ -1,6 +1,6 @@
-import type { RobinDonePersistedMessage, RobinDoneTaskPersistStatus } from "@robindone/shared";
+import type { StepvokePersistedMessage, StepvokeTaskPersistStatus } from "@stepvoke/shared";
 
-/** 导入来源身份：外部原生 CLI（Claude Code），与 agent runtime 的 RobinDoneProvider 无关。 */
+/** 导入来源身份：外部原生 CLI（Claude Code），与 agent runtime 的 StepvokeProvider 无关。 */
 export type ClaudeNativeImportSourceProvider = "claude";
 
 export interface ClaudeNativeImportedSessionSource {
@@ -12,7 +12,7 @@ export interface ClaudeNativeImportedSessionSource {
   updatedAt: number;
   title?: string;
   model?: string;
-  status?: RobinDoneTaskPersistStatus;
+  status?: StepvokeTaskPersistStatus;
   migrationSource?: "claudeCode";
-  messages: RobinDonePersistedMessage[];
+  messages: StepvokePersistedMessage[];
 }

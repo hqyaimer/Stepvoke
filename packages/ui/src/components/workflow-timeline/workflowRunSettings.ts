@@ -10,8 +10,8 @@ import {
   type AmendWorkflowRunSettingsPayload,
   type CommandAck,
   type WorkflowRunState,
-} from "@robindone/shared/robindone-protocol-v4";
-import { formatModelPickerValue, parseModelPickerValue } from "@/lib/robindoneSessionProjection.js";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
+import { formatModelPickerValue, parseModelPickerValue } from "@/lib/stepvokeSessionProjection.js";
 
 /**
  * 会话当前模型（「会话模型」那一项的名字从它来）：优先会话持久的稀疏选择，退回 UI effective 的

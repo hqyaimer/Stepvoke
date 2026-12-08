@@ -4,7 +4,7 @@
  */
 import { create } from "zustand";
 import type {
-  RobinDoneAgentMcpServer,
+  StepvokeAgentMcpServer,
   CliMcpSource,
   McpConfig,
   McpScope,
@@ -12,11 +12,11 @@ import type {
   McpServerStatus,
   McpSource,
   NativeMcpServerRecord,
-  RobinDoneMcpListMode,
-  RobinDoneMcpServerStatusSnapshot,
-  RobinDoneMcpServer,
-} from "@robindone/shared";
-import { convertToRobinDoneAgentMcpServer } from "@robindone/shared";
+  StepvokeMcpListMode,
+  StepvokeMcpServerStatusSnapshot,
+  StepvokeMcpServer,
+} from "@stepvoke/shared";
+import { convertToStepvokeAgentMcpServer } from "@stepvoke/shared";
 import { logger } from "@/logger.js";
 import {
   fetchNativeMcpServers,
@@ -27,8 +27,8 @@ import {
   type MigrateLegacyResult,
 } from "@/store/mcpStoreDesktop.js";
 import {
-  importLegacyCommonServersToRobinDoneAgent,
-  migrateStoredCommonMcpToRobinDoneAgent,
+  importLegacyCommonServersToStepvokeAgent,
+  migrateStoredCommonMcpToStepvokeAgent,
 } from "@/store/mcpStoreMigration.js";
 import {
   buildServerList,
@@ -56,8 +56,8 @@ interface UpdateServerStatusOptions {
 interface McpStoreState {
   config: McpConfig;
   nativeServers: NativeMcpServerRecord[];
-  servers: RobinDoneMcpServer[];
-  statusSnapshots: Record<string, RobinDoneMcpServerStatusSnapshot>;
+  servers: StepvokeMcpServer[];
+  statusSnapshots: Record<string, StepvokeMcpServerStatusSnapshot>;
   currentProjectPath: string;
   currentWorkspaceIdentity?: string;
   currentAuthorityKey?: string;
@@ -96,13 +96,13 @@ interface McpStoreState {
     projectPath?: string,
   ) => Promise<void>;
   deleteScopedMcpServer: (source: McpSource, name: string, projectPath?: string) => void;
-  addRobinDoneAgentMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
-  updateRobinDoneAgentMcpServer: (
+  addStepvokeAgentMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
+  updateStepvokeAgentMcpServer: (
     name: string,
     config: McpServerConfig,
     projectPath?: string,
   ) => void;
-  deleteRobinDoneAgentMcpServer: (name: string, projectPath?: string) => void;
+  deleteStepvokeAgentMcpServer: (name: string, projectPath?: string) => void;
   addClaudeCliMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
   updateClaudeCliMcpServer: (name: string, config: McpServerConfig, projectPath?: string) => void;
   deleteClaudeCliMcpServer: (name: string, projectPath?: string) => void;
@@ -122,25 +122,25 @@ interface McpStoreState {
     error?: string,
     options?: UpdateServerStatusOptions,
   ) => void;
-  beginServerStatusListRefresh: (mode?: RobinDoneMcpListMode) => number;
+  beginServerStatusListRefresh: (mode?: StepvokeMcpListMode) => number;
   markServerStatusListRefreshFailed: (
     error: string,
     requestEpoch: number,
-    mode?: RobinDoneMcpListMode,
+    mode?: StepvokeMcpListMode,
   ) => void;
   mergeServerStatusSnapshots: (
-    statuses: Record<string, RobinDoneMcpServerStatusSnapshot>,
+    statuses: Record<string, StepvokeMcpServerStatusSnapshot>,
     requestEpoch: number,
     mode?: "connect" | "status",
   ) => void;
-  getServer: (id: string) => RobinDoneMcpServer | undefined;
+  getServer: (id: string) => StepvokeMcpServer | undefined;
   setCurrentProjectPath: (
     path: string,
     workspaceIdentity?: string,
     directoryService?: McpDirectoryService | null,
     authorityKey?: string,
   ) => void;
-  getEnabledMcpServersForRobinDone: (provider: string) => RobinDoneAgentMcpServer[];
+  getEnabledMcpServersForStepvoke: (provider: string) => StepvokeAgentMcpServer[];
   checkAllServerStatus: (
     tester: (config: McpServerConfig) => Promise<{ success: boolean; error?: string }>,
   ) => Promise<void>;
@@ -153,7 +153,7 @@ interface McpStoreState {
 export const useMcpStore = create<McpStoreState>((set, get) => {
   let loadMcpPromise: Promise<boolean> | null = null;
   let loadMcpWorkspaceKey: string | null = null;
-  const statusListEpochs: Record<RobinDoneMcpListMode, number> = {
+  const statusListEpochs: Record<StepvokeMcpListMode, number> = {
     connect: 0,
     status: 0,
   };
@@ -285,8 +285,8 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
 
     loadConfig: () => {
       const config = loadPersistedConfig();
-      // MCP 启停状态已经迁移到 ~/.robindone/cli/config.json，不能再读取旧 localStorage，
-      // 否则旧的本地开关会覆盖新的 RobinDone Agent 配置来源。
+      // MCP 启停状态已经迁移到 ~/.stepvoke/cli/config.json，不能再读取旧 localStorage，
+      // 否则旧的本地开关会覆盖新的 Stepvoke Agent 配置来源。
       const enabledStates: Record<string, boolean> = {};
       const deletedPreload = new Set<string>(safeReadJson<string[]>(MCP_DELETED_PRELOAD_KEY, []));
       const servers = buildServerList(config, [], enabledStates, deletedPreload, []);
@@ -339,7 +339,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
             activeDirectoryService,
           );
           if (!activeDirectoryService) {
-            servers = await migrateStoredCommonMcpToRobinDoneAgent(
+            servers = await migrateStoredCommonMcpToStepvokeAgent(
               mcpPlatformService,
               servers,
               latestWorkspacePath,
@@ -407,12 +407,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
       safeWriteJson(MCP_DELETED_PRELOAD_KEY, Array.from(deletedPreloadMcpServers));
     },
 
-    addMcpServer: (name, config) => get().addRobinDoneAgentMcpServer(name, config),
-    updateMcpServer: (name, config) => get().updateRobinDoneAgentMcpServer(name, config),
-    deleteMcpServer: (name) => get().deleteRobinDoneAgentMcpServer(name),
+    addMcpServer: (name, config) => get().addStepvokeAgentMcpServer(name, config),
+    updateMcpServer: (name, config) => get().updateStepvokeAgentMcpServer(name, config),
+    deleteMcpServer: (name) => get().deleteStepvokeAgentMcpServer(name),
     addScopedMcpServer: async (source, name, config, projectPath) => {
       invalidateStatusListRequests();
-      const targetSource: CliMcpSource = source === "mcp" ? "robindoneagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "stepvokeagentmcp" : source;
       // 设置页保存后会马上触发 agent 侧 mcp/list 重连。
       // 先等配置落盘，再更新本地 store，避免 agent 读到旧 timeoutMs 后展示旧健康状态。
       await persistScopedChange(targetSource, {
@@ -426,7 +426,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     },
     updateScopedMcpServer: async (source, name, config, projectPath) => {
       invalidateStatusListRequests();
-      const targetSource: CliMcpSource = source === "mcp" ? "robindoneagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "stepvokeagentmcp" : source;
       // 修复原因同新增：本地状态变化会驱动健康状态刷新，必须在磁盘配置更新后发生。
       await persistScopedChange(targetSource, {
         action: "upsert",
@@ -439,7 +439,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     },
     deleteScopedMcpServer: (source, name, projectPath) => {
       invalidateStatusListRequests();
-      const targetSource: CliMcpSource = source === "mcp" ? "robindoneagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "stepvokeagentmcp" : source;
       persistScopedChange(targetSource, {
         action: "delete",
         source: targetSource,
@@ -483,12 +483,12 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
       get().updateScopedMcpServer("opencodemcp", name, config, projectPath),
     deleteOpenCodeMcpServer: (name, projectPath) =>
       get().deleteScopedMcpServer("opencodemcp", name, projectPath),
-    addRobinDoneAgentMcpServer: (name, config, projectPath) =>
-      get().addScopedMcpServer("robindoneagentmcp", name, config, projectPath),
-    updateRobinDoneAgentMcpServer: (name, config, projectPath) =>
-      get().updateScopedMcpServer("robindoneagentmcp", name, config, projectPath),
-    deleteRobinDoneAgentMcpServer: (name, projectPath) =>
-      get().deleteScopedMcpServer("robindoneagentmcp", name, projectPath),
+    addStepvokeAgentMcpServer: (name, config, projectPath) =>
+      get().addScopedMcpServer("stepvokeagentmcp", name, config, projectPath),
+    updateStepvokeAgentMcpServer: (name, config, projectPath) =>
+      get().updateScopedMcpServer("stepvokeagentmcp", name, config, projectPath),
+    deleteStepvokeAgentMcpServer: (name, projectPath) =>
+      get().deleteScopedMcpServer("stepvokeagentmcp", name, projectPath),
 
     toggleServer: async (id, enabled) => {
       invalidateStatusListRequests();
@@ -560,7 +560,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         servers: state.servers.map((server) => {
           const enabled = state.enabledStates[server.id] ?? server.enabled;
           if (
-            server.source !== "robindoneagentmcp" ||
+            server.source !== "stepvokeagentmcp" ||
             !enabled ||
             (!server.changed && server.status !== "unknown")
           ) {
@@ -590,7 +590,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         statusSnapshots: {},
         servers: state.servers.map((server) => {
           const enabled = state.enabledStates[server.id] ?? server.enabled;
-          if (server.source !== "robindoneagentmcp" || !enabled || server.status !== "connecting") {
+          if (server.source !== "stepvokeagentmcp" || !enabled || server.status !== "connecting") {
             return server;
           }
           return {
@@ -668,14 +668,14 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
       }
     },
 
-    getEnabledMcpServersForRobinDone: (_provider) => {
+    getEnabledMcpServersForStepvoke: (_provider) => {
       const { servers, enabledStates, currentProjectPath } = get();
-      const candidates = new Map<string, RobinDoneMcpServer>();
+      const candidates = new Map<string, StepvokeMcpServer>();
 
       for (const server of servers) {
         const isEnabled = enabledStates[server.id] ?? server.enabled;
         if (!isEnabled) continue;
-        if (server.source !== "robindoneagentmcp") continue;
+        if (server.source !== "stepvokeagentmcp") continue;
         if (server.scope === "workspace" && server.projectPath !== currentProjectPath) continue;
 
         const existing = candidates.get(server.name);
@@ -684,14 +684,14 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         }
       }
 
-      const result: RobinDoneAgentMcpServer[] = [];
+      const result: StepvokeAgentMcpServer[] = [];
       for (const server of candidates.values()) {
-        const robindoneAgentServer = convertToRobinDoneAgentMcpServer(
+        const stepvokeAgentServer = convertToStepvokeAgentMcpServer(
           server.name,
           server.config,
           server.scope === "workspace" ? "workspace" : "user",
         );
-        if (robindoneAgentServer) result.push(robindoneAgentServer);
+        if (stepvokeAgentServer) result.push(stepvokeAgentServer);
       }
       return result;
     },
@@ -717,7 +717,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
 
     mergePreloadedMcpServers: (preloaded) => {
       const { deletedPreloadMcpServers, nativeServers } = get();
-      const targetSource: CliMcpSource = "robindoneagentmcp";
+      const targetSource: CliMcpSource = "stepvokeagentmcp";
       const nextNativeServers = nativeServers.slice();
       let changed = false;
 
@@ -748,7 +748,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
     },
 
     deletePreloadedMcpServer: (source, name) => {
-      const targetSource: CliMcpSource = source === "mcp" ? "robindoneagentmcp" : source;
+      const targetSource: CliMcpSource = source === "mcp" ? "stepvokeagentmcp" : source;
       const key = makeServerId(targetSource, name);
       persistScopedChange(targetSource, { action: "delete", source: targetSource, name });
       set((state) => {
@@ -782,7 +782,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => {
         get().nativeServers.length > 0
           ? get().nativeServers
           : await fetchNativeMcpServers(mcpPlatformService, { workspacePath: latestWorkspacePath });
-      const migration = await importLegacyCommonServersToRobinDoneAgent(
+      const migration = await importLegacyCommonServersToStepvokeAgent(
         mcpPlatformService,
         result.servers ?? {},
         currentNativeServers,

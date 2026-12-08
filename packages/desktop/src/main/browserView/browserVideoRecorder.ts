@@ -1,6 +1,6 @@
 import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { BrowserRecordingArtifact, BrowserViewportSize } from "@robindone/shared";
+import type { BrowserRecordingArtifact, BrowserViewportSize } from "@stepvoke/shared";
 
 export interface BrowserWebmRecorderFactoryInput {
   outputPath: string;

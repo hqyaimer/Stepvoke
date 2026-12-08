@@ -12,7 +12,7 @@ import {
   type WebRemoteControlRelayV2Meta,
   type WebRemoteControlRelayV2ErrorCode,
   type WebRemoteControlRelayV2PairStatus,
-} from "@robindone/shared/web-remote-relay";
+} from "@stepvoke/shared/web-remote-relay";
 
 interface Connection {
   id: string;

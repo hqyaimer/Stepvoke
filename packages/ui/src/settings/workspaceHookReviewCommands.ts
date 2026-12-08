@@ -2,8 +2,8 @@ import type {
   CommandPayloadMap,
   CommandType,
   WorkspaceHookReviewRequestPayload,
-} from "@robindone/shared/robindone-protocol-v4";
-import type { Hook } from "@robindone/shared";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
+import type { Hook } from "@stepvoke/shared";
 import {
   findWorkspaceHookCommandBinding,
   findWorkspaceHookReviewBindingForItem,

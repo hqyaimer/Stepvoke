@@ -1,44 +1,44 @@
 import {
-  collectVisibleRobinDoneBackgroundTaskControlItems,
-  getRobinDoneBackgroundTaskControlItemElapsedMs,
-  isActiveRobinDoneBackgroundTaskControlItem,
-  parseRobinDoneBackgroundTaskControlItems,
-  type RobinDoneBackgroundTaskControlItem,
-  type RobinDoneBackgroundTaskControlStatus,
+  collectVisibleStepvokeBackgroundTaskControlItems,
+  getStepvokeBackgroundTaskControlItemElapsedMs,
+  isActiveStepvokeBackgroundTaskControlItem,
+  parseStepvokeBackgroundTaskControlItems,
+  type StepvokeBackgroundTaskControlItem,
+  type StepvokeBackgroundTaskControlStatus,
 } from "./background-task-controls.js";
 
-export type RobinDoneBackgroundBashJobStatus = RobinDoneBackgroundTaskControlStatus;
-export type RobinDoneBackgroundBashJob = RobinDoneBackgroundTaskControlItem & {
+export type StepvokeBackgroundBashJobStatus = StepvokeBackgroundTaskControlStatus;
+export type StepvokeBackgroundBashJob = StepvokeBackgroundTaskControlItem & {
   taskKind: "bash";
 };
 
-export function parseRobinDoneBackgroundBashJobs(value: unknown): RobinDoneBackgroundBashJob[] {
-  return parseRobinDoneBackgroundTaskControlItems(value).filter(isBackgroundBashJob);
+export function parseStepvokeBackgroundBashJobs(value: unknown): StepvokeBackgroundBashJob[] {
+  return parseStepvokeBackgroundTaskControlItems(value).filter(isBackgroundBashJob);
 }
 
-export function isActiveRobinDoneBackgroundBashJob(job: RobinDoneBackgroundBashJob): boolean {
-  return isActiveRobinDoneBackgroundTaskControlItem(job);
+export function isActiveStepvokeBackgroundBashJob(job: StepvokeBackgroundBashJob): boolean {
+  return isActiveStepvokeBackgroundTaskControlItem(job);
 }
 
-export function getRobinDoneBackgroundBashJobElapsedMs(
-  job: RobinDoneBackgroundBashJob,
+export function getStepvokeBackgroundBashJobElapsedMs(
+  job: StepvokeBackgroundBashJob,
   now = Date.now(),
 ): number {
-  return getRobinDoneBackgroundTaskControlItemElapsedMs(job, now);
+  return getStepvokeBackgroundTaskControlItemElapsedMs(job, now);
 }
 
-export function collectVisibleRobinDoneBackgroundBashJobs(
-  jobs: readonly RobinDoneBackgroundBashJob[],
+export function collectVisibleStepvokeBackgroundBashJobs(
+  jobs: readonly StepvokeBackgroundBashJob[],
   now = Date.now(),
   thresholdMs = 30_000,
-): Array<RobinDoneBackgroundBashJob & { elapsedMs: number }> {
-  return collectVisibleRobinDoneBackgroundTaskControlItems(jobs, now, thresholdMs) as Array<
-    RobinDoneBackgroundBashJob & { elapsedMs: number }
+): Array<StepvokeBackgroundBashJob & { elapsedMs: number }> {
+  return collectVisibleStepvokeBackgroundTaskControlItems(jobs, now, thresholdMs) as Array<
+    StepvokeBackgroundBashJob & { elapsedMs: number }
   >;
 }
 
 function isBackgroundBashJob(
-  job: RobinDoneBackgroundTaskControlItem,
-): job is RobinDoneBackgroundBashJob {
+  job: StepvokeBackgroundTaskControlItem,
+): job is StepvokeBackgroundBashJob {
   return job.taskKind === "bash";
 }

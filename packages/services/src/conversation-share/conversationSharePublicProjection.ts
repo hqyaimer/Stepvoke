@@ -1,16 +1,17 @@
 /* oxlint-disable eslint(max-lines) -- 公开 Row 的 allow-list 构建与闭包校验必须同处一个策略边界，拆分会让 builder/validator 规则漂移。 */
 import {
+  looksLikeArtifactUri,
   projectShareToolDisplay,
   conversationShareContentBlockSchema,
   type ConversationShareContentBlock,
   type ConversationShareArtifactDescriptor,
-} from "@robindone/shared";
-import { toolCallDisplaySchema } from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared";
+import { toolCallDisplaySchema } from "@stepvoke/shared/stepvoke-protocol-v4";
 import type {
   ArtifactRow,
   ConversationRow,
   ToolCallRow,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 
 import { ConversationShareServiceError } from "./conversationShare.js";
 
@@ -69,7 +70,10 @@ function visitStrings(value: unknown, visitor: (value: string) => void): void {
 }
 
 function assertSafeString(value: string): void {
-  if (/^robindone-artifact:\/\//iu.test(value)) {
+  // 改名读兼容（specs/rename-stepvoke-migration.md §4.2）：闸门按代际链判定（大小写不敏感语义
+  // 保持不变）。此前只认当前代字面量，v0.0.4 / v0.0.5 存量会话里的 robindone-artifact:// 引用
+  // 会整体绕过闸门进入公开载荷。
+  if (looksLikeArtifactUri(value)) {
     throwProjectionError(
       "artifact_protocol_not_ready",
       "Artifact references must be represented by formal conversation artifact rows",
@@ -97,7 +101,7 @@ function projectToolDisplay(row: ToolCallRow) {
 }
 
 function isPublicArtifactRef(value: string): boolean {
-  return /^robindone-artifact:\/\/share\/[A-Za-z0-9._~-]+$/u.test(value);
+  return /^stepvoke-artifact:\/\/share\/[A-Za-z0-9._~-]+$/u.test(value);
 }
 
 function assertTerminalAndSafe(rows: ConversationRow[]): void {
@@ -408,7 +412,7 @@ function projectRow(row: ConversationRow, index: number, ids: PublicIdMaps): Con
         mimeType: row.mimeType,
         sizeBytes: row.sizeBytes,
         sha256: row.sha256,
-        ref: `robindone-artifact://share/${artifactVersionId}`,
+        ref: `stepvoke-artifact://share/${artifactVersionId}`,
         state: row.state,
       };
     }
@@ -568,7 +572,7 @@ export function assertConversationSharePublicProjection(input: {
     } else if (row.kind === "artifact") {
       if (
         !PUBLIC_ARTIFACT_ID.test(row.artifactVersionId) ||
-        row.ref !== `robindone-artifact://share/${row.artifactVersionId}`
+        row.ref !== `stepvoke-artifact://share/${row.artifactVersionId}`
       ) {
         throwProjectionError(
           "invalid_conversation",

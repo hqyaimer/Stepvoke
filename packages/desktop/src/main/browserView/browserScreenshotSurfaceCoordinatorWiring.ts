@@ -1,4 +1,4 @@
-import { PlatformChannels } from "@robindone/shared";
+import { PlatformChannels } from "@stepvoke/shared";
 import { DesktopBrowserScreenshotActivityController } from "./browserScreenshotActivityController.js";
 import { DesktopBrowserScreenshotSurfaceCoordinator } from "./browserScreenshotSurfaceCoordinator.js";
 

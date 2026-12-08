@@ -1,9 +1,9 @@
-import type { RobinDoneBackgroundTaskControlItem } from "./background-task-controls.js";
+import type { StepvokeBackgroundTaskControlItem } from "./background-task-controls.js";
 
-export function mergeRobinDoneBackgroundTaskControlItems(
-  current: readonly RobinDoneBackgroundTaskControlItem[],
-  updates: readonly RobinDoneBackgroundTaskControlItem[],
-): RobinDoneBackgroundTaskControlItem[] {
+export function mergeStepvokeBackgroundTaskControlItems(
+  current: readonly StepvokeBackgroundTaskControlItem[],
+  updates: readonly StepvokeBackgroundTaskControlItem[],
+): StepvokeBackgroundTaskControlItem[] {
   const jobsById = new Map(current.map((job) => [job.jobId, job] as const));
   for (const job of updates) {
     jobsById.set(job.jobId, job);

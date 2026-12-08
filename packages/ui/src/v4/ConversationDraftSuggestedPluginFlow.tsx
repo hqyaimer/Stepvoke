@@ -1,13 +1,13 @@
 import {
-  ROBINDONE_OFFICIAL_PLUGIN_MARKETPLACE_ID,
-  type RobinDonePluginsResolveSuggestedReferenceResult,
-} from "@robindone/shared";
+  STEPVOKE_OFFICIAL_PLUGIN_MARKETPLACE_ID,
+  type StepvokePluginsResolveSuggestedReferenceResult,
+} from "@stepvoke/shared";
 
 export interface DraftSuggestedPluginFlow {
   anchorItemId: string;
   operationId: string;
   plugin: { stableId: string; label: string };
-  result?: RobinDonePluginsResolveSuggestedReferenceResult;
+  result?: StepvokePluginsResolveSuggestedReferenceResult;
   stage: "checking" | "missing" | "disabled" | "unavailable";
 }
 
@@ -40,12 +40,12 @@ export async function trackDraftSuggestedPluginOperation<T>(
 }
 
 export function resolveDraftSuggestedPluginFlowStage(
-  result: RobinDonePluginsResolveSuggestedReferenceResult,
+  result: StepvokePluginsResolveSuggestedReferenceResult,
 ): DraftSuggestedPluginFlow["stage"] {
   const { status } = result;
   if (
     (status === "ready" || status === "disabled" || status === "missing") &&
-    (result.marketplace !== ROBINDONE_OFFICIAL_PLUGIN_MARKETPLACE_ID ||
+    (result.marketplace !== STEPVOKE_OFFICIAL_PLUGIN_MARKETPLACE_ID ||
       result.sourceTrust !== "official" ||
       !result.pluginName)
   ) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import type { IClientScenesService } from "@robindone/services";
+import type { IClientScenesService } from "@stepvoke/services";
 import {
   isClientScenesBusinessError,
   useClientScenesResource,

@@ -3,7 +3,7 @@ import type {
   FeedbackTicketSeverity,
   FeedbackTicketStatus,
   FeedbackTicketType,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import type { ComponentType, SVGProps } from "react";
 import {
   FeedbackBugIcon,

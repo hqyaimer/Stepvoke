@@ -1,33 +1,33 @@
 import {
-  robindoneProtocolTraceSchema,
-  type RobinDoneProtocolTrace,
-} from "./robindone-protocol/trace.js";
+  stepvokeProtocolTraceSchema,
+  type StepvokeProtocolTrace,
+} from "./stepvoke-protocol/trace.js";
 import { channelContentPartsSchema, type ChannelContentPart } from "./channel-mention.js";
 /* oxlint-disable eslint(max-lines) -- Bot 共享合约集中维护 provider、状态和 schema，保持类型与校验就近。 */
 import { z } from "zod";
 import { modelSelectionSchema, type ModelSelection } from "./model-selection.js";
 import { conversationQuotesSchema } from "./conversationSelection.js";
 import {
-  ROBINDONE_AGENT_PROVIDER,
-  ROBINDONE_AGENT_PROVIDER_LABEL,
-} from "./robindone-agent-policy.js";
+  STEPVOKE_AGENT_PROVIDER,
+  STEPVOKE_AGENT_PROVIDER_LABEL,
+} from "./stepvoke-agent-policy.js";
 import type {
-  RobinDoneConfigOption,
-  RobinDoneElicitationRequest,
-  RobinDoneElicitationQuestion,
-  RobinDonePermissionRequest,
-  RobinDonePromptAttachment,
-  RobinDoneProvider,
-  RobinDoneStreamEvent,
-  RobinDoneTaskMeta,
-  RobinDoneTaskRuntimeStatus,
-} from "./robindone-task-types-core.js";
+  StepvokeConfigOption,
+  StepvokeElicitationRequest,
+  StepvokeElicitationQuestion,
+  StepvokePermissionRequest,
+  StepvokePromptAttachment,
+  StepvokeProvider,
+  StepvokeStreamEvent,
+  StepvokeTaskMeta,
+  StepvokeTaskRuntimeStatus,
+} from "./stepvoke-task-types-core.js";
 import {
-  robindoneInteractionRequestOriginSchema,
-  robindonePermissionResponseSchema,
-  type RobinDoneInteractionRequestOrigin,
-  type RobinDonePermissionResponse,
-} from "./robindone-protocol-legacy-types.js";
+  stepvokeInteractionRequestOriginSchema,
+  stepvokePermissionResponseSchema,
+  type StepvokeInteractionRequestOrigin,
+  type StepvokePermissionResponse,
+} from "./stepvoke-protocol-legacy-types.js";
 import type { Locale } from "./protocol.js";
 
 export const botProviders = [
@@ -47,7 +47,7 @@ export type FeishuBotProvider = Extract<BotProvider, "feishu" | "lark">;
  * 定时任务完成后的 Bot 回推目标。只保留未来仍稳定的会话地址；当前消息 id/context token
  * 属于一次入站交互，不能持久化后复用。该字段由 Host 注入，模型工具参数不直接暴露。
  */
-export const robindoneAutomationBotDeliveryTargetSchema = z
+export const stepvokeAutomationBotDeliveryTargetSchema = z
   .object({
     provider: z.enum(["feishu", "lark", "weixin"]),
     botId: z.string().trim().min(1),
@@ -58,8 +58,8 @@ export const robindoneAutomationBotDeliveryTargetSchema = z
   })
   .strict();
 
-export type RobinDoneAutomationBotDeliveryTarget = z.infer<
-  typeof robindoneAutomationBotDeliveryTargetSchema
+export type StepvokeAutomationBotDeliveryTarget = z.infer<
+  typeof stepvokeAutomationBotDeliveryTargetSchema
 >;
 
 export function isFeishuBotProvider(provider: BotProvider): provider is FeishuBotProvider {
@@ -139,7 +139,7 @@ export interface BotPendingPermissionOption {
   optionId: string;
   command: "approve" | "deny";
   label: string;
-  response: RobinDonePermissionResponse;
+  response: StepvokePermissionResponse;
   handledAt?: number;
 }
 
@@ -147,10 +147,10 @@ export interface BotPendingElicitation {
   taskId: string;
   requestId: string;
   runId: string;
-  origin?: RobinDoneInteractionRequestOrigin;
+  origin?: StepvokeInteractionRequestOrigin;
   actorKey?: string;
   currentQuestionIndex: number;
-  questions: RobinDoneElicitationQuestion[];
+  questions: StepvokeElicitationQuestion[];
   answers: Record<string, string[]>;
   renderContext?: {
     kind: "plan_approval";
@@ -171,7 +171,7 @@ export interface BotOutboundElicitationRequest {
   taskId: string;
   runId: string;
   currentQuestionIndex: number;
-  questions: RobinDoneElicitationQuestion[];
+  questions: StepvokeElicitationQuestion[];
   answers?: Record<string, string[]>;
   status?: "pending" | "completed" | "cancelled";
   expandedCustomAnswerQuestionIndexes?: number[];
@@ -179,7 +179,7 @@ export interface BotOutboundElicitationRequest {
 }
 
 export interface BotDraftOptions {
-  provider: RobinDoneProvider;
+  provider: StepvokeProvider;
   modelSelection?: ModelSelection;
   mode?: string;
 }
@@ -224,7 +224,7 @@ export const botGroupDeliverySchema = z
       .regex(/^[a-f0-9]{64}$/u)
       .optional(),
     appId: z.string().optional(),
-    trace: robindoneProtocolTraceSchema.optional(),
+    trace: stepvokeProtocolTraceSchema.optional(),
     authorizationId: z.string().optional(),
     id: z.string().min(1),
     taskId: z.string().min(1),
@@ -603,7 +603,7 @@ export interface BotInboundMessage {
 }
 
 export interface BotOutboundMessage {
-  trace?: RobinDoneProtocolTrace;
+  trace?: StepvokeProtocolTrace;
   contentParts?: ChannelContentPart[];
   groupCard?: BotGroupCard;
   threadId?: string;
@@ -634,10 +634,10 @@ export interface BotOutboundMessage {
 export interface BotTaskSummary {
   taskId: string;
   title: string;
-  status: RobinDoneTaskRuntimeStatus | "persisted-completed" | "persisted-error" | "unknown";
+  status: StepvokeTaskRuntimeStatus | "persisted-completed" | "persisted-error" | "unknown";
   workspacePath: string;
   workspaceIdentity?: string;
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
   model?: string;
 }
 
@@ -663,17 +663,17 @@ export interface BotTaskBroadcastPayload {
   taskId: string;
   event: BotTaskBroadcastEvent;
   updatedAt: number;
-  task?: RobinDoneTaskMeta;
-  provider?: RobinDoneProvider;
-  configOptions?: RobinDoneConfigOption[];
+  task?: StepvokeTaskMeta;
+  provider?: StepvokeProvider;
+  configOptions?: StepvokeConfigOption[];
   prompt?: {
     content: string;
-    attachments?: RobinDonePromptAttachment[];
+    attachments?: StepvokePromptAttachment[];
     messageId: string;
     sentAt: number;
   };
-  permissionRequest?: RobinDonePermissionRequest;
-  elicitationRequest?: RobinDoneElicitationRequest;
+  permissionRequest?: StepvokePermissionRequest;
+  elicitationRequest?: StepvokeElicitationRequest;
   requestId?: string;
   error?: string;
 }
@@ -682,7 +682,7 @@ export interface BotTaskStreamBroadcastPayload {
   workspacePath: string;
   workspaceIdentity?: string;
   taskId: string;
-  event: RobinDoneStreamEvent;
+  event: StepvokeStreamEvent;
   updatedAt: number;
 }
 
@@ -718,12 +718,12 @@ export const botAllowedCommandsSchema = z
 
 export const botCommandPolicySchema = botAllowedCommandsSchema;
 
-// 修复原因：第三方 CLI provider 已移除，RobinDoneProvider 只剩 glm，但旧 bot 配置与状态文件里可能仍存有
+// 修复原因：第三方 CLI provider 已移除，StepvokeProvider 只剩 glm，但旧 bot 配置与状态文件里可能仍存有
 // 已移除 provider 的历史值。改成严格 literal 会让整份文件 parse 失败、Bot 全部不可用；
 // 因此解析时继续接受这些历史值，并统一归一到当前唯一的 agent provider。
 const legacyBotAgentProviderSchema = z
   .enum(["codex", "claude", "opencode", "gemini", "glm"])
-  .transform((): typeof ROBINDONE_AGENT_PROVIDER => ROBINDONE_AGENT_PROVIDER);
+  .transform((): typeof STEPVOKE_AGENT_PROVIDER => STEPVOKE_AGENT_PROVIDER);
 
 export const botCurrentOptionsSchema = z
   .object({
@@ -731,7 +731,7 @@ export const botCurrentOptionsSchema = z
     mode: z.string().min(1).optional(),
     sandboxMode: z.string().min(1).optional(),
     approvalPolicy: z.string().min(1).optional(),
-    // 兼容旧 bot-config.json；CLI provider 现在统一由 RobinDone Protocol 侧配置决定。
+    // 兼容旧 bot-config.json；CLI provider 现在统一由 Stepvoke Protocol 侧配置决定。
     cli: legacyBotAgentProviderSchema.optional(),
   })
   .strict();
@@ -766,7 +766,7 @@ const botPendingElicitationSchema = z
     taskId: z.string().min(1),
     requestId: z.string().min(1),
     runId: z.string().min(1),
-    origin: robindoneInteractionRequestOriginSchema.optional(),
+    origin: stepvokeInteractionRequestOriginSchema.optional(),
     actorKey: z.string().min(1).optional(),
     currentQuestionIndex: z.number().int().min(0),
     questions: z.array(botElicitationQuestionSchema),
@@ -892,7 +892,7 @@ export const botsStateFileSchema = z
               optionId: z.string().min(1),
               command: z.enum(["approve", "deny"]),
               label: z.string().min(1),
-              response: robindonePermissionResponseSchema,
+              response: stepvokePermissionResponseSchema,
               handledAt: z.number().optional(),
             }),
           )
@@ -941,7 +941,7 @@ export function normalizeBotReplyGranularity(
   return supported.includes(candidate) ? candidate : supported[0]!;
 }
 
-export const BOT_ROBINDONE_PROVIDER_OPTIONS: Array<{
-  id: RobinDoneProvider;
+export const BOT_STEPVOKE_PROVIDER_OPTIONS: Array<{
+  id: StepvokeProvider;
   label: string;
-}> = [{ id: ROBINDONE_AGENT_PROVIDER, label: ROBINDONE_AGENT_PROVIDER_LABEL }];
+}> = [{ id: STEPVOKE_AGENT_PROVIDER, label: STEPVOKE_AGENT_PROVIDER_LABEL }];

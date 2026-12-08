@@ -1,9 +1,9 @@
-import type { ISettingService } from "@robindone/services";
+import type { ISettingService } from "@stepvoke/services";
 import {
   type AppSettings,
   type ProviderFamilyConnectionSelectionSettings,
   type ProviderFamilyDomain,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export function resolveLogoutProviderFamilyDomain(params: {
   currentDomain: ProviderFamilyDomain | null | undefined;

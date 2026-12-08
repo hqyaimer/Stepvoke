@@ -2,11 +2,11 @@ import type {
   OffPeakCodingPlanSupport,
   OffPeakTaskCreateResult,
   OffPeakTakeNumberAvailability,
-  RobinDoneOffPeakTask,
-  RobinDoneOffPeakTaskCreateParams,
+  StepvokeOffPeakTask,
+  StepvokeOffPeakTaskCreateParams,
   ModelSelection,
-} from "@robindone/shared";
-import { ServiceChannels } from "@robindone/shared";
+} from "@stepvoke/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 // 闲时任务管理服务通道（与 automation 服务面互不复用）。
@@ -27,19 +27,19 @@ export interface IOffPeakTaskService {
   /** 服务端取号额度即时快照；仅控制新建入口，POST /ticket 仍是最终准入权威。 */
   getTakeNumberAvailability(): Promise<OffPeakTakeNumberAvailability>;
   /** 创建即取号（成功才落库）；失败返回稳定分类，不跨 RPC 传 raw error。 */
-  createTask(params: RobinDoneOffPeakTaskCreateParams): Promise<OffPeakTaskCreateResult>;
-  cancelTask(offPeakTaskId: string): Promise<RobinDoneOffPeakTask | null>;
-  pauseTask(offPeakTaskId: string): Promise<RobinDoneOffPeakTask | null>;
-  continueTask(offPeakTaskId: string): Promise<RobinDoneOffPeakTask | null>;
+  createTask(params: StepvokeOffPeakTaskCreateParams): Promise<OffPeakTaskCreateResult>;
+  cancelTask(offPeakTaskId: string): Promise<StepvokeOffPeakTask | null>;
+  pauseTask(offPeakTaskId: string): Promise<StepvokeOffPeakTask | null>;
+  continueTask(offPeakTaskId: string): Promise<StepvokeOffPeakTask | null>;
   deleteTask(offPeakTaskId: string): Promise<void>;
   /** 仅隐藏本地 History 行；不删除 task/session/执行字段。 */
-  deleteHistory(offPeakTaskId: string): Promise<RobinDoneOffPeakTask | null>;
+  deleteHistory(offPeakTaskId: string): Promise<StepvokeOffPeakTask | null>;
   updateTask(
     offPeakTaskId: string,
     params: OffPeakUpdateTaskParams,
-  ): Promise<RobinDoneOffPeakTask | null>;
-  list(): Promise<RobinDoneOffPeakTask[]>;
-  get(offPeakTaskId: string): Promise<RobinDoneOffPeakTask | null>;
+  ): Promise<StepvokeOffPeakTask | null>;
+  list(): Promise<StepvokeOffPeakTask[]>;
+  get(offPeakTaskId: string): Promise<StepvokeOffPeakTask | null>;
 }
 
 export const IOffPeakTaskService = createServiceDescriptor<IOffPeakTaskService>(

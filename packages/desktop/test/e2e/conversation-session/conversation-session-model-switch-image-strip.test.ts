@@ -4,7 +4,7 @@ import type { ElectronMock } from "@wdio/electron-types";
 import {
   TID_CHAT_ATTACHMENT_BUTTON,
   TID_CHAT_ATTACHMENT_MENU_ITEM,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import { DEFAULT_WORKSPACE, clearAppData, waitForWorkspaceApp } from "../helpers/desktop-app.js";
 import {
   assertUpstreamRequestCapture,

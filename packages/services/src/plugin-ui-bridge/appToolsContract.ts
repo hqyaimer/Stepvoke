@@ -1,8 +1,8 @@
-import { ServiceChannels } from "@robindone/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import type {
   McpAppsAppToolCallResult,
   McpAppsAppToolDescriptor,
-} from "@robindone/shared/mcp-apps";
+} from "@stepvoke/shared/mcp-apps";
 import { createServiceDescriptor } from "../descriptors.js";
 import type { PluginUiPluginScope } from "./contract.js";
 

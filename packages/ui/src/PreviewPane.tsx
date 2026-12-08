@@ -17,11 +17,11 @@ import { nanoid } from "nanoid";
 import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
 import { cn } from "@/components/lib/utils.js";
-import type { FileBinaryPreview, FileMediaPreview, FileTextSlice } from "@robindone/shared";
-import { TID_PREVIEW_PANE } from "@robindone/shared/test-ids";
+import type { FileBinaryPreview, FileMediaPreview, FileTextSlice } from "@stepvoke/shared";
+import { TID_PREVIEW_PANE } from "@stepvoke/shared/test-ids";
 import { useWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import { usePptxFileWatch } from "@/hooks/usePptxFileWatch.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { usePdfViewerLabels, usePptxViewerLabels } from "@/hooks/usePreviewViewerLabels.js";
 import {
   FILE_VIEWER_MAX_TEXT_BYTES,
@@ -40,7 +40,7 @@ import { getPathLeaf, isAbsoluteFilePath } from "@/lib/path.js";
 import { decodeBase64ToArrayBuffer, getOfficeFilePreviewKind } from "@/lib/officeFilePreview.js";
 import { OpenSplitButton } from "@/OpenSplitButton.js";
 import { logger } from "@/logger.js";
-import { useRobinDoneStore } from "@/store/StoreProvider.js";
+import { useStepvokeStore } from "@/store/StoreProvider.js";
 import { useCodeCommentPreviewStore } from "@/store/codeCommentPreviewStore.js";
 import { resolveTheme } from "@/useTheme.js";
 import {
@@ -517,9 +517,9 @@ export function PreviewPane({
   headerContainer?: HTMLElement | null;
   markdownSelectionTarget?: MarkdownSelectionTarget;
 }) {
-  const { intl } = useRobinDoneIntl();
-  const theme = useRobinDoneStore((state) => state.theme);
-  const codePreviewSettings = useRobinDoneStore((state) => state.codePreviewSettings);
+  const { intl } = useStepvokeIntl();
+  const theme = useStepvokeStore((state) => state.theme);
+  const codePreviewSettings = useStepvokeStore((state) => state.codePreviewSettings);
   const source = useMemo(
     () => (rawSource ? normalizeCodeViewerSource(rawSource) : null),
     [rawSource],

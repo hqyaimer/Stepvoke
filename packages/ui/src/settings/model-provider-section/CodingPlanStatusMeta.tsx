@@ -1,8 +1,8 @@
-import type { UsageEntitlementSubscriptionDetail } from "@robindone/shared";
+import type { UsageEntitlementSubscriptionDetail } from "@stepvoke/shared";
 import { Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button.js";
-import { useRobinDoneIntl } from "@/i18n/IntlProvider.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 
 export function CodingPlanStatusMeta({
   renewTime,
@@ -25,7 +25,7 @@ export function CodingPlanStatusMeta({
   onManage?: () => void;
   onUnlink?: () => void;
 }) {
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const subscriptionTime = resolveCodingPlanSubscriptionTime({
     renewTime,
     expireTime,
@@ -96,7 +96,7 @@ export function StartPlanStatusMeta({
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
-  const { intl, locale } = useRobinDoneIntl();
+  const { intl, locale } = useStepvokeIntl();
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   useEffect(() => {
     setCurrentTime(Date.now());

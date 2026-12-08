@@ -1,7 +1,7 @@
-export const WORKBENCH_SESSION_DRAG_MIME = "application/x-robindone-session";
+export const WORKBENCH_SESSION_DRAG_MIME = "application/x-stepvoke-session";
 
 export interface WorkbenchSessionDragPayload {
-  readonly kind: "robindone/session";
+  readonly kind: "stepvoke/session";
   readonly workspacePath: string;
   readonly workspaceIdentity?: string;
   readonly remoteSessionId?: string;
@@ -49,14 +49,14 @@ export function parseWorkbenchSessionDragPayload(
     const parsed = JSON.parse(raw);
     if (
       !isRecord(parsed) ||
-      parsed.kind !== "robindone/session" ||
+      parsed.kind !== "stepvoke/session" ||
       typeof parsed.workspacePath !== "string" ||
       typeof parsed.sessionId !== "string"
     ) {
       return null;
     }
     return {
-      kind: "robindone/session",
+      kind: "stepvoke/session",
       workspacePath: parsed.workspacePath,
       workspaceIdentity:
         typeof parsed.workspaceIdentity === "string" ? parsed.workspaceIdentity : undefined,

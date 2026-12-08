@@ -1,4 +1,4 @@
-import { isApiKeyAccess, type ProviderApiType } from "@robindone/provider";
+import { isApiKeyAccess, type ProviderApiType } from "@stepvoke/provider";
 import {
   getProviderFormLabel,
   type ProviderSettingsFormProvider,

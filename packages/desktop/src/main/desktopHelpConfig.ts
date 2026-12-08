@@ -1,10 +1,10 @@
 import { net } from "electron";
 import {
   buildHelpAppConfigUrl,
-  buildRobinDoneSourceHeadersFromContext,
+  buildStepvokeSourceHeadersFromContext,
   createHelpAppConfigReader,
-  ROBINDONE_ENV,
-} from "@robindone/shared";
+  STEPVOKE_ENV,
+} from "@stepvoke/shared";
 
 export function createDesktopHelpConfigReader(options: {
   resolveEndpointOrigin: () => Promise<string>;
@@ -24,14 +24,14 @@ export function createDesktopHelpConfigReader(options: {
         options.appVersion,
         `${process.platform}-${process.arch}`,
       ),
-      buildRobinDoneSourceHeadersFromContext({
+      buildStepvokeSourceHeadersFromContext({
         endpointOrigin,
         appVersion: options.appVersion,
         clientLanguage: options.getClientLanguage(),
         deviceMid: options.deviceMid,
         platform: process.platform,
         arch: process.arch,
-        releaseChannel: ROBINDONE_ENV,
+        releaseChannel: STEPVOKE_ENV,
         sourceTitle: "electron",
       }),
     );

@@ -1,4 +1,4 @@
-import type { McpServerConfig, McpTestResult } from "@robindone/shared";
+import type { McpServerConfig, McpTestResult } from "@stepvoke/shared";
 
 const MCP_PROBE_TIMEOUT_MS = 5000;
 

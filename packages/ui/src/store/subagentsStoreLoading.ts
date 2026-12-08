@@ -1,5 +1,5 @@
-import type { ISubagentsService } from "@robindone/services";
-import type { RobinDoneProvider } from "@robindone/shared";
+import type { ISubagentsService } from "@stepvoke/services";
+import type { StepvokeProvider } from "@stepvoke/shared";
 import { getServiceAuthorityId } from "@/store/serviceAuthorityKey.js";
 
 const inFlightAgentLoads = new Map<string, ReturnType<ISubagentsService["list"]>>();
@@ -7,7 +7,7 @@ let latestAgentLoadRequestId = 0;
 
 function getAgentLoadKey(
   workspacePath: string,
-  provider: RobinDoneProvider,
+  provider: StepvokeProvider,
   subagentsService: ISubagentsService,
   workspaceIdentity?: string,
 ): string {
@@ -18,7 +18,7 @@ function getAgentLoadKey(
 
 export function loadAgentsOnce(
   workspacePath: string,
-  provider: RobinDoneProvider,
+  provider: StepvokeProvider,
   subagentsService: ISubagentsService,
   workspaceIdentity?: string,
   options: { bypassCache?: boolean } = {},

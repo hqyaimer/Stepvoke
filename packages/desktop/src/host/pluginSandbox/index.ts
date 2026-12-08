@@ -1,8 +1,8 @@
-import { HostResponseTypes } from "@robindone/shared";
+import { HostResponseTypes } from "@stepvoke/shared";
 import type {
   PluginSandboxHandle,
   PluginSandboxRegisterRequestPayload,
-} from "@robindone/shared/mcp-apps";
+} from "@stepvoke/shared/mcp-apps";
 import { randomUUID } from "node:crypto";
 import type { PluginSandboxRegistrationBridge } from "./contract.js";
 

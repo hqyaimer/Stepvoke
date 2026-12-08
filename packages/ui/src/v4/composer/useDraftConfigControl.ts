@@ -5,25 +5,25 @@
 // Workspace presentation 水合只提供 mode 与 slash commands；模型候选、能力和首选值
 // 统一来自目标 Host ModelSelectionView。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ROBINDONE_AGENT_PROVIDER, resolveExecutionState } from "@robindone/shared";
+import { STEPVOKE_AGENT_PROVIDER, resolveExecutionState } from "@stepvoke/shared";
 import type {
-  RobinDoneConfigOption,
+  StepvokeConfigOption,
   ModelSelection,
-  RobinDoneProvider,
-  RobinDoneSlashCommand,
-} from "@robindone/shared";
-import type { SessionConfigState } from "@robindone/shared/robindone-protocol-v4";
-import type { IModelSelectionService } from "@robindone/services";
-import { completeNewModelSelection } from "@robindone/provider";
+  StepvokeProvider,
+  StepvokeSlashCommand,
+} from "@stepvoke/shared";
+import type { SessionConfigState } from "@stepvoke/shared/stepvoke-protocol-v4";
+import type { IModelSelectionService } from "@stepvoke/services";
+import { completeNewModelSelection } from "@stepvoke/provider";
 import {
   useModelSelectionServiceView,
   type ModelSelectionRead,
 } from "@/hooks/useModelSelectionView.js";
-import { submissionModeSchema } from "@robindone/shared/robindone-protocol-v4";
-import { prepareWorkspaceWithRobinDoneSessionService } from "@/hooks/useWorkspacePrepare.js";
-import { useRobinDoneSessionService } from "@/hooks/useRobinDoneSessionService.js";
+import { submissionModeSchema } from "@stepvoke/shared/stepvoke-protocol-v4";
+import { prepareWorkspaceWithStepvokeSessionService } from "@/hooks/useWorkspacePrepare.js";
+import { useStepvokeSessionService } from "@/hooks/useStepvokeSessionService.js";
 import { useSettings, updateSettingsAndRefreshSnapshot } from "@/hooks/useSettingService.js";
-import { parseModelPickerValue } from "@/lib/robindoneSessionProjection.js";
+import { parseModelPickerValue } from "@/lib/stepvokeSessionProjection.js";
 import {
   recordGlobalComposerMode,
   resolveDraftInitialModelSelection,
@@ -41,7 +41,7 @@ import {
 } from "@/v4/composer/composerDraftStore.js";
 import { resolveAppFollowupMode } from "@/v4/composer/followupModeSettings.js";
 import { logger } from "@/logger.js";
-import { useRobinDoneSessionStore } from "@/store/robindoneSessionStore.js";
+import { useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 
 /** 目录水合单飞（per workspaceKey）：draft、已有 session 和严格模式双挂载共享一次 RPC。 */
 const workspaceCatalogHydrationFlights = new Map<string, Promise<void>>();
@@ -67,9 +67,9 @@ export function applyDraftModelSelection(
 }
 
 export function shouldHydrateWorkspaceCatalog(params: {
-  configOptions: readonly RobinDoneConfigOption[];
+  configOptions: readonly StepvokeConfigOption[];
   sessionId: string | null;
-  slashCommands: readonly RobinDoneSlashCommand[];
+  slashCommands: readonly StepvokeSlashCommand[];
 }): boolean {
   const hasModePresentation = params.configOptions.some(
     (option) => option.category === "mode" && option.type === "select",
@@ -167,7 +167,7 @@ function hasSameComposerDraftContent(left: V4ComposerDraft, right: V4ComposerDra
 export function useDraftConfigControl(params: {
   workspacePath: string;
   workspaceIdentity?: string;
-  provider?: RobinDoneProvider;
+  provider?: StepvokeProvider;
   /** 会话切换恢复文字/模型，权限和 Plan 使用当前快照。 */
   sessionId: string | null;
   /** 仅匹配当前 Session 的首份投影可用作初始化；null 表示还没恢复完成。 */
@@ -186,8 +186,8 @@ export function useDraftConfigControl(params: {
     modelSelectionService,
   } = params;
   const workspaceKey = workspaceIdentity?.trim() || workspacePath;
-  const displayProvider = provider ?? ROBINDONE_AGENT_PROVIDER;
-  const robindoneSessionService = useRobinDoneSessionService(
+  const displayProvider = provider ?? STEPVOKE_AGENT_PROVIDER;
+  const stepvokeSessionService = useStepvokeSessionService(
     workspacePath,
     null,
     workspaceIdentity,
@@ -198,14 +198,14 @@ export function useDraftConfigControl(params: {
   const appFollowupMode = resolveAppFollowupMode(sharedSettings);
   const scopeId = sessionId ?? V4_DRAFT_SCOPE_ROOT;
   const clientNamespace = useComposerClientNamespace();
-  const draftProjectId = useRobinDoneSessionStore(
+  const draftProjectId = useStepvokeSessionStore(
     (state) => state.workspaces[workspaceKey]?.draftProjectId,
   );
   const rootScope = useMemo(
     () => resolveComposerScope(draftProjectId, workspaceIdentity, clientNamespace),
     [draftProjectId, workspaceIdentity, clientNamespace],
   );
-  const draftFocusVersion = useRobinDoneSessionStore((state) =>
+  const draftFocusVersion = useStepvokeSessionStore((state) =>
     sessionId === null ? (state.workspaces[workspaceKey]?.draftFocusVersion ?? 0) : 0,
   );
   // New Task 可以复用同一个 pane；无文字时必须重新取 Recent，不能只清磁盘留旧内存。
@@ -215,7 +215,7 @@ export function useDraftConfigControl(params: {
     draftFocusVersion,
     sessionId === null ? composerScopeKey(rootScope) : null,
   ]);
-  const navigationInitialization = useRobinDoneSessionStore((state) => {
+  const navigationInitialization = useStepvokeSessionStore((state) => {
     const workspace = state.workspaces[workspaceKey];
     return workspace?.activeTaskId === sessionId &&
       workspace?.composerInitialization?.taskId === sessionId
@@ -270,7 +270,7 @@ export function useDraftConfigControl(params: {
     // 项目权限全量同步（2026-11-18）：项目确认过完全访问后，新会话草稿默认完全访问
     // （Recent 显式意图仍优先）。提交链路自带 mode，worker 派发经继承链同步拿到。
     const projectDefaultFullAccess =
-      sharedSettings?.robindoneProjects?.some(
+      sharedSettings?.stepvokeProjects?.some(
         (entry) => entry.path === workspacePath && entry.fullAccessConfirmedAt !== undefined,
       ) ?? false;
     draft = initializeNewTaskDraft(
@@ -392,11 +392,11 @@ export function useDraftConfigControl(params: {
   draftConfigRef.current = draftConfig;
   const createDraftPersistence = useCallback(
     (targetScopeId = stateRef.current.promotedSessionId ?? scopeId) => {
-      const workspace = useRobinDoneSessionStore
+      const workspace = useStepvokeSessionStore
         .getState()
         .getWorkspaceState(workspacePath, workspaceIdentity);
       return (value: V4ComposerDraft) => {
-        const current = useRobinDoneSessionStore
+        const current = useStepvokeSessionStore
           .getState()
           .getWorkspaceState(workspacePath, workspaceIdentity);
         // Bug 根因：自动保存不再触发父级 render 后，旧闭包可能把已关闭的分组归属写回来。
@@ -465,7 +465,7 @@ export function useDraftConfigControl(params: {
   }, []);
   useEffect(() => {
     if (navigationInitialization)
-      useRobinDoneSessionStore
+      useStepvokeSessionStore
         .getState()
         .consumeComposerInitialization(workspacePath, navigationInitialization, workspaceIdentity);
   }, [scopeKey, navigationInitialization, workspacePath, workspaceIdentity]);
@@ -475,7 +475,7 @@ export function useDraftConfigControl(params: {
       stateRef.current.scopeKey === scopeKey &&
       stateRef.current.incarnation === incarnation &&
       (sessionId !== null ||
-        (useRobinDoneSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
+        (useStepvokeSessionStore.getState().getWorkspaceState(workspacePath, workspaceIdentity)
           .draftFocusVersion ?? 0) === draftFocusVersion),
     [scopeKey, incarnation, sessionId, workspacePath, workspaceIdentity, draftFocusVersion],
   );
@@ -905,7 +905,7 @@ export function useDraftConfigControl(params: {
   // 目录已 ready（reload/广播/上次水合写过）则跳过；否则读取最小 workspace presentation。
   useEffect(() => {
     const isDraft = sessionId === null;
-    const store = useRobinDoneSessionStore.getState();
+    const store = useStepvokeSessionStore.getState();
     const workspaceState = store.getWorkspaceState(workspacePath, workspaceIdentity);
     if (!agentStartupAllowed) {
       // V4 目录水合曾在无模型时直接进入 RPC，虽然 Host 不会启动 CLI，
@@ -941,11 +941,11 @@ export function useDraftConfigControl(params: {
     }
 
     store.setConfigOptionsStatus(workspacePath, "loading", workspaceIdentity);
-    const flight = prepareWorkspaceWithRobinDoneSessionService({
+    const flight = prepareWorkspaceWithStepvokeSessionService({
       workspacePath,
       workspaceIdentity,
       provider: displayProvider,
-      robindoneSessionService,
+      stepvokeSessionService,
     })
       .then((prepareResult) => {
         const baseOptions = prepareResult.configOptions ?? [];
@@ -959,7 +959,7 @@ export function useDraftConfigControl(params: {
           ),
           workspaceKey,
         });
-        const latest = useRobinDoneSessionStore.getState();
+        const latest = useStepvokeSessionStore.getState();
         latest.setConfigOptions(workspacePath, baseOptions, workspaceIdentity);
         latest.setConfigOptionsStatus(workspacePath, "ready", workspaceIdentity);
         latest.setSlashCommands(
@@ -969,7 +969,7 @@ export function useDraftConfigControl(params: {
         );
       })
       .catch((error) => {
-        useRobinDoneSessionStore
+        useStepvokeSessionStore
           .getState()
           .setConfigOptionsStatus(workspacePath, "error", workspaceIdentity);
         logger.warn(`[v4-workspace-catalog] workspace 目录水合失败: ${String(error)}`);
@@ -985,7 +985,7 @@ export function useDraftConfigControl(params: {
     workspaceIdentity,
     workspaceKey,
     workspacePath,
-    robindoneSessionService,
+    stepvokeSessionService,
   ]);
 
   const handleDraftSelectModel = useCallback(

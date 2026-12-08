@@ -5,7 +5,7 @@ import {
   type SourceServerRecord,
   type SourceServerWorkspaceHistoryEntry,
   type WorkspacePurpose,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   buildAggregatedSourceStatusMap,
   type AggregatedSourceStatus,

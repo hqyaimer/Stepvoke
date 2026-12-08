@@ -1,14 +1,14 @@
-import type { ProjectTask as RobinDoneTaskMeta } from "@/project-sidebar/contract.js";
+import type { ProjectTask as StepvokeTaskMeta } from "@/project-sidebar/contract.js";
 import type {
-  RobinDoneGroupedTaskView,
-  RobinDoneGroupedTaskViewNode,
+  StepvokeGroupedTaskView,
+  StepvokeGroupedTaskViewNode,
   GroupedDraftTaskPlacement,
 } from "@/project-sidebar/grouped/types.js";
 
 import { UNGROUPED_AGENT_ID } from "@/project-sidebar/grouped/ids.js";
 import { taskKey } from "@/project-sidebar/grouped/ids.js";
 
-function cloneView(view: RobinDoneGroupedTaskView): RobinDoneGroupedTaskView {
+function cloneView(view: StepvokeGroupedTaskView): StepvokeGroupedTaskView {
   return {
     nodes: view.nodes.map((node) =>
       node.type === "task" ? { ...node } : { ...node, tasks: [...node.tasks] },
@@ -16,22 +16,22 @@ function cloneView(view: RobinDoneGroupedTaskView): RobinDoneGroupedTaskView {
   };
 }
 
-function cloneNodes(view: RobinDoneGroupedTaskView): RobinDoneGroupedTaskViewNode[] {
+function cloneNodes(view: StepvokeGroupedTaskView): StepvokeGroupedTaskViewNode[] {
   return [...view.nodes];
 }
 
 function cloneGroupNode(
-  node: Extract<RobinDoneGroupedTaskViewNode, { type: "group" }>,
-): Extract<RobinDoneGroupedTaskViewNode, { type: "group" }> {
+  node: Extract<StepvokeGroupedTaskViewNode, { type: "group" }>,
+): Extract<StepvokeGroupedTaskViewNode, { type: "group" }> {
   return { ...node, tasks: [...node.tasks] };
 }
 
 function removeTaskFromView(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   targetTaskKey: string,
 ): {
-  nextView: RobinDoneGroupedTaskView;
-  task: RobinDoneTaskMeta | null;
+  nextView: StepvokeGroupedTaskView;
+  task: StepvokeTaskMeta | null;
 } {
   const nodes = cloneNodes(view);
   for (let index = 0; index < nodes.length; index += 1) {
@@ -57,11 +57,11 @@ function removeTaskFromView(
 }
 
 function insertTaskIntoGroup(
-  view: RobinDoneGroupedTaskView,
-  task: RobinDoneTaskMeta,
+  view: StepvokeGroupedTaskView,
+  task: StepvokeTaskMeta,
   groupId: string,
   beforeTaskKey: string | null,
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   const nodes = cloneNodes(view);
   const groupIndex = nodes.findIndex((node) => node.type === "group" && node.group.id === groupId);
   const groupNode = nodes[groupIndex];
@@ -79,9 +79,9 @@ function insertTaskIntoGroup(
 }
 
 function removeTaskFromGroupedView(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   targetTaskKey: string,
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   const nextView = cloneView(view);
   for (const node of nextView.nodes) {
     if (node.type !== "group") {
@@ -104,15 +104,15 @@ function removeTaskFromGroupedView(
 }
 
 function filterGroupedViewByTaskKeys(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   hiddenTaskKeys: ReadonlySet<string>,
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   if (hiddenTaskKeys.size === 0) {
     return view;
   }
 
   let changed = false;
-  const nodes: RobinDoneGroupedTaskView["nodes"] = [];
+  const nodes: StepvokeGroupedTaskView["nodes"] = [];
   for (const node of view.nodes) {
     if (node.type === "task") {
       if (!hiddenTaskKeys.has(taskKey(node.task))) {
@@ -136,9 +136,9 @@ function filterGroupedViewByTaskKeys(
 }
 
 function findTaskInGroupedView(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   targetTaskKey: string,
-): RobinDoneTaskMeta | null {
+): StepvokeTaskMeta | null {
   for (const node of view.nodes) {
     if (node.type === "task" && taskKey(node.task) === targetTaskKey) {
       return node.task;
@@ -154,9 +154,9 @@ function findTaskInGroupedView(
 }
 
 function replaceTaskInGroupedView(
-  view: RobinDoneGroupedTaskView,
-  nextTask: RobinDoneTaskMeta,
-): RobinDoneGroupedTaskView {
+  view: StepvokeGroupedTaskView,
+  nextTask: StepvokeTaskMeta,
+): StepvokeGroupedTaskView {
   const targetTaskKey = taskKey(nextTask);
   return {
     nodes: view.nodes.map((node) => {
@@ -171,7 +171,7 @@ function replaceTaskInGroupedView(
   };
 }
 
-function getGroupedTaskGroupIds(view: RobinDoneGroupedTaskView): string[] {
+function getGroupedTaskGroupIds(view: StepvokeGroupedTaskView): string[] {
   return view.nodes.flatMap((node) => (node.type === "group" ? [node.group.id] : []));
 }
 
@@ -191,7 +191,7 @@ function pruneCollapsedGroupedTaskGroupIds(
 }
 
 function getTaskGroupIdInView(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   targetTaskKey: string,
 ): string | null {
   for (const node of view.nodes) {
@@ -209,30 +209,30 @@ type GroupedTaskLocation =
   | {
       parent: "root";
       nodeIndex: number;
-      task: RobinDoneTaskMeta;
+      task: StepvokeTaskMeta;
     }
   | {
       parent: "group";
       groupId: string;
       nodeIndex: number;
       taskIndex: number;
-      task: RobinDoneTaskMeta;
+      task: StepvokeTaskMeta;
     };
 
 type GroupedTaskInsertPosition = "before" | "after";
 
-function findTopLevelTaskIndex(view: RobinDoneGroupedTaskView, targetTaskKey: string): number {
+function findTopLevelTaskIndex(view: StepvokeGroupedTaskView, targetTaskKey: string): number {
   return view.nodes.findIndex(
     (node) => node.type === "task" && taskKey(node.task) === targetTaskKey,
   );
 }
 
-function findGroupIndex(view: RobinDoneGroupedTaskView, groupId: string): number {
+function findGroupIndex(view: StepvokeGroupedTaskView, groupId: string): number {
   return view.nodes.findIndex((node) => node.type === "group" && node.group.id === groupId);
 }
 
 function findGroupIdByTaskKey(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   targetTaskKey: string,
 ): string | null {
   for (const node of view.nodes) {
@@ -247,7 +247,7 @@ function findGroupIdByTaskKey(
 }
 
 function findTaskLocation(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   targetTaskKey: string,
 ): GroupedTaskLocation | null {
   for (let nodeIndex = 0; nodeIndex < view.nodes.length; nodeIndex += 1) {
@@ -279,7 +279,7 @@ function findTaskLocation(
 }
 
 function resolveGroupedDraftTaskPlacementForTask(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   targetTaskKey: string | null | undefined,
 ): GroupedDraftTaskPlacement {
   if (!targetTaskKey) {
@@ -292,11 +292,11 @@ function resolveGroupedDraftTaskPlacementForTask(
 }
 
 function insertTaskNearTask(
-  view: RobinDoneGroupedTaskView,
-  task: RobinDoneTaskMeta,
+  view: StepvokeGroupedTaskView,
+  task: StepvokeTaskMeta,
   overTaskKey: string,
   position: GroupedTaskInsertPosition,
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   const nodes = cloneNodes(view);
   const overLocation = findTaskLocation({ nodes }, overTaskKey);
   if (!overLocation) {
@@ -321,13 +321,13 @@ function insertTaskNearTask(
 }
 
 function moveTaskOverTask(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   params: {
     activeTaskKey: string;
     overTaskKey: string;
     position: GroupedTaskInsertPosition;
   },
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   if (params.activeTaskKey === params.overTaskKey) {
     return view;
   }
@@ -348,12 +348,12 @@ function moveTaskOverTask(
 }
 
 function moveTaskToGroupStart(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   params: {
     activeTaskKey: string;
     groupId: string;
   },
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   const { nextView, task } = removeTaskFromView(view, params.activeTaskKey);
   if (!task) {
     return view;
@@ -369,12 +369,12 @@ function moveTaskToGroupStart(
 }
 
 function moveTaskToGroupEnd(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   params: {
     activeTaskKey: string;
     groupId: string;
   },
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   const { nextView, task } = removeTaskFromView(view, params.activeTaskKey);
   if (!task) {
     return view;
@@ -392,7 +392,7 @@ function moveTaskToGroupEnd(
 }
 
 function moveGroupAroundTopLevelNode(
-  view: RobinDoneGroupedTaskView,
+  view: StepvokeGroupedTaskView,
   params: {
     activeGroupId: string;
     over:
@@ -406,7 +406,7 @@ function moveGroupAroundTopLevelNode(
         };
     position: GroupedTaskInsertPosition;
   },
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   if (params.over.type === "group" && params.activeGroupId === params.over.groupId) {
     return view;
   }
@@ -443,10 +443,10 @@ function moveGroupAroundTopLevelNode(
 }
 
 function moveTaskByMenu(
-  view: RobinDoneGroupedTaskView,
-  targetTask: RobinDoneTaskMeta,
+  view: StepvokeGroupedTaskView,
+  targetTask: StepvokeTaskMeta,
   targetGroupId: string | null,
-): RobinDoneGroupedTaskView {
+): StepvokeGroupedTaskView {
   const targetTaskKey = taskKey(targetTask);
   const currentGroupId = getTaskGroupIdInView(view, targetTaskKey);
   if (currentGroupId === targetGroupId) {
@@ -466,9 +466,9 @@ function moveTaskByMenu(
 }
 
 function moveTaskToTopByMenu(
-  view: RobinDoneGroupedTaskView,
-  targetTask: RobinDoneTaskMeta,
-): RobinDoneGroupedTaskView {
+  view: StepvokeGroupedTaskView,
+  targetTask: StepvokeTaskMeta,
+): StepvokeGroupedTaskView {
   const targetTaskKey = taskKey(targetTask);
   const location = findTaskLocation(view, targetTaskKey);
   if (

@@ -1,6 +1,6 @@
-import { ServiceChannels } from "@robindone/shared";
-import { TID_SSH_PASSWORD_INPUT } from "@robindone/shared/test-ids";
-import type { RemoteProjectDirectory } from "@robindone/services";
+import { ServiceChannels } from "@stepvoke/shared";
+import { TID_SSH_PASSWORD_INPUT } from "@stepvoke/shared/test-ids";
+import type { RemoteProjectDirectory } from "@stepvoke/services";
 import {
   clearAppData,
   setInputValueByTestIdDom,

@@ -1,10 +1,10 @@
 import { useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { IServiceAccessor, ModelSelectionView } from "@robindone/services";
-import type { IPlatformService, RobinDonePermissionRequest } from "@robindone/shared";
+import type { IServiceAccessor, ModelSelectionView } from "@stepvoke/services";
+import type { IPlatformService, StepvokePermissionRequest } from "@stepvoke/shared";
 import { ServiceProvider } from "@/hooks/useServices.js";
 import { PlatformProvider } from "@/hooks/usePlatform.js";
-import { RobinDoneIntlProvider } from "@/i18n/IntlProvider.js";
+import { StepvokeIntlProvider } from "@/i18n/IntlProvider.js";
 import { ConfirmDialogHost } from "@/ConfirmDialog.js";
 import { PermissionDialog } from "@/PermissionDialog.js";
 import { V4ComposerModeSwitch } from "@/v4/composer/V4ComposerModeControls.js";
@@ -27,7 +27,7 @@ const services = {
   projectService: { readProjects: async () => [] },
   modelSelectionService: { getView: async () => modelView, onDidChange: () => ({ dispose() {} }) },
 } as unknown as IServiceAccessor;
-const request: RobinDonePermissionRequest = {
+const request: StepvokePermissionRequest = {
   type: "permission_request",
   taskId: "session-a",
   traceId: "trace",
@@ -120,13 +120,13 @@ function Fixture() {
 createRoot(document.getElementById("root")!).render(
   <ServiceProvider services={services}>
     <PlatformProvider platform={{} as IPlatformService}>
-      <RobinDoneIntlProvider initialLocale={params.get("locale") === "en-US" ? "en-US" : "zh-CN"}>
+      <StepvokeIntlProvider initialLocale={params.get("locale") === "en-US" ? "en-US" : "zh-CN"}>
         <TabStoreProvider>
           <TooltipProvider>
             <Fixture />
           </TooltipProvider>
         </TabStoreProvider>
-      </RobinDoneIntlProvider>
+      </StepvokeIntlProvider>
     </PlatformProvider>
   </ServiceProvider>,
 );

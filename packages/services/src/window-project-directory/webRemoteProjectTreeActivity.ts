@@ -2,7 +2,7 @@ import type { IProjectService, ProjectTask, ProjectTree } from "#src/project/con
 import type {
   PendingInteractionSummary,
   WindowHostControllerTaskRow,
-} from "@robindone/shared/robindone-protocol-v4";
+} from "@stepvoke/shared/stepvoke-protocol-v4";
 
 /**
  * 手机项目树的实时待处理交互叠加。

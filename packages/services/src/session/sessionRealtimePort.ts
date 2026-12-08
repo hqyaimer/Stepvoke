@@ -10,7 +10,7 @@ import type {
   TaskRunLeaseTarget,
   TaskStreamMirrorPublishOp,
   TaskStreamMirrorTarget,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 export interface SessionRealtimePort {
   readonly hostId: string;

@@ -1,4 +1,4 @@
-import type { SettingsSyncAgent, SettingsSyncCategory } from "@robindone/shared";
+import type { SettingsSyncAgent, SettingsSyncCategory } from "@stepvoke/shared";
 
 export interface SettingsSyncSourceItem {
   id: string;

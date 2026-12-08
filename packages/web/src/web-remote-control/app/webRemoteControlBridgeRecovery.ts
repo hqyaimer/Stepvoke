@@ -1,11 +1,11 @@
-import type { AcknowledgedWebRemoteControlRelayProtocolAdapter } from "@robindone/client";
+import type { AcknowledgedWebRemoteControlRelayProtocolAdapter } from "@stepvoke/client";
 import {
   isWebRemoteControlBridgeableWorkspaceTarget,
   remoteHostIdFromWorkspaceIdentity,
   resolveWebRemoteControlInitialWorkspaceSelection,
   resolveWebRemoteControlWorkspaceKey,
   type WebRemoteControlWindowBootstrapResult,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 
 const WEB_REMOTE_CONTROL_BRIDGE_RECOVERY_RETRY_DELAYS_MS = [1_000, 2_000, 5_000] as const;
 

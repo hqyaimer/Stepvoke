@@ -31,7 +31,7 @@ describe("ProjectEnvService", () => {
   let changeEvents: Array<{ workspacePath: string; changedKeys: string[] }>;
 
   beforeEach(async () => {
-    dbPath = join(await mkdtemp(join(tmpdir(), "robindone-project-env-")), "tasks-index.sqlite");
+    dbPath = join(await mkdtemp(join(tmpdir(), "stepvoke-project-env-")), "tasks-index.sqlite");
     repo = new ProjectEnvRepo(dbPath);
     changeEvents = [];
     service = new ProjectEnvService({
@@ -60,8 +60,8 @@ describe("ProjectEnvService", () => {
     const normalized = await service.setVar({ workspacePath: "/proj/a", key: "lower", value: "v" });
     expect(normalized.key).toBe("LOWER");
     await expect(
-      service.setVar({ workspacePath: "/proj/a", key: "ROBINDONE_TRIGGER_ID", value: "v" }),
-    ).rejects.toThrow(/ROBINDONE_/);
+      service.setVar({ workspacePath: "/proj/a", key: "STEPVOKE_TRIGGER_ID", value: "v" }),
+    ).rejects.toThrow(/STEPVOKE_/);
     await expect(
       service.setVar({ workspacePath: "/proj/a", key: "PATH", value: "v" }),
     ).rejects.toThrow(/保留名/);

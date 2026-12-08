@@ -1,4 +1,4 @@
-import type { TraceId } from "@robindone/shared";
+import type { TraceId } from "@stepvoke/shared";
 
 export interface ProcessTreeTerminatorLogger {
   debug?: (traceId: TraceId | undefined, ...args: unknown[]) => void;

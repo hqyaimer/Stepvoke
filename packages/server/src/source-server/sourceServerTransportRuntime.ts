@@ -1,7 +1,7 @@
 import { Duplex } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { isPublicRobinDoneErrorCode, type PublicRobinDoneErrorCode } from "@robindone/shared";
-import type { StdioStream } from "@robindone/server/remote/backend.js";
+import { isPublicStepvokeErrorCode, type PublicStepvokeErrorCode } from "@stepvoke/shared";
+import type { StdioStream } from "@stepvoke/server/remote/backend.js";
 
 export interface RemoteExecResult {
   exitCode: number;
@@ -50,10 +50,10 @@ export function readStructuredCommandError(value: string): string | null {
 }
 
 /** 读取 Server CLI --json 失败结果里的公开错误码；没有或不是公开码时返回 null。 */
-export function readStructuredCommandCode(value: string): PublicRobinDoneErrorCode | null {
+export function readStructuredCommandCode(value: string): PublicStepvokeErrorCode | null {
   try {
     const code = readLastJsonLine(value).code;
-    return isPublicRobinDoneErrorCode(code) ? code : null;
+    return isPublicStepvokeErrorCode(code) ? code : null;
   } catch {
     return null;
   }
@@ -71,7 +71,7 @@ export function readUniqueVersion(value: string): string | undefined {
     if (version) versions.add(version);
   }
   const labelled = new RegExp(
-    `\\b(?:robindone|source[ -]server)\\b[^\\n]*?\\bversion\\s*[:=]?\\s*v?${semver}\\b`,
+    `\\b(?:stepvoke|source[ -]server)\\b[^\\n]*?\\bversion\\s*[:=]?\\s*v?${semver}\\b`,
     "giu",
   );
   for (const match of value.matchAll(labelled)) {

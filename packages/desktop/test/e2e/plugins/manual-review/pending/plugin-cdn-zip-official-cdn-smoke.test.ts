@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { RobinDonePluginInfo } from "@robindone/shared";
+import type { StepvokePluginInfo } from "@stepvoke/shared";
 import { clearAppData, getE2EAppDataPaths } from "../../../helpers/desktop-app.js";
 import {
   capturePluginManualReview,
@@ -14,7 +14,7 @@ import {
   waitForPluginCard,
 } from "../../../helpers/plugin-management-lifecycle.js";
 
-const OFFICIAL_CDN_MARKETPLACE_ID = "robindone-plugins-official";
+const OFFICIAL_CDN_MARKETPLACE_ID = "stepvoke-plugins-official";
 const OFFICIAL_CDN_PLUGIN_NAME = "example-plugin";
 const OFFICIAL_CDN_PLUGIN_ID = `${OFFICIAL_CDN_PLUGIN_NAME}@${OFFICIAL_CDN_MARKETPLACE_ID}`;
 const OFFICIAL_CDN_SMOKE_TIMEOUT_MS = 240000;
@@ -50,7 +50,7 @@ describe("PLM-LC-007b Desktop real official CDN ZIP smoke", () => {
 
     const cacheRoot = join(
       getE2EAppDataPaths().homeDir,
-      ".robindone",
+      ".stepvoke",
       "cli",
       "plugins",
       "cache",
@@ -63,7 +63,7 @@ describe("PLM-LC-007b Desktop real official CDN ZIP smoke", () => {
       readFileSync(
         join(
           getE2EAppDataPaths().homeDir,
-          ".robindone",
+          ".stepvoke",
           "cli",
           "plugins",
           "installed_plugins.json",
@@ -98,7 +98,7 @@ describe("PLM-LC-007b Desktop real official CDN ZIP smoke", () => {
 });
 
 function componentNames(
-  plugin: RobinDonePluginInfo | undefined,
+  plugin: StepvokePluginInfo | undefined,
   kind: "command" | "skill",
 ): string[] {
   return (

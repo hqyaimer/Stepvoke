@@ -1,9 +1,9 @@
-import type { IGitService } from "@robindone/services";
+import type { IGitService } from "@stepvoke/services";
 import type {
   GitBranchMutationIssue,
   GitBranchMutationResult,
   GitIdentity,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import {
   buildGitBranchCommitPreviewFiles,
   getPrimaryGitBranchIssue,

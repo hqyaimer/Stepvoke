@@ -1,10 +1,10 @@
-import type { ModelSelectionView, ProviderSettingsView } from "@robindone/services";
+import type { ModelSelectionView, ProviderSettingsView } from "@stepvoke/services";
 import {
   resolveModelProviderFamilySpecByProviderId,
   type ProviderFamilyDomain,
   type ProviderFamilyConnectionSelection,
-  type RobinDoneProvider,
-} from "@robindone/shared";
+  type StepvokeProvider,
+} from "@stepvoke/shared";
 import type { ModelSelectGroup, ModelSelectGroupItem } from "@/ModelConfigSelect.js";
 import {
   buildRegistryModelSelectGroups,
@@ -56,7 +56,7 @@ export function buildComposerPlanGroups(
   groups: readonly ModelSelectGroup[],
   products: readonly TeamProduct[],
   settingsView?: ProviderSettingsView | null,
-  agentProvider: RobinDoneProvider = "glm",
+  agentProvider: StepvokeProvider = "glm",
   labels: ModelProviderGroupLabelOptions = {},
   selections?: Partial<Record<ProviderFamilyDomain, ProviderFamilyConnectionSelection>>,
 ): ComposerPlanGroup[] {

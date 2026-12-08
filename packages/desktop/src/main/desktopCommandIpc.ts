@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
-import { DesktopCommandIds, PlatformChannels, type DesktopCommandId } from "@robindone/shared";
+import { DesktopCommandIds, PlatformChannels, type DesktopCommandId } from "@stepvoke/shared";
 
 export function registerDesktopCommandIpcHandler(options: {
   executeDesktopCommand: (

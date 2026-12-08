@@ -5,7 +5,7 @@
  */
 export const triggerSystemModule = {
   id: "trigger-system",
-  requires: ["shared", "services", "session", "robindone-cli"],
+  requires: ["shared", "services", "session", "stepvoke-cli"],
   provides: ["trigger-system"],
   publicEntrypoints: ["index.ts", "contract.ts"],
 } as const;

@@ -1,6 +1,6 @@
-import { ServiceChannels } from "@robindone/shared";
+import { ServiceChannels } from "@stepvoke/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
-import type { ProjectEnvResolution, ProjectEnvVar } from "@robindone/shared";
+import type { ProjectEnvResolution, ProjectEnvVar } from "@stepvoke/shared";
 
 /**
  * 项目环境变量表服务（2026-12-03，specs/project-env-vars.md）：每项目一张 key-value

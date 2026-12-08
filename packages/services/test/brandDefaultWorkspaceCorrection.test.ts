@@ -1,5 +1,5 @@
 // 0006_default_workspace_tasks 语义回归（2026-11-28，specs/rename-robindone-migration.md 事故追记）：
-// 改名 sweep 曾把候选 SQL 的 GLOB 模式改成 .robindone，导致 0.0.3 时代数据里指向
+// 改名 sweep 曾把候选 SQL 的 GLOB 模式改成 .stepvoke，导致 0.0.3 时代数据里指向
 // .robinrun\workspace\default 的自动项目永远不会被纠正（静默失效）。本测试锁定：
 // 旧路径自动项目被解绑任务归属 + 容器软删；新路径/用户改名的项目不受影响。
 import { DatabaseSync } from "node:sqlite";
@@ -48,8 +48,8 @@ function newDb(): DatabaseSync {
   insertTask.run("C:\\Users\\dev\\.robinrun\\workspace\\default", "C:\\Users\\dev\\.robinrun\\workspace\\default", "task-b", "p-edited", HOST);
   // 场景 C：新路径项目（0.0.4 全新对话工作区）不受影响
   insertProject.run("p-current", HOST, "workspace (3)", 70, 70);
-  insertRoot.run("p-current", "C:\\Users\\dev\\.robindone\\workspace\\default");
-  insertTask.run("C:\\Users\\dev\\.robindone\\workspace\\default", "C:\\Users\\dev\\.robindone\\workspace\\default", "task-c", "p-current", HOST);
+  insertRoot.run("p-current", "C:\\Users\\dev\\.stepvoke\\workspace\\default");
+  insertTask.run("C:\\Users\\dev\\.stepvoke\\workspace\\default", "C:\\Users\\dev\\.stepvoke\\workspace\\default", "task-c", "p-current", HOST);
   return db;
 }
 

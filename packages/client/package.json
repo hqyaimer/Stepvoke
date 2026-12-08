@@ -1,5 +1,5 @@
 {
-  "name": "@robindone/client",
+  "name": "@stepvoke/client",
   "private": true,
   "type": "module",
   "exports": {
@@ -11,9 +11,9 @@
     "lint:fix": "oxlint --fix"
   },
   "dependencies": {
-    "@robindone/rpc": "workspace:*",
-    "@robindone/services": "workspace:*",
-    "@robindone/shared": "workspace:*"
+    "@stepvoke/rpc": "workspace:*",
+    "@stepvoke/services": "workspace:*",
+    "@stepvoke/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^6.0.2"

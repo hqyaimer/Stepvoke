@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SourceServerManagementSnapshot } from "@robindone/shared";
-import type { ISourceServerManagementService } from "@robindone/services";
+import type { SourceServerManagementSnapshot } from "@stepvoke/shared";
+import type { ISourceServerManagementService } from "@stepvoke/services";
 
 export function useSourceServerManagementSnapshot(
   management: ISourceServerManagementService | undefined,

@@ -1,9 +1,9 @@
 import armsRum from "@arms/rum-electron";
 import {
-  ROBINDONE_VERSION,
+  STEPVOKE_VERSION,
   type DatabaseStartupState,
   type ArmsCustomEventPayload,
-} from "@robindone/shared";
+} from "@stepvoke/shared";
 import { ensureDesktopDeviceMidSync } from "./desktopDeviceMid.js";
 import { buildFinalArmsCustomEventPayload } from "./desktopArmsCustomEvent.js";
 import { logger } from "./logger.js";
@@ -38,7 +38,7 @@ function send(
       context: {
         deviceMid,
         platform: process.platform,
-        appVersion: ROBINDONE_VERSION,
+        appVersion: STEPVOKE_VERSION,
         armsEnv: armsRum.getConfig().env === "prod" ? "prod" : "local",
         rendererId: 0,
       },

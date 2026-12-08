@@ -8,7 +8,8 @@ import {
   Root,
   GlobalDatabaseStartupLoading,
   UpdateStatusWindowRoot,
-  RobinDoneIntlProvider,
+  StepvokeIntlProvider,
+  migrateLegacyBrandLocalStorageKeysForWindow,
   registerBaseWorkspaceServices,
   registerRemoteWorkspaceSession,
   createRemoteWorkspaceDisconnectedError,
@@ -16,9 +17,9 @@ import {
   playTaskNotificationSound,
   setStreamClientId,
   setReactErrorArmsReporter,
-} from "@robindone/ui";
-import "@robindone/ui/styles.css";
-import { connectViaMessagePort, createMessagePortServiceConnection } from "@robindone/client";
+} from "@stepvoke/ui";
+import "@stepvoke/ui/styles.css";
+import { connectViaMessagePort, createMessagePortServiceConnection } from "@stepvoke/client";
 import {
   InternalChannels,
   databaseStartupStateSchema,
@@ -27,9 +28,9 @@ import {
   LAUNCH_MARKS_QUERY_KEY,
   type LaunchMarks,
   DEFAULT_LOCALE,
-} from "@robindone/shared";
-import type { Locale } from "@robindone/shared";
-import type { IServiceAccessor } from "@robindone/services";
+} from "@stepvoke/shared";
+import type { Locale } from "@stepvoke/shared";
+import type { IServiceAccessor } from "@stepvoke/services";
 import { createDesktopPlatform } from "./desktopPlatform.js";
 import { startPerformanceTimelineCleanup } from "./performanceTimelineCleanup.js";
 import { initializeDesktopUserActionTrace } from "./userActionTraceBootstrap.js";
@@ -42,7 +43,7 @@ import {
 } from "./remoteWorkspaceServicePortBridge.js";
 
 type DesktopRendererImportMetaEnv = {
-  VITE_ROBINDONE_E2E_STORE_BRIDGE?: string;
+  VITE_STEPVOKE_E2E_STORE_BRIDGE?: string;
 };
 
 startPerformanceTimelineCleanup();
@@ -54,32 +55,37 @@ const launchMarks: LaunchMarks | null = parseLaunchMarks(
 );
 (
   window as Window & {
-    __ROBINDONE_RENDERER_START__?: number;
-    __ROBINDONE_LAUNCH_MARKS__?: LaunchMarks | null;
+    __STEPVOKE_RENDERER_START__?: number;
+    __STEPVOKE_LAUNCH_MARKS__?: LaunchMarks | null;
   }
-).__ROBINDONE_RENDERER_START__ = rendererStartedAt;
+).__STEPVOKE_RENDERER_START__ = rendererStartedAt;
 (
-  window as Window & { __ROBINDONE_LAUNCH_MARKS__?: LaunchMarks | null }
-).__ROBINDONE_LAUNCH_MARKS__ = launchMarks;
+  window as Window & { __STEPVOKE_LAUNCH_MARKS__?: LaunchMarks | null }
+).__STEPVOKE_LAUNCH_MARKS__ = launchMarks;
 registerE2EStoreBridgesIfEnabled();
 
 function registerE2EStoreBridgesIfEnabled() {
   const env = ((import.meta as ImportMeta & { env?: DesktopRendererImportMetaEnv }).env ??
     {}) as DesktopRendererImportMetaEnv;
-  if (env.VITE_ROBINDONE_E2E_STORE_BRIDGE !== "1") {
+  if (env.VITE_STEPVOKE_E2E_STORE_BRIDGE !== "1") {
     return;
   }
 
-  void import("@robindone/ui/e2e-store-bridge").then(({ registerE2EStoreBridges }) => {
+  void import("@stepvoke/ui/e2e-store-bridge").then(({ registerE2EStoreBridges }) => {
     registerE2EStoreBridges();
   });
 }
+
+// 改名读兼容（specs/rename-stepvoke-migration.md §4.7）：localStorage 里上一代品牌前缀的界面偏好键
+// 复制到当前品牌键（只复制不删除、目标已有不覆盖、幂等）。必须早于本文件第一次读品牌键
+// （下面的主题引导读取发生在 React 挂载之前）。
+migrateLegacyBrandLocalStorageKeysForWindow();
 
 // 初始化主题：无已保存偏好时默认 Zai light，后续由 useTheme hook 接管。
 // 兜底值必须与 store 的缺省主题一致（第二十六批系统默认主题改浅色）：主窗口很快被 useTheme
 // 接管看不出差异，但不挂 useTheme 的独立窗口（如更新窗口）会一直停在这个兜底值上。
 {
-  const saved = localStorage.getItem("robindone-theme") || "zai-light";
+  const saved = localStorage.getItem("stepvoke-theme") || "zai-light";
   const resolved =
     saved === "system"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -118,9 +124,9 @@ document.documentElement.classList.toggle("platform-linux-desktop", isLinuxDeskt
 const isLocalDevelopmentRuntime =
   (
     globalThis as typeof globalThis & {
-      __ROBINDONE_LOCAL_DEVELOPMENT_RUNTIME__?: boolean;
+      __STEPVOKE_LOCAL_DEVELOPMENT_RUNTIME__?: boolean;
     }
-  ).__ROBINDONE_LOCAL_DEVELOPMENT_RUNTIME__ === true;
+  ).__STEPVOKE_LOCAL_DEVELOPMENT_RUNTIME__ === true;
 
 function readBooleanFlag(name: string, defaultValue: boolean): boolean {
   const value = new URLSearchParams(window.location.search).get(name);
@@ -174,7 +180,7 @@ const sendStartupControl = (control: DatabaseStartupControl) =>
 function renderDatabaseStartup(): void {
   appRoot?.render(
     <AppErrorBoundary isDesktop isMacDesktop={isMacDesktop} isWindowsDesktop={isWindowsDesktop}>
-      <RobinDoneIntlProvider
+      <StepvokeIntlProvider
         initialLocale={initialLocaleFlag ? initialLocale : undefined}
         resolveSystemLocale={desktopPlatform.getSystemLocale}
       >
@@ -191,7 +197,7 @@ function renderDatabaseStartup(): void {
           onCopy={(details) => navigator.clipboard.writeText(details)}
           onExit={() => sendStartupControl({ action: "exit" })}
         />
-      </RobinDoneIntlProvider>
+      </StepvokeIntlProvider>
     </AppErrorBoundary>,
   );
 }
@@ -263,11 +269,11 @@ function flushPendingRemoteWorkspaceServicePorts(): void {
 function StartupReadyNotifier() {
   useEffect(() => {
     // T5:React 首次 commit。供启动分阶段耗时计算 react_commit 段。
-    (window as Window & { __ROBINDONE_REACT_COMMIT_AT__?: number }).__ROBINDONE_REACT_COMMIT_AT__ =
+    (window as Window & { __STEPVOKE_REACT_COMMIT_AT__?: number }).__STEPVOKE_REACT_COMMIT_AT__ =
       Date.now();
     // HTML 启动壳的弹出动画结束时，React 首屏可能还没 commit，直接移除壳会露出空白。
     // 这里在 React commit 后通知 index.html，再由启动壳统一判断动画和 React ready 两个条件后退场。
-    window.dispatchEvent(new Event("robindone-react-startup-ready"));
+    window.dispatchEvent(new Event("stepvoke-react-startup-ready"));
   }, []);
 
   return null;
@@ -338,7 +344,7 @@ function initializeBusinessRoot(port: MessagePort): void {
 
   appRoot?.render(
     <AppErrorBoundary isDesktop isMacDesktop={isMacDesktop} isWindowsDesktop={isWindowsDesktop}>
-      <RobinDoneIntlProvider
+      <StepvokeIntlProvider
         settingService={settingService}
         broadcastService={services.broadcastService}
         resolveSystemLocale={desktopPlatform.getSystemLocale}
@@ -359,7 +365,7 @@ function initializeBusinessRoot(port: MessagePort): void {
           }
           unavailableWorkspacePath={unavailableWorkspacePath}
         />
-      </RobinDoneIntlProvider>
+      </StepvokeIntlProvider>
     </AppErrorBoundary>,
   );
 }

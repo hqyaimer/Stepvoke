@@ -1,5 +1,5 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@robindone/rpc";
-import { ServiceChannels } from "@robindone/shared";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@stepvoke/rpc";
+import { ServiceChannels } from "@stepvoke/shared";
 
 interface ProjectUnreadProbe {
   held: number[] | null;

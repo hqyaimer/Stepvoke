@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  RobinDoneSessionEndedSubagent,
-  RobinDoneSessionSubagentsResult,
-} from "@robindone/shared";
+  StepvokeSessionEndedSubagent,
+  StepvokeSessionSubagentsResult,
+} from "@stepvoke/shared";
 import { useServices } from "@/hooks/useServices.js";
 import { logger } from "@/logger.js";
 
@@ -11,7 +11,7 @@ const MAX_PAGE_SIZE = 100;
 
 export interface SessionSubagentsViewState {
   revision: number;
-  ended: RobinDoneSessionSubagentsResult["ended"];
+  ended: StepvokeSessionSubagentsResult["ended"];
   error: string | null;
   loading: boolean;
 }
@@ -26,9 +26,9 @@ function emptyState(): SessionSubagentsViewState {
 }
 
 export function mergeEndedSubagentPages(
-  current: readonly RobinDoneSessionEndedSubagent[],
-  incoming: readonly RobinDoneSessionEndedSubagent[],
-): RobinDoneSessionEndedSubagent[] {
+  current: readonly StepvokeSessionEndedSubagent[],
+  incoming: readonly StepvokeSessionEndedSubagent[],
+): StepvokeSessionEndedSubagent[] {
   const currentIds = new Set(current.map((item) => item.childSessionId));
   return [...current, ...incoming.filter((item) => !currentIds.has(item.childSessionId))];
 }
@@ -52,7 +52,7 @@ export function useSessionSubagents(options: {
   workspacePath: string;
 }) {
   const services = useServices();
-  const robindoneAgentService = services.robindoneAgentService;
+  const stepvokeAgentService = services.stepvokeAgentService;
   const [state, setState] = useState<SessionSubagentsViewState>(emptyState);
   const requestVersionRef = useRef(0);
   const requestInFlightRef = useRef(false);
@@ -62,9 +62,9 @@ export function useSessionSubagents(options: {
   const enabled = options.enabled !== false && Boolean(options.sessionId);
 
   const requestPage = useCallback(
-    (endedLimit: number, endedCursor?: string): Promise<RobinDoneSessionSubagentsResult> => {
+    (endedLimit: number, endedCursor?: string): Promise<StepvokeSessionSubagentsResult> => {
       if (!options.sessionId) return Promise.reject(new Error("session_id_missing"));
-      if (typeof robindoneAgentService?.listSessionSubagents !== "function") {
+      if (typeof stepvokeAgentService?.listSessionSubagents !== "function") {
         return Promise.resolve({
           revision: 0,
           childSessionIds: [],
@@ -72,7 +72,7 @@ export function useSessionSubagents(options: {
           ended: { total: 0, items: [] },
         });
       }
-      return robindoneAgentService.listSessionSubagents({
+      return stepvokeAgentService.listSessionSubagents({
         workspacePath: options.workspacePath,
         ...(options.workspaceIdentity ? { workspaceIdentity: options.workspaceIdentity } : {}),
         ...(options.remoteSessionId ? { remoteSessionId: options.remoteSessionId } : {}),
@@ -86,7 +86,7 @@ export function useSessionSubagents(options: {
       options.sessionId,
       options.workspaceIdentity,
       options.workspacePath,
-      robindoneAgentService,
+      stepvokeAgentService,
     ],
   );
 

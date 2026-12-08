@@ -1,4 +1,4 @@
-import type { ProjectTask as RobinDoneTaskMeta } from "@/project-sidebar/contract.js";
+import type { ProjectTask as StepvokeTaskMeta } from "@/project-sidebar/contract.js";
 import { memo } from "react";
 import type { UniqueIdentifier } from "@dnd-kit/core";
 
@@ -26,7 +26,7 @@ function GroupedTaskItemComponent({
   dragOverlay,
   tooltipsDisabled,
 }: {
-  task: RobinDoneTaskMeta;
+  task: StepvokeTaskMeta;
   groupId?: string;
   groups: TaskGroupMenuItem[];
   remoteSessionId?: string;
@@ -34,12 +34,12 @@ function GroupedTaskItemComponent({
   isMobileActive: boolean;
   workspaceLabel: string;
   onSelectTask: (workspacePath: string, taskId: string, workspaceIdentity?: string) => void;
-  onCloseTask: (task: RobinDoneTaskMeta) => void;
-  onMoveTaskToGroup: (task: RobinDoneTaskMeta, groupId: string | null) => void;
-  onMoveTaskToTop: (task: RobinDoneTaskMeta) => void;
-  onStartRenameTask: (task: RobinDoneTaskMeta) => void;
-  onArchiveTask: (task: RobinDoneTaskMeta) => void;
-  onMarkTaskAsUnread: (task: RobinDoneTaskMeta) => void;
+  onCloseTask: (task: StepvokeTaskMeta) => void;
+  onMoveTaskToGroup: (task: StepvokeTaskMeta, groupId: string | null) => void;
+  onMoveTaskToTop: (task: StepvokeTaskMeta) => void;
+  onStartRenameTask: (task: StepvokeTaskMeta) => void;
+  onArchiveTask: (task: StepvokeTaskMeta) => void;
+  onMarkTaskAsUnread: (task: StepvokeTaskMeta) => void;
   dragId?: UniqueIdentifier;
   dragging?: boolean;
   dragOverlay?: boolean;

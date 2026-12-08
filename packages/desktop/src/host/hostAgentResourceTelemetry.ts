@@ -1,10 +1,10 @@
-import type { IDisposable } from "@robindone/rpc";
-import type { IRobinDoneAgentService } from "@robindone/services";
-import type { ProcessResourceRuntimeSurface } from "@robindone/shared";
-import { HostResponseTypes } from "@robindone/shared";
+import type { IDisposable } from "@stepvoke/rpc";
+import type { IStepvokeAgentService } from "@stepvoke/services";
+import type { ProcessResourceRuntimeSurface } from "@stepvoke/shared";
+import { HostResponseTypes } from "@stepvoke/shared";
 
 interface RegisterHostAgentResourceTelemetryOptions {
-  agentService: Pick<IRobinDoneAgentService, "onDynamicProcessResourceSample">;
+  agentService: Pick<IStepvokeAgentService, "onDynamicProcessResourceSample">;
   postMessage(message: unknown): void;
   runtimeSurface: ProcessResourceRuntimeSurface;
   environmentKey?: string;

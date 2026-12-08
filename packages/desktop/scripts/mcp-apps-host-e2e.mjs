@@ -10,13 +10,13 @@ import { DatabaseSync } from "node:sqlite";
 const require = createRequire(import.meta.url);
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(desktop, "../..");
-const output = await mkdtemp(join(tmpdir(), "robindone-mcp-host-e2e-"));
+const output = await mkdtemp(join(tmpdir(), "stepvoke-mcp-host-e2e-"));
 const fixture = join(desktop, "scripts/mcp-apps-host-fixture");
-const showcaseServer = process.env.ROBINDONE_SHOWCASE_SERVER;
+const showcaseServer = process.env.STEPVOKE_SHOWCASE_SERVER;
 if (process.argv.includes("--showcase-only")) {
   if (!showcaseServer)
     throw new Error(
-      "Set ROBINDONE_SHOWCASE_SERVER to the built Showcase dist/server.mjs from robindone-plugins",
+      "Set STEPVOKE_SHOWCASE_SERVER to the built Showcase dist/server.mjs from stepvoke-plugins",
     );
   await access(showcaseServer);
 }
@@ -50,9 +50,9 @@ if (
         "pnpm",
         [
           "--dir",
-          join(root, "apps/robindone-cli"),
+          join(root, "apps/stepvoke-cli"),
           "--filter",
-          `@robindone/${name}`,
+          `@stepvoke/${name}`,
           name === "cli" ? "build:desktop-agent" : "build",
         ],
         { stdio: "inherit" },
@@ -70,7 +70,7 @@ const alias = {
   "@": join(root, "packages/ui/src"),
   ...Object.fromEntries(
     Object.entries(sharedExports).map(([key, value]) => [
-      key === "." ? "@robindone/shared" : `@robindone/shared/${key.slice(2)}`,
+      key === "." ? "@stepvoke/shared" : `@stepvoke/shared/${key.slice(2)}`,
       resolve(shared, "..", value),
     ]),
   ),
@@ -206,9 +206,9 @@ for (const mode of modes) {
   await new Promise((accept, reject) => {
     const env = { ...process.env };
     if (process.argv.includes("--photocraft-background-only")) {
-      if (!env.ROBINDONE_PHOTOCRAFT_SERVER)
-        throw new Error("Set ROBINDONE_PHOTOCRAFT_SERVER to the built PhotoCraft dist/server.mjs");
-      env.ROBINDONE_PHOTOCRAFT_ONLY = "1";
+      if (!env.STEPVOKE_PHOTOCRAFT_SERVER)
+        throw new Error("Set STEPVOKE_PHOTOCRAFT_SERVER to the built PhotoCraft dist/server.mjs");
+      env.STEPVOKE_PHOTOCRAFT_ONLY = "1";
     }
     delete env.ELECTRON_RUN_AS_NODE;
     const child = spawn(
@@ -225,7 +225,7 @@ for (const mode of modes) {
             output,
             join(output, `${mode}-profile`),
             process.execPath,
-            join(root, "apps/robindone-cli/packages/cli/dist/robindone.cjs"),
+            join(root, "apps/stepvoke-cli/packages/cli/dist/stepvoke.cjs"),
             showcaseServer ?? "",
           ]
         : mode === "managed-empty"
@@ -241,7 +241,7 @@ for (const mode of modes) {
         reject(new Error(`Electron fixture timed out (${mode})`));
       },
       mode === "background"
-        ? process.env.ROBINDONE_PHOTOCRAFT_SERVER
+        ? process.env.STEPVOKE_PHOTOCRAFT_SERVER
           ? 300_000
           : 180_000
         : 90_000,

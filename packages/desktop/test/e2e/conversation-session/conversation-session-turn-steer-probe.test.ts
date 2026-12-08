@@ -4,7 +4,7 @@ import {
   TID_SETTINGS_SECTION_NAV,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@robindone/shared/test-ids";
+} from "@stepvoke/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -169,7 +169,7 @@ async function waitForToolBlock() {
 }
 
 async function ensureQueueInteractionBehavior() {
-  if ((await readSettings()).robindoneInteractionBehavior === "queue") {
+  if ((await readSettings()).stepvokeInteractionBehavior === "queue") {
     return;
   }
 
@@ -190,7 +190,7 @@ async function ensureQueueInteractionBehavior() {
   await clickInteractionBehaviorQueueOption();
 
   await browser.waitUntil(
-    async () => (await readSettings()).robindoneInteractionBehavior === "queue",
+    async () => (await readSettings()).stepvokeInteractionBehavior === "queue",
     {
       timeout: 15000,
       timeoutMsg: "turn steer: 交互行为没有保存为 queue",
