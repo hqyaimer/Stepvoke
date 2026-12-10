@@ -1,40 +1,58 @@
-version: 0.0.5
+version: 0.0.6
 files:
-  - url: https://github.com/hqyaimer/RobinDone/releases/download/v0.0.5/RobinDone-0.0.5-win-x64.exe
-    sha512: jDmLbRQd9mkDY0EYz76oJYyWhJJ9hAj61Pqu6+dk5W5gmhX0M3fzIlQb6rvHF4LXAe2WoqU2/OT0IhY5MuPl8A==
-    size: 244693140
-path: https://github.com/hqyaimer/RobinDone/releases/download/v0.0.5/RobinDone-0.0.5-win-x64.exe
-sha512: jDmLbRQd9mkDY0EYz76oJYyWhJJ9hAj61Pqu6+dk5W5gmhX0M3fzIlQb6rvHF4LXAe2WoqU2/OT0IhY5MuPl8A==
-releaseDate: '2026-11-29T13:50:22.129Z'
+  - url: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.6/Stepvoke-0.0.6-win-x64.exe
+    sha512: 12mnN3yVT/7h39Y6etqPnKQmqaTQiJfeEHgwEth+Oz+A3qdv5Rmu7KJlYKIa6WSv0gU5tFnF+VQFHvwsE/yw4Q==
+    size: 244377372
+path: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.6/Stepvoke-0.0.6-win-x64.exe
+sha512: 12mnN3yVT/7h39Y6etqPnKQmqaTQiJfeEHgwEth+Oz+A3qdv5Rmu7KJlYKIa6WSv0gU5tFnF+VQFHvwsE/yw4Q==
+releaseDate: '2026-12-10T13:21:38.710Z'
 
 releaseNotes: |-
-  # v0.0.5 更新说明
+  # v0.0.6 更新说明
 
-  > 本版本带来两大新能力：手机在同一局域网内**直连电脑**的局域网远控，以及智能体
-  > 「待回复」的自动感知与补答机制。
+  **RobinDone 正式更名为 Stepvoke。** 知更鸟吉祥物与界面样式不变；数据在首次启动时自动迁移，
+  已配置的 API key、登录态、项目、智能体树、触发器、会话历史全部保留。
 
-  ## 新功能：局域网远控（手机直连电脑）
+  ## 安装方式变化（重要）
 
-  手机与电脑在同一 Wi-Fi/局域网时，无需登录、不经服务器中转，直接从手机浏览器操控本机智能体：
+  安装器身份随品牌走（应用 id `dev.stepvoke.app`）：Stepvoke 会作为**另一个应用并排安装**，
+  不会覆盖旧版。请安装后**手动卸载旧版 RobinDone**（Windows 设置 → 应用）。macOS / Linux
+  同理需手动移除旧版。卸载旧版不影响数据——数据已由新版迁移到新位置。
 
-  - 打开 设置 → 「局域网远控」开关即可常驻开启，用手机扫描二维码或打开显示的地址进入。
-  - 配对码固定、链接可收藏：把链接存到手机主屏，以后在同一局域网内一键直达。
-  - 担心链接外泄时，点「重新生成配对码」，所有旧链接立即失效。
-  - 端口可在设置中自定义；被占用时自动回退到可用端口。
-  - 手机端与桌面端同源：项目列表、会话、智能体协同均可操作。
+  ## 数据自动迁移
 
-  首次连接如遇 Windows 防火墙提示，请选择「允许访问」。
+  首次启动时自动完成（多代并存按「由近及远」迁移，任何情况下不删除数据）：
 
-  ## 新功能：待回复队列（欠回复不再静默丢失）
+  - 数据目录 `~/.robindone` → `~/.stepvoke`（更早的 `~/.robinrun` 也能识别）；
+  - 应用数据目录（Electron userData）随品牌搬迁；
+  - 内置浏览器登录态分区（Cookie / localStorage）随分区目录改名保留；
+  - 项目工作区内 `.robindone/` → `.stepvoke/`（触发器注册表、worker 编制随迁）；
+  - 确定性任务分组 id 前缀 `robindone-` → `stepvoke-`（数据库迁移 0014）；
+  - 插件缓存与插件数据目录迁到规范市场 id；已装插件的启停状态保留；
+  - 旧会话里的附件、文件快照、gen-UI 卡片全部可正常显示；
+  - 界面偏好（主题 / 布局 / 草稿 / MCP 启停）从旧键自动迁移；
+  - python 触发器的 venv 在迁移后首个触发时自动重建并重放依赖。
 
-  智能体会话因打断、网络/API 报错、限流或应用重启而中断时，如有尚未回应的请求，系统会：
+  ## 对外契约断裂清单
 
-  - 在会话中呈现待回复事项，空闲时温和提醒（每条最多提醒 3 次，不骚扰）；
-  - 不处理也是合法选择，但需要显式销账，不留悬而未决的尾巴；
-  - 对方智能体随后定向补答时自动销账。
+  | 项 | 旧 | 新 | 缓解 |
+  | -- | -- | -- | -- |
+  | 应用 id | `dev.robindone.app` | `dev.stepvoke.app` | 并排安装，手动卸载旧版 |
+  | 环境变量前缀 | `ROBINDONE_*` | `STEPVOKE_*` | `STEPVOKE_DATA_BASE_DIR` / `STEPVOKE_CREDENTIAL_SECRET` 自动回退读旧名 |
+  | deep link | `robindone://` | `stepvoke://` | 随新安装器注册 |
+  | 脚本 API | `import robindone` | `import stepvoke` | 无别名（与上次改名同裁决）；旧触发器脚本需把 `robindone.emit` 改为 `stepvoke.emit` |
+  | 远端部署目录 | `~/.robindone/server` | `~/.stepvoke/server` | 需重新部署；旧目录保留 |
+  | 项目配置文件 | `robindone.json` / `.robindone/config.json` / `.robindoneignore` | `stepvoke.json` / `.stepvoke/config.json` / `.stepvokeignore` | 新版继续识别旧文件（只读沿用）；手动改名后可彻底切换 |
+  | 回滚 | 从 v0.0.6 回退到 ≤v0.0.5 | — | 旧版视迁移后的数据为不存在（不丢失，但读不到）；确需回滚请先反馈 |
 
-  ## 改进
+  ## 其他更新
 
-  - 新增智能体间打断能力（InterruptAgent）：可与联系智能体（ContactAgent）成对使用，
-    打断目标会话当前轮次，避免「问了没人答」的悬挂。
-  - 忙时排队投递的消息来源标识修复：排队中的智能体消息不再被误标为用户消息。
+  随本版一并发布的此前批次（v0.0.5 之后积累）：
+
+  - 独立更新窗口五修（说明区高度 / 主题兜底 / 图标残留）；
+  - 运营面板 v2（审批 → 审核：内容包多项清单逐项签核）；
+  - 项目环境变量表（触发器依赖声明与注入）；
+  - 模型方案（角色槽位模板：通用 / 计划 / 编程 / 创作 / 子任务）；
+  - 消息流看板（项目级多智能体协作时序总览：泳道按用户 / 主智能体 / worker 分列，节点按轮折叠，支持异常态筛选；从会话右键菜单打开）；
+  - 待回复队列与会话打断（InterruptAgent）、回复绑定一问一答；
+  - LAN 局域网远控（含手机端发送失败的修复）。
