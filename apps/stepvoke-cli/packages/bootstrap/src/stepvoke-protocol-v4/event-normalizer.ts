@@ -76,6 +76,12 @@ export interface CanonicalUserIntentFact extends CanonicalConversationFactBase {
   inputSenderId?: string;
   inputSenderLabel?: string;
   inputSenderSessionId?: string;
+  /**
+   * 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+   * TurnStarted.inputReplyToRequestId 随 fact 走，投影写进 mailbox 行
+   * originMeta.replyToRequestId（live 与冷恢复同形）。
+   */
+  inputReplyToRequestId?: string;
   input: string;
   intentText: string;
   intentKind: "sendText" | "sendGoalCommand";
@@ -287,6 +293,9 @@ function normalizeTurnStarted(
           ...(payload.inputSenderLabel ? { inputSenderLabel: payload.inputSenderLabel } : {}),
           ...(payload.inputSenderSessionId
             ? { inputSenderSessionId: payload.inputSenderSessionId }
+            : {}),
+          ...(payload.inputReplyToRequestId
+            ? { inputReplyToRequestId: payload.inputReplyToRequestId }
             : {}),
         }
       : {}),

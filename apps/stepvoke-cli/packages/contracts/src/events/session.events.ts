@@ -538,6 +538,13 @@ export interface TurnStartedPayloadBase {
    * userInput 行 originMeta.senderSessionId，供后续「回到该会话」等联动寻址。
    */
   inputSenderSessionId?: string;
+  /**
+   * 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+   * systemStatus.replyToRequestId——回注/合成回复注入轮携带，随行投影进 userInput 行
+   * originMeta.replyToRequestId，看板据此把回复线钉死到请求线；旧行缺席 = 连线退化
+   * 为 fromSessionId+时间推断，不伪造。
+   */
+  inputReplyToRequestId?: string;
   inputVisibility?: MessageVisibility;
   /**
    * 中枢直接启动已保存工作流的启动轮元数据（`inputSource === "workflow_launch"` 时在场）。

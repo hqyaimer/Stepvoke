@@ -547,6 +547,12 @@ export async function executeTurnCommand(
                 ...(options.systemStatus.fromSessionId
                   ? { inputSenderSessionId: options.systemStatus.fromSessionId }
                   : {}),
+                // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+                // 回注/合成回复注入轮随行下发，投影进 originMeta.replyToRequestId（live 与
+                // 冷恢复同形）；旧行缺席 = 看板连线退化推断，不伪造。
+                ...(options.systemStatus.replyToRequestId
+                  ? { inputReplyToRequestId: options.systemStatus.replyToRequestId }
+                  : {}),
               }
             : {}),
           ...(inputOrigin ? { inputOrigin } : {}),

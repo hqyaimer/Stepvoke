@@ -218,7 +218,8 @@ export type WorkspaceMainView =
   | "automations"
   | "plugin-store"
   | "ops-panel"
-  | "project-env-vars";
+  | "project-env-vars"
+  | "message-flow-board";
 
 export interface WorkspaceShellLayoutProps extends Omit<AppProps, "baseFeedbackService"> {
   workspaceReadOnlyReason?: string;
@@ -242,6 +243,8 @@ export interface WorkspaceShellLayoutProps extends Omit<AppProps, "baseFeedbackS
   handleOpenOpsPanel?: () => void;
   /** 项目环境变量表主视图（2026-12-03，specs/project-env-vars.md）；缺席不注入入口。 */
   handleOpenProjectEnvVars?: () => void;
+  /** 消息流看板主视图（2026-12-09，specs/message-flow-board.md）；缺席不注入入口。 */
+  handleOpenMessageFlowBoard?: () => void;
   workspaceShellStepvokeState: WorkspaceShellStepvokeState;
   theme: Theme;
   isMacFullscreen: boolean;

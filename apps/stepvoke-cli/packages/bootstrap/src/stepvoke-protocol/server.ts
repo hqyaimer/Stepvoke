@@ -51,6 +51,7 @@ import {
   getUsageStats,
   listSessions,
   listSessionSubagents,
+  queryFlowEvents,
   readEvents,
   readMessages,
   readSession,
@@ -743,6 +744,9 @@ export class StepvokeProtocolAgentServer {
         return await listSessions(this.context, request.params);
       case stepvokeProtocolMethods.sessionSubagents:
         return await listSessionSubagents(this.context, request.params);
+      case stepvokeProtocolMethods.flowEventsQuery:
+        // 消息流看板只读聚合（2026-12-09，specs/message-flow-board.md §4.1）。
+        return await queryFlowEvents(this.context, request.params);
       case stepvokeProtocolMethods.sessionRead:
         return await readSession(this.context, request.params);
       case stepvokeProtocolMethods.sessionMessages:

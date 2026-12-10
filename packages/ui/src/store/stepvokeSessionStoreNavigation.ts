@@ -13,6 +13,7 @@ import {
   pushPluginStoreNavEntry,
   pushOpsPanelNavEntry,
   pushProjectEnvVarsNavEntry,
+  pushMessageFlowBoardNavEntry,
   removeTaskFromHistory,
   type AutomationsNavigationTab,
   type WorkspaceNavEntry,
@@ -87,6 +88,17 @@ export function createNavigationSlice(set: SetFn, get: GetFn) {
     taskNavPushProjectEnvVars: (workspacePath: string, workspaceIdentity?: string) => {
       set((state) => ({
         taskNavHistory: pushProjectEnvVarsNavEntry(
+          state.taskNavHistory,
+          workspacePath,
+          workspaceIdentity,
+        ),
+      }));
+    },
+
+    // 消息流看板（2026-12-09，specs/message-flow-board.md）：与 ops-panel 同款入栈。
+    taskNavPushMessageFlowBoard: (workspacePath: string, workspaceIdentity?: string) => {
+      set((state) => ({
+        taskNavHistory: pushMessageFlowBoardNavEntry(
           state.taskNavHistory,
           workspacePath,
           workspaceIdentity,

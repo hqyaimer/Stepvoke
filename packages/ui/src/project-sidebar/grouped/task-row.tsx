@@ -5,8 +5,9 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { UniqueIdentifier } from "@dnd-kit/core";
 import { isCronTask, isOffPeakTask } from "@stepvoke/shared";
-import { ArrowUpToLine, Clock, Cloud, Folder, LoaderIcon, Moon, X } from "lucide-react";
+import { ArrowUpToLine, Clock, Cloud, Folder, GitCompareArrows, LoaderIcon, Moon, X } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
+import { useFlowBoardOpenStore } from "@/store/flowBoardOpenStore.js";
 import { Badge } from "@/components/ui/badge.js";
 import { toast } from "@/components/ui/toast.js";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu.js";
@@ -410,6 +411,18 @@ function GroupedTaskRowComponent({
           ) : null}
           {shouldMountHoverActions ? (
             <span className="flex shrink-0 items-center gap-0.5">
+              <TaskRowActionButton
+                label={intl.formatMessage({ id: "taskGroup.openFlowBoard" })}
+                onClick={() => {
+                  // 消息流看板（2026-12-09，specs/message-flow-board.md §6.1）：经 store 桥
+                  // 发打开请求（App 层 bridge 消费，回调不穿任务列表树）。
+                  useFlowBoardOpenStore.getState().requestOpen({ workspaceKey });
+                }}
+                showTooltip
+                disabledReason={workspaceActionsDisabledReason}
+              >
+                <GitCompareArrows className="size-3.5" />
+              </TaskRowActionButton>
               <TaskRowActionButton
                 label={intl.formatMessage({ id: "taskGroup.moveToTop" })}
                 onClick={handleMoveTaskToTop}

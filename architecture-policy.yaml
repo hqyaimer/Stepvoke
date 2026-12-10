@@ -160,6 +160,7 @@ modules:
     publicEntrypoints:
       - packages/ui/src/project-sidebar/index.tsx
       - packages/ui/src/project-sidebar/contract.ts
+      - packages/ui/src/project-sidebar/grouped/types.ts
       - packages/ui/src/project-sidebar/remote-project-connection.ts
       - packages/ui/src/project-sidebar/useSavedWorkflowProjectOptions.ts
       - packages/ui/src/project-sidebar/RemoteProjectMenu.tsx
@@ -568,6 +569,30 @@ modules:
     publicEntrypoints:
       - packages/shared/src/message-origin/index.ts
       - packages/shared/src/message-origin/contract.ts
+    layers:
+      app: .
+    owner: agent
+  # message-flow：消息流看板（2026-12-09，specs/message-flow-board.md）。跨包单模块：
+  # shared 流事件 schema（首开构建落库的派生记录——2026-12-09 记录式改判，spec §4）、
+  # adapters 源行扫描仓储 + 派生记录仓储（flow_board 三表）、ui 整页看板（泳道/节点/
+  # 连线/时间窗/异常筛选）。bootstrap 派生 handler（server-operations.ts queryFlowEvents）
+  # 与 replyToRequestId 契约改动落在既有模块文件内。
+  - id: message-flow
+    roots:
+      - packages/shared/src/message-flow
+      - apps/stepvoke-cli/packages/adapters/src/storage/session-store/repositories/flow-events.ts
+      - apps/stepvoke-cli/packages/adapters/src/storage/session-store/repositories/flow-board.ts
+      - packages/ui/src/flow-board
+    managed: true
+    requires:
+      - shared
+      - stepvoke-cli
+      - ui
+      - project-sidebar
+    publicEntrypoints:
+      - packages/shared/src/message-flow/index.ts
+      - packages/shared/src/message-flow/contract.ts
+      - packages/ui/src/flow-board/FlowBoardPage.tsx
     layers:
       app: .
     owner: agent

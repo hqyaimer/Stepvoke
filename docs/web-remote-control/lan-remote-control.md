@@ -34,6 +34,7 @@ Stepvoke 的局域网手机远控：复用上游 Web 远程控制（Relay V2）�
   - 项目打开通道：已作为桌面 tab 打开的直接切；未打开的走 payload `project` 意图 → 桌面 main `prepareProjectWorkspace` 现场解析（**不切桌面 tab**，桌面窗口布局不变）。
   - 手机端必须走 `switchWorkspace` 而非桌面 `handleSelectProject`（addTab 通道在 web 平台是 no-op，会切壳不重开 bridge 造成服务错配）；接线点 `WorkspaceShellLayout` 的 `onOpenProject`。
 - 手机能力继承上游 `web-remote-replayable` 信任模型：频道 allowlist、权限/审批弹出、终端 owner 回收、replayable 快照恢复，全部不变。
+- **整页主视图承载（2026-12-08 用户裁决「两个都补上」，P3 第三十七批）**：远控 shell 此前只承载聊天主视图（运营面板/环境变量/插件市场入口在远控侧栏隐藏、主视图强制回落聊天）。本批起**运营面板**与**项目环境变量**两个整页主视图在远控放开（入口显示、点击渲染整页、taskNav 返回链可用）；插件市场入口保持隐藏。服务面前提是 `web-remote-replayable` 通道白名单（fail-closed）放行 `ops-panel` / `project-env` / `trigger-engine` 三通道（`windowHostAttachmentRpcPolicy.ts`，Relay V2 与 LAN 共用同一 policy）——`trigger-engine` 放行同时让远控侧栏触发器文件夹恢复显示（此前快照通道超时导致文件夹不显示）。已知取舍见 `specs/project-env-vars.md` §7.4 与 `specs/requirements-approval-feedback-panel.md` §6.1。
 - 消息推送（mobile-event-push）降级：LAN 服务器对 `/api/v1/remote/notification/*` 返回不支持，推送链路自然禁用；手机页面在线时实时接收（replayable 本就保证）。
 
 ## 2. 架构
@@ -120,3 +121,6 @@ Stepvoke 的局域网手机远控：复用上游 Web 远程控制（Relay V2）�
 5. 端口被占用 → 回退临时端口，二维码/状态卡反映实际端口；trigger webhook 43110 共存不受影响。
 6. 未携带 `pair` 或配对码错误的手机请求 → token 接口 401/限速，审计日志记录，无业务面暴露。
 7. 手机刷新/断网重连 → replayable 快照恢复；桌面 continuous 链路不受影响。
+8. **运营面板远控全链**（2026-12-08）：远控侧栏出现「运营面板」入口 → 点击渲染整页（进度/审核/反馈三 tab）→ 审核弹窗逐项判定提交 → master 被唤醒；桌面 master 新送审 → 手机经 `state:ops-panel` 广播即时刷新。
+9. **环境变量远控**（2026-12-08）：远控侧栏出现「环境变量」入口 → 表格加载/行内编辑/保存 → 触发器声明 key 投影「待填写」行 → 就地补值后行并入数据表；手机窄屏表格横向滚动可用。
+10. **触发器文件夹远控可见**（2026-12-08 随 `trigger-engine` 通道放行）：远控侧栏项目智能体页出现触发器文件夹（数据与桌面一致）。

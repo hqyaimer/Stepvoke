@@ -69,6 +69,36 @@ CREATE TABLE dwf_run (
         time_updated integer not null
       );
 
+CREATE TABLE flow_board_event (
+        directory_key text not null,
+        event_id text not null,
+        kind text not null,
+        session_id text not null,
+        at_ms integer not null,
+        payload_json text not null,
+        time_updated_ms integer not null,
+        primary key (directory_key, event_id)
+      );
+
+CREATE TABLE flow_board_session (
+        directory_key text not null,
+        session_id text not null,
+        title text,
+        lane_json text not null,
+        deleted integer not null default 0 check(deleted in (0, 1)),
+        time_updated_ms integer not null,
+        primary key (directory_key, session_id)
+      );
+
+CREATE TABLE flow_board_workspace (
+        directory_key text primary key,
+        directory text not null,
+        derivation_version integer not null,
+        watermark_ms integer not null default 0,
+        built_at_ms integer not null,
+        updated_at_ms integer not null
+      );
+
 CREATE TABLE input_history (
         id text primary key,
         project_id text not null,
@@ -414,6 +444,12 @@ CREATE INDEX dwf_node_artifact_idx on dwf_node(run_id, artifact_id);
 CREATE INDEX dwf_node_run_idx on dwf_node(run_id);
 
 CREATE INDEX dwf_run_cwd_idx on dwf_run(cwd, time_updated);
+
+CREATE INDEX flow_board_event_directory_at_idx
+        on flow_board_event(directory_key, at_ms);
+
+CREATE INDEX flow_board_event_directory_session_idx
+        on flow_board_event(directory_key, session_id);
 
 CREATE INDEX input_history_project_time_idx
         on input_history(project_id, time_created desc, id desc);

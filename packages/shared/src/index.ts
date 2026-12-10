@@ -379,6 +379,10 @@ export * from "./ops-panel/index.js";
 // 消息来源区块协议（P2.6）：schema/渲染/解析单一收口，CLI 注入端与 UI 共享。
 export * from "./message-origin/index.js";
 
+// 消息流看板流事件（2026-12-09，specs/message-flow-board.md）：CLI 聚合查询与 UI 看板
+// 共享的派生事件 schema（读视图，无独立持久化）。
+export * from "./message-flow/index.js";
+
 // 模型方案（2026-12-03，正身 specs/model-presets.md）：角色槽位模板 schema 与纯解析，
 // 设置页/composer（UI）与任务门面缺省解析（services）共用。
 export * from "./model-presets.js";

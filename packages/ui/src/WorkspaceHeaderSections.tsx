@@ -81,6 +81,8 @@ export function WorkspaceHeaderTitleSection({
   localWorkspacePath,
   projectName,
   activeTaskTitle,
+  /** 整页主视图（看板/运营面板/环境变量）：保留页头栏但不显示会话标题（2026-12-10）。 */
+  hideTaskTitle = false,
   activeTaskChangeSummary: _activeTaskChangeSummary,
   activeTaskId,
   activeTraceId: _activeTraceId,
@@ -525,7 +527,7 @@ export function WorkspaceHeaderTitleSection({
           </Button>
         </ControlHintTooltip>
       ) : null}
-      {!isDraftNewTask ? (
+      {!isDraftNewTask && !hideTaskTitle ? (
         <h1
           data-testid={TID_WORKSPACE_TITLE}
           className={cn(

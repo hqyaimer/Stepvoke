@@ -44,12 +44,18 @@ export interface ProjectEnvVarsNavEntry extends WorkspaceNavEntryBase {
   kind: "project-env-vars";
 }
 
+// 消息流看板（2026-12-09，specs/message-flow-board.md：整页项目级主视图，同款入栈）。
+export interface MessageFlowBoardNavEntry extends WorkspaceNavEntryBase {
+  kind: "message-flow-board";
+}
+
 export type WorkspaceNavEntry =
   | TaskNavEntry
   | AutomationsNavEntry
   | PluginStoreNavEntry
   | OpsPanelNavEntry
-  | ProjectEnvVarsNavEntry;
+  | ProjectEnvVarsNavEntry
+  | MessageFlowBoardNavEntry;
 
 export interface TaskNavigationHistory {
   entries: WorkspaceNavEntry[];
@@ -81,6 +87,12 @@ export function isOpsPanelNavEntry(entry: WorkspaceNavEntry): entry is OpsPanelN
 
 export function isProjectEnvVarsNavEntry(entry: WorkspaceNavEntry): entry is ProjectEnvVarsNavEntry {
   return entry.kind === "project-env-vars";
+}
+
+export function isMessageFlowBoardNavEntry(
+  entry: WorkspaceNavEntry,
+): entry is MessageFlowBoardNavEntry {
+  return entry.kind === "message-flow-board";
 }
 
 function isSameNavEntry(left: WorkspaceNavEntry, right: WorkspaceNavEntry): boolean {
@@ -194,6 +206,19 @@ export function pushProjectEnvVarsNavEntry(
 ): TaskNavigationHistory {
   return pushEntry(history, {
     kind: "project-env-vars",
+    workspacePath,
+    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+  });
+}
+
+/** 用户主动打开消息流看板主视图时调用（2026-12-09，specs/message-flow-board.md）。 */
+export function pushMessageFlowBoardNavEntry(
+  history: TaskNavigationHistory,
+  workspacePath: string,
+  workspaceIdentity?: string,
+): TaskNavigationHistory {
+  return pushEntry(history, {
+    kind: "message-flow-board",
     workspacePath,
     ...(workspaceIdentity ? { workspaceIdentity } : {}),
   });

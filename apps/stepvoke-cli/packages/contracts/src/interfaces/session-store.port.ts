@@ -1166,6 +1166,111 @@ export interface LocalSettingStorePort {
   }): CollaborationMode | Promise<CollaborationMode>;
 }
 
+// ── 消息流看板扫描行类型（2026-12-09，specs/message-flow-board.md §4.1）──
+// 只读聚合扫描的原始行投影：bootstrap 派生流事件的输入面。data JSON 已解析（病态行跳过）。
+
+export interface SessionFlowScanInput {
+  /** 会话目录精确匹配（workspacePath；sessionList 同款过滤）。 */
+  directory: string;
+  fromMs?: number;
+  toMs?: number;
+  /** 指定会话精扫（2026-12-09 记录式改判：增量同步的触及会话全历史重扫）——与 directory 过滤 AND。 */
+  sessionIds?: readonly string[];
+  /** 参与会话类型（subagent_child 不进扫描——spec §2 裁决 6）。 */
+  taskTypes: readonly SessionTaskType[];
+}
+
+/** user 行（跨会话投递/回复/触发器/用户输入的载体；metadata 在 data JSON 里）。 */
+export interface SessionFlowUserRow {
+  messageId: string;
+  sessionId: string;
+  atMs: number;
+  data: Record<string, unknown>;
+  /** 正文预览（首个 text part；message info JSON 不含正文——正文在 part 表）。 */
+  firstText: string | null;
+}
+
+/** assistant 行精简投影（轮边界归并用；不解析整条 data）。 */
+export interface SessionFlowAssistantRow {
+  sessionId: string;
+  atMs: number;
+  finish: string | null;
+  /** 该 assistant 行最后一条 text part 的开头（轮执行条摘要锚；无正文为 null）。 */
+  lastText: string | null;
+}
+
+/** 跨会话工具 part 行（ContactAgent/WaitReply/InterruptAgent，连线起点）。 */
+export interface SessionFlowToolPartRow {
+  /** part 自身 id（事件幂等键锚点；一 message 多 tool part 时靠它去重）。 */
+  partId: string;
+  messageId: string;
+  sessionId: string;
+  atMs: number;
+  tool: string;
+  data: Record<string, unknown>;
+}
+
+/** 会话标识行（标题/lane 归属快照）。 */
+export interface SessionFlowSessionRow {
+  id: string;
+  title: string;
+  taskType: string;
+  workerIdentity: string | null;
+}
+
+export interface SessionFlowScanResult {
+  userRows: SessionFlowUserRow[];
+  assistantRows: SessionFlowAssistantRow[];
+  toolPartRows: SessionFlowToolPartRow[];
+  sessionRows: SessionFlowSessionRow[];
+}
+
+// ── 消息流看板派生记录存储（2026-12-09 记录式改判，specs/message-flow-board.md §4）──
+// 首开全量构建落库、后续读板 + 水位增量同步；记录是纯派生物，任何时刻可整段重建。
+// 事件 payload 由 bootstrap 派生（本层不解释内容），列（kind/session/at）供窗口过滤与索引。
+
+/** 派生账目（每 workspace 一行）：版本决定构建/增量/重建，水位决定增量扫描起点。 */
+export interface SessionFlowBoardMetaRow {
+  /** 构建时原样目录（诊断用；表内以归一化 directory_key 为主键）。 */
+  directory: string;
+  derivationVersion: number;
+  watermarkMs: number;
+  builtAtMs: number;
+}
+
+/** 派生事件行：payloadJson 为完整流事件 JSON；幂等键 id 与 kind（事件类型）由派生方分配。 */
+export interface SessionFlowBoardEventRow {
+  id: string;
+  kind: string;
+  sessionId: string;
+  atMs: number;
+  payloadJson: string;
+}
+
+/** 会话泳道快照行（laneJson = FlowLane）。 */
+export interface SessionFlowBoardSessionRow {
+  sessionId: string;
+  title: string | null;
+  laneJson: string;
+}
+
+export interface SessionFlowBoardWriteInput {
+  directory: string;
+  derivationVersion: number;
+  /** true = 事务内清该 workspace 全部记录再插入（整段重建）；false = 幂等 upsert。 */
+  rebuild: boolean;
+  watermarkMs: number;
+  events: SessionFlowBoardEventRow[];
+  sessions: SessionFlowBoardSessionRow[];
+}
+
+export interface SessionFlowBoardSnapshot {
+  meta: SessionFlowBoardMetaRow | null;
+  /** 窗口过滤后的非删除会话事件（软删除会话的事件不返回）。 */
+  events: SessionFlowBoardEventRow[];
+  sessions: SessionFlowBoardSessionRow[];
+}
+
 export interface SessionStorePort {
   createSession(input: CreateSessionInput): Promise<SessionInfo>;
   /** legacy 兼容原语；V4 stable/compact-edit fork 禁止调用，统一走 commitForkBundle。 */
@@ -1222,6 +1327,24 @@ export interface SessionStorePort {
    * 返回删除的消息条数（投影刷新与审计用）。
    */
   clearSessionMessages(input: { sessionID: SessionId }): Promise<{ clearedMessages: number }>;
+  // ── 消息流看板只读聚合扫描（2026-12-09，specs/message-flow-board.md §4.1；可选方法，旧宿主可不实现）──
+  /**
+   * 只读扫描会话库（message/part/session 三段精简投影），供 bootstrap 派生流事件。
+   * 零写入、不经会话投影、不冷恢复；`directory` 精确匹配 workspacePath。
+   * 事件派生在 bootstrap（本仓储只做行扫描，保持纯数据职责）。
+   */
+  scanFlowEvents?(input: SessionFlowScanInput): Promise<SessionFlowScanResult>;
+  // ── 看板派生记录存储（2026-12-09 记录式改判，§4；可选方法，与 scanFlowEvents 同批缺席时走内存派生回落）──
+  /** 读派生账目（无记录返回 null；读板方据版本决定构建/增量/重建）。 */
+  readFlowBoardMeta?(directory: string): Promise<SessionFlowBoardMetaRow | null>;
+  /** 读派生记录快照（窗口过滤事件 + 非删除会话；软删除会话的事件不返回）。 */
+  readFlowBoardSnapshot?(input: {
+    directory: string;
+    fromMs?: number;
+    toMs?: number;
+  }): Promise<SessionFlowBoardSnapshot>;
+  /** 写派生记录（rebuild=true 事务内整段重建；false 幂等 upsert + 账目前推）。 */
+  writeFlowBoardSnapshot?(input: SessionFlowBoardWriteInput): Promise<void>;
   saveSessionEntry?(input: SessionEntryInfo): Promise<void>;
   sessionEntries?(input: {
     sessionID: SessionId;

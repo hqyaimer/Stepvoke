@@ -1,5 +1,7 @@
 import { SidebarNativeTooltip } from "@/ControlHintTooltip.js";
 import type { ProjectTask as StepvokeTaskMeta } from "@/project-sidebar/contract.js";
+import { buildTaskWorkspaceKey } from "@/lib/taskQueryCache.js";
+import { useFlowBoardOpenStore } from "@/store/flowBoardOpenStore.js";
 
 import {
   ContextMenuContent,
@@ -111,6 +113,23 @@ export function GroupedTaskContextMenuContent({
           }}
         >
           {intl.formatMessage({ id: "taskGroup.moveToTop" })}
+        </ContextMenuItem>
+      </SidebarNativeTooltip>
+      <ContextMenuSeparator />
+      <SidebarNativeTooltip>
+        <ContextMenuItem
+          disabled={Boolean(disabledReason)}
+          title={disabledReason}
+          onSelect={() => {
+            // 消息流看板（2026-12-09，specs/message-flow-board.md §6.1）：store 桥同悬停按钮。
+            if (!disabledReason) {
+              useFlowBoardOpenStore
+                .getState()
+                .requestOpen({ workspaceKey: buildTaskWorkspaceKey(task.workspacePath, task.workspaceIdentity) });
+            }
+          }}
+        >
+          {intl.formatMessage({ id: "taskGroup.openFlowBoard" })}
         </ContextMenuItem>
       </SidebarNativeTooltip>
       <ContextMenuSeparator />

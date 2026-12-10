@@ -751,6 +751,10 @@ export function createMasterAgentContactPort(
           senderDisplayName: entry.receiver.displayName,
           message: reply.text,
           needReply: false,
+          // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+          // 告诉发起方这条注入是对哪条请求的回复；进 <system-status>.replyToRequestId
+          // 随忙时排队全链保真。
+          replyToRequestId: entry.requestId,
           trace: options.rootTraceContext,
         })
         .catch((error: unknown) => {
@@ -772,6 +776,8 @@ export function createMasterAgentContactPort(
         senderDisplayName: "master",
         message: reply.text,
         needReply: false,
+        // 回复注入连线锚点（同上，2026-12-09 specs/message-flow-board.md §5）。
+        replyToRequestId: entry.requestId,
         trace: options.rootTraceContext,
       })
       .catch((error: unknown) => {
@@ -919,6 +925,8 @@ export function createWorkerAgentContactPort(
         senderDisplayName: "master",
         message: reply.text,
         needReply: false,
+        // 回复注入连线锚点（同 master port，2026-12-09 specs/message-flow-board.md §5）。
+        replyToRequestId: entry.requestId,
       })
       .catch((error: unknown) => {
         options.logger?.warn?.("ContactAgent reply injection into worker session failed", {

@@ -39,6 +39,7 @@ export function TaskActionMenuContent({
   onCopyTaskLogPath,
   onCopySessionId,
   onViewModelTrajectory,
+  onOpenFlowBoard,
   onOpenProviderConfig,
 }: {
   intl: {
@@ -75,6 +76,8 @@ export function TaskActionMenuContent({
   onCopyTaskLogPath: () => void;
   onCopySessionId?: () => void;
   onViewModelTrajectory?: () => void;
+  /** 打开消息流看板（2026-12-09，specs/message-flow-board.md §6.1）；缺席不渲染菜单项。 */
+  onOpenFlowBoard?: () => void;
   onOpenProviderConfig: () => void;
 }) {
   const taskTargetActionsDisabled = disableTaskActions || disableTaskTargetActions;
@@ -212,6 +215,16 @@ export function TaskActionMenuContent({
             onSelect={onViewModelTrajectory}
           >
             {intl.formatMessage({ id: "taskList.viewModelTrajectory" })}
+          </Item>
+        </>
+      ) : null}
+      {onOpenFlowBoard ? (
+        <>
+          <Separator />
+          {/* 消息流看板（2026-12-09，specs/message-flow-board.md）：项目级整页时序图，
+              从会话右键进同一看板（不预设会话过滤）。 */}
+          <Item disabled={taskTargetActionsDisabled} onSelect={onOpenFlowBoard}>
+            {intl.formatMessage({ id: "taskGroup.openFlowBoard" })}
           </Item>
         </>
       ) : null}

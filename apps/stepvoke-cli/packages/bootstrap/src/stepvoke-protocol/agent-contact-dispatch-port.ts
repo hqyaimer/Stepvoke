@@ -25,6 +25,7 @@ import {
   stepvokeAgentContactStopTurnParamsSchema,
   stepvokeAgentContactStopTurnResultSchema,
   stepvokeProtocolMethods,
+  resolveWorkspaceKey,
 } from "@stepvoke/shared";
 import { projectIdFromDirectory } from "../app/paths.js";
 import {
@@ -437,6 +438,12 @@ export function createProtocolAgentContactDispatchPort(
                   workspacePath: record.workspace.workspacePath,
                   ...(workspaceIdentity ? { workspaceIdentity } : {}),
                   ...(remoteSessionId ? { remoteSessionId } : {}),
+                  // strict ref 必填 workspaceKey（2026-12-10 补，与 trigger-runtime-port
+                  // 同批）：缺失时带身份/远端标记会话的 dispatch/stop 请求会被 schema 拒绝。
+                  workspaceKey: resolveWorkspaceKey({
+                    workspacePath: record.workspace.workspacePath,
+                    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                  }),
                 },
               }
             : {}),
@@ -449,6 +456,9 @@ export function createProtocolAgentContactDispatchPort(
           // 回复绑定（2026-11-29）：请求 id 透传给 Host，随 <system-status>.requestId
           // 进接收方输入——一问一答结算的绑定锚点。
           ...(request.requestId ? { requestId: request.requestId } : {}),
+          // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+          // 回复注入投递透传给 Host，随 <system-status>.replyToRequestId 进发起方输入。
+          ...(request.replyToRequestId ? { replyToRequestId: request.replyToRequestId } : {}),
           message: request.message,
           needReply: request.needReply,
         }),
@@ -495,6 +505,12 @@ export function createProtocolAgentSessionControlPort(
                   workspacePath: record.workspace.workspacePath,
                   ...(workspaceIdentity ? { workspaceIdentity } : {}),
                   ...(remoteSessionId ? { remoteSessionId } : {}),
+                  // strict ref 必填 workspaceKey（2026-12-10 补，与 trigger-runtime-port
+                  // 同批）：缺失时带身份/远端标记会话的 dispatch/stop 请求会被 schema 拒绝。
+                  workspaceKey: resolveWorkspaceKey({
+                    workspacePath: record.workspace.workspacePath,
+                    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                  }),
                 },
               }
             : {}),

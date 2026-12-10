@@ -8,6 +8,7 @@ import {
   isOpsPanelNavEntry,
   isPluginStoreNavEntry,
   isProjectEnvVarsNavEntry,
+  isMessageFlowBoardNavEntry,
   type AutomationsNavigationTab,
 } from "@/lib/taskNavigationHistory.js";
 import { shouldBlockTaskSelectionDuringModelRestart } from "@/lib/taskSwitchGuard.js";
@@ -46,6 +47,7 @@ export function useWorkspaceTaskNavigation({
   onNavigateToPluginStore,
   onNavigateToOpsPanel,
   onNavigateToProjectEnvVars,
+  onNavigateToMessageFlowBoard,
 }: {
   intl: { formatMessage: (descriptor: { id: string }) => string };
   workspaceAbsPath: string;
@@ -56,6 +58,7 @@ export function useWorkspaceTaskNavigation({
   onNavigateToPluginStore?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
   onNavigateToOpsPanel?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
   onNavigateToProjectEnvVars?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
+  onNavigateToMessageFlowBoard?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
 }) {
   // 跨 workspace 选择会先同步切换 tab，但本次 React render 捕获的 ambient
   // services 仍可能属于旧 remote attachment。local 目标必须固定从 window base attachment
@@ -68,6 +71,9 @@ export function useWorkspaceTaskNavigation({
   const taskNavPushPluginStore = useStepvokeSessionStore((s) => s.taskNavPushPluginStore);
   const taskNavPushOpsPanel = useStepvokeSessionStore((s) => s.taskNavPushOpsPanel);
   const taskNavPushProjectEnvVars = useStepvokeSessionStore((s) => s.taskNavPushProjectEnvVars);
+  const taskNavPushMessageFlowBoard = useStepvokeSessionStore(
+    (s) => s.taskNavPushMessageFlowBoard,
+  );
   const taskNavGoBack = useStepvokeSessionStore((s) => s.taskNavGoBack);
   const taskNavGoForward = useStepvokeSessionStore((s) => s.taskNavGoForward);
   const removeTaskFromNavHistory = useStepvokeSessionStore((s) => s.removeTaskFromNavHistory);
@@ -252,6 +258,12 @@ export function useWorkspaceTaskNavigation({
     onNavigateToProjectEnvVars?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
   }, [onNavigateToProjectEnvVars, taskNavPushProjectEnvVars, workspaceAbsPath, workspaceIdentity]);
 
+  // 消息流看板（2026-12-09，specs/message-flow-board.md）：与 ops-panel 同款导航入栈。
+  const handleOpenMessageFlowBoard = useCallback(() => {
+    taskNavPushMessageFlowBoard(workspaceAbsPath, workspaceIdentity);
+    onNavigateToMessageFlowBoard?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
+  }, [onNavigateToMessageFlowBoard, taskNavPushMessageFlowBoard, workspaceAbsPath, workspaceIdentity]);
+
   const handleTaskNavBack = useCallback(() => {
     const currentWorkspaceState = useStepvokeSessionStore
       .getState()
@@ -325,6 +337,16 @@ export function useWorkspaceTaskNavigation({
         onNavigateToProjectEnvVars?.(currentEntry);
         return;
       }
+      if (isMessageFlowBoardNavEntry(currentEntry)) {
+        activateTabByPath(
+          currentEntry.workspacePath,
+          currentEntry.workspaceIdentity
+            ? { workspaceIdentity: currentEntry.workspaceIdentity }
+            : undefined,
+        );
+        onNavigateToMessageFlowBoard?.(currentEntry);
+        return;
+      }
       const navWorkspaceState = useStepvokeSessionStore
         .getState()
         .getWorkspaceState(currentEntry.workspacePath, currentEntry.workspaceIdentity);
@@ -356,6 +378,7 @@ export function useWorkspaceTaskNavigation({
     onNavigateToPluginStore,
     onNavigateToOpsPanel,
     onNavigateToProjectEnvVars,
+    onNavigateToMessageFlowBoard,
     removeTaskFromNavHistory,
     taskNavGoBack,
     workspaceAbsPath,
@@ -433,6 +456,16 @@ export function useWorkspaceTaskNavigation({
         onNavigateToProjectEnvVars?.(currentEntry);
         return;
       }
+      if (isMessageFlowBoardNavEntry(currentEntry)) {
+        activateTabByPath(
+          currentEntry.workspacePath,
+          currentEntry.workspaceIdentity
+            ? { workspaceIdentity: currentEntry.workspaceIdentity }
+            : undefined,
+        );
+        onNavigateToMessageFlowBoard?.(currentEntry);
+        return;
+      }
       const navWorkspaceState = useStepvokeSessionStore
         .getState()
         .getWorkspaceState(currentEntry.workspacePath, currentEntry.workspaceIdentity);
@@ -463,6 +496,7 @@ export function useWorkspaceTaskNavigation({
     onNavigateToPluginStore,
     onNavigateToOpsPanel,
     onNavigateToProjectEnvVars,
+    onNavigateToMessageFlowBoard,
     removeTaskFromNavHistory,
     taskNavGoForward,
     workspaceAbsPath,
@@ -486,6 +520,7 @@ export function useWorkspaceTaskNavigation({
     handleOpenPluginStore,
     handleOpenOpsPanel,
     handleOpenProjectEnvVars,
+    handleOpenMessageFlowBoard,
     handleTaskNavBack,
     handleTaskNavForward,
     canGoBack,

@@ -144,6 +144,18 @@ CREATE TABLE progress_entries (
   PRIMARY KEY (workspace_key, id)
 );
 
+CREATE TABLE project_env_vars (
+    project_id TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL DEFAULT '',
+    is_secret INTEGER NOT NULL DEFAULT 0,
+    description TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    updated_by TEXT NOT NULL DEFAULT 'user',
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (project_id, key)
+  );
+
 CREATE TABLE project_roots (
  project_id TEXT NOT NULL REFERENCES projects(project_id) ON DELETE CASCADE,
  root_path TEXT NOT NULL, position INTEGER NOT NULL, is_primary INTEGER NOT NULL DEFAULT 0,

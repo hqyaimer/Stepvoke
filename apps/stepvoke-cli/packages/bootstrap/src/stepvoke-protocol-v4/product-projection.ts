@@ -2242,6 +2242,10 @@ export class ProductProjection {
                 ...(fact.inputSenderSessionId
                   ? { senderSessionId: fact.inputSenderSessionId }
                   : {}),
+                // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）。
+                ...(fact.inputReplyToRequestId
+                  ? { replyToRequestId: fact.inputReplyToRequestId }
+                  : {}),
               },
             }
           : {}),
@@ -2337,6 +2341,10 @@ export class ProductProjection {
               // 来源会话精确滚动；bash/workflow/合并轮缺席。
               ...(fact.originMeta?.sourceTurnId
                 ? { senderTurnId: fact.originMeta.sourceTurnId }
+                : {}),
+              // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）。
+              ...(fact.inputReplyToRequestId
+                ? { replyToRequestId: fact.inputReplyToRequestId }
                 : {}),
             },
           },

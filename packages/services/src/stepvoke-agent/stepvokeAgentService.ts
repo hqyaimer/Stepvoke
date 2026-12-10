@@ -193,6 +193,7 @@ import {
   stepvokeSessionGoalResultSchema,
   stepvokeSessionListResultSchema,
   stepvokeSessionSubagentsResultSchema,
+  stepvokeFlowEventsQueryResultSchema,
   stepvokeSessionMessagesResultSchema,
   stepvokeSessionEventSchema,
   stepvokeSessionSendResultSchema,
@@ -1329,6 +1330,8 @@ interface CreateStepvokeAgentServiceBaseOptions extends Omit<
     senderDisplayName: string;
     /** 请求 id（2026-11-29 回复绑定）：needReply=true 携带，随 systemStatus 进接收方。 */
     requestId?: string;
+    /** 回复注入连线锚点（2026-12-09 消息流看板配套）：回复注入投递携带，随 systemStatus 进发起方。 */
+    replyToRequestId?: string;
     message: string;
     needReply: boolean;
     trace?: StepvokeProtocolTrace;
@@ -3136,6 +3139,9 @@ export function createStepvokeAgentService(
               ...(params.senderId ? { senderId: params.senderId } : {}),
               senderDisplayName: params.senderDisplayName,
               ...(params.requestId ? { requestId: params.requestId } : {}),
+              ...(params.replyToRequestId
+                ? { replyToRequestId: params.replyToRequestId }
+                : {}),
               message: params.message,
               needReply: params.needReply,
               trace: request.trace,
@@ -3257,23 +3263,31 @@ export function createStepvokeAgentService(
           // 由 executor 内映射）。本地 SQLite 写 + 引擎变更桥，无逐请求超时。
           void (async () => {
             const isSet = request.method === stepvokeProtocolMethods.projectEnvSet;
-            const listParams = stepvokeProjectEnvListParamsSchema.parse(request.params);
-            // set/delete 的扩展字段由各自 schema 校验（base 形状一致，这里收窄解析）。
+            const isDelete = request.method === stepvokeProtocolMethods.projectEnvDelete;
+            // 修复（2026-12-10 真机实测）：此前三个动作都先用 list 的 strict schema 整体
+            // parse 一遍——set/delete 携带的 key/value/isSecret/description 被判
+            // unrecognized_keys，ZodError.message（shared 是 zod v4，紧凑 issues JSON）
+            // 原样透传成工具错误，agent 侧 set 恒失败而 list 正常。各动作改用各自 schema
+            // 解析（opsPanel 分发同款范式）。
             const setParams = isSet
               ? stepvokeProjectEnvSetParamsSchema.parse(request.params)
               : undefined;
-            const deleteParams =
-              request.method === stepvokeProtocolMethods.projectEnvDelete
-                ? stepvokeProjectEnvDeleteParamsSchema.parse(request.params)
+            const deleteParams = isDelete
+              ? stepvokeProjectEnvDeleteParamsSchema.parse(request.params)
+              : undefined;
+            const listParams =
+              !isSet && !isDelete
+                ? stepvokeProjectEnvListParamsSchema.parse(request.params)
                 : undefined;
             if (!options?.projectEnvExecutor)
               throw new Error("Project env service is unavailable on this Host");
+            const actor = (setParams ?? deleteParams ?? listParams!).actor;
             const result = await options.projectEnvExecutor({
               method: request.method as Parameters<
                 NonNullable<typeof options.projectEnvExecutor>
               >[0]["method"],
               workspacePath: workspace.workspacePath,
-              actor: listParams.actor,
+              actor,
               ...(setParams !== undefined
                 ? {
                     key: setParams.key,
@@ -5322,6 +5336,22 @@ export function createStepvokeAgentService(
         stepvokeSessionEventsResultSchema,
       );
       return result.events;
+    },
+
+    // 消息流看板只读聚合（2026-12-09，specs/message-flow-board.md §4.1）：只读、经只读
+    // client（可为看板拉起空闲 runtime——与服务其余读路径同语义；绝不写任何状态）。
+    async queryFlowEvents(params) {
+      const client = await getReadOnlyClient(params);
+      return client.request(
+        stepvokeProtocolMethods.flowEventsQuery,
+        {
+          workspace: buildWorkspaceRef(params),
+          ...(params.fromMs !== undefined ? { fromMs: params.fromMs } : {}),
+          ...(params.toMs !== undefined ? { toMs: params.toMs } : {}),
+          ...(params.limit !== undefined ? { limit: params.limit } : {}),
+        },
+        stepvokeFlowEventsQueryResultSchema,
+      );
     },
 
     async readWorkspacePresentation(params: StepvokeAgentReadWorkspacePresentationParams) {

@@ -90,6 +90,14 @@ export interface AgentSessionDispatchRequest {
    */
   requestId?: string;
   /**
+   * 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+   * 仅回复注入投递（无等待者回注 / 合成解约注入）携带——本条投递是对该请求的回复，
+   * 随投递进发起方输入的 <system-status>.replyToRequestId，看板据此把回复线钉死到
+   * 请求线。与 requestId 语义区分（requestId=请求锚点，本字段=回复锚点）；
+   * 正常请求投递与通知投递不携带。
+   */
+  replyToRequestId?: string;
+  /**
    * 裸消息正文（2026-11-21 裸投递裁决：原文原样进接收方会话，零包装零转义）；
    * 来源与回复语义由 systemStatus 承载。
    */

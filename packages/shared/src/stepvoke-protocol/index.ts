@@ -48,6 +48,12 @@ import {
   PROJECT_ENV_MAX_VALUE_BYTES,
   projectEnvVarSchema,
 } from "../project-env/index.js";
+// 消息流看板流事件（2026-12-09，specs/message-flow-board.md）：flowEvents/query 组合
+// message-flow 的流事件 schema（同包单一收口）。
+import {
+  flowBoardQueryResultSchema,
+  type FlowBoardQueryResult,
+} from "../message-flow/index.js";
 import { accountProviderUnavailableReasonSchema } from "../account-provider-state.js";
 import { bashOutputDisplaySchema } from "../bash-output-display.js";
 import { stepvokeAutomationBotDeliveryTargetSchema } from "../bots.js";
@@ -2238,6 +2244,12 @@ export const stepvokeAgentContactDispatchParamsSchema = z
     senderDisplayName: nonEmptyString,
     /** 请求 id（2026-11-29 回复绑定）：needReply=true 的请求投递携带，随 <system-status>.requestId 进接收方输入。 */
     requestId: nonEmptyString.optional(),
+    /**
+     * 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：仅回复
+     * 注入投递携带，随 <system-status>.replyToRequestId 进发起方输入——看板据此把回复线
+     * 钉死到请求线。与 requestId 语义区分；正常请求投递与通知投递不携带。
+     */
+    replyToRequestId: nonEmptyString.optional(),
     /** 裸消息正文（2026-11-21 裸投递：原文原样，包装已移除；回复语义走 systemStatus）。 */
     message: nonEmptyString,
     needReply: z.boolean(),
@@ -2246,6 +2258,28 @@ export const stepvokeAgentContactDispatchParamsSchema = z
 export type StepvokeAgentContactDispatchParams = z.infer<
   typeof stepvokeAgentContactDispatchParamsSchema
 >;
+
+// flowEvents/query（2026-12-09 消息流看板，specs/message-flow-board.md §4.1）：Host→CLI
+// 只读聚合查询的 params/result。CLI 直扫会话库 + 待回复台账，把时间窗内的跨会话消息、
+// 工具调用、轮边界、欠回复台账提炼成流事件数组（读视图，无独立持久化——spec §4 裁决）。
+// 游标 = keyset（时间:消息 id），hasMore 续读；subagent_child 会话不扫（spec §2 裁决 6）。
+export const stepvokeFlowEventsQueryParamsSchema = z
+  .object({
+    workspace: stepvokeWorkspaceRefSchema,
+    /** 时间窗下界（含，毫秒）；缺席 = 不限（全量模式）。 */
+    fromMs: z.number().int().nonnegative().optional(),
+    /** 时间窗上界（不含，毫秒）；缺席 = 不限。 */
+    toMs: z.number().int().nonnegative().optional(),
+    /** 续读游标（上一页 nextCursor）；缺席 = 从窗口头开始。 */
+    cursor: nonEmptyString.optional(),
+    /** 单页事件上限（默认 500，上限 2000）。 */
+    limit: z.number().int().positive().max(2000).optional(),
+  })
+  .strict();
+export type StepvokeFlowEventsQueryParams = z.infer<typeof stepvokeFlowEventsQueryParamsSchema>;
+
+export const stepvokeFlowEventsQueryResultSchema = flowBoardQueryResultSchema;
+export type StepvokeFlowEventsQueryResult = FlowBoardQueryResult;
 
 // session/clearMessages（2026-11-20 触发器会话清空）：Host→CLI 请求。清空会话的全部
 // 消息（会话主记录/标题/绑定保留），并把持久化身份重置为触发器当前订阅者——这是
@@ -4866,6 +4900,10 @@ export const stepvokeProtocolMethods = {
   projectEnvList: "projectEnv/list",
   projectEnvSet: "projectEnv/set",
   projectEnvDelete: "projectEnv/delete",
+  // flowEvents/query（2026-12-09 消息流看板，specs/message-flow-board.md）：Host→CLI 只读
+  // 聚合查询——CLI 直扫会话库（message/part + 待回复台账）把窗口内跨会话消息与轮边界
+  // 提炼成流事件数组。只读读视图（无独立持久化），游标 keyset 分页。
+  flowEventsQuery: "flowEvents/query",
   sessionRead: "session/read",
   sessionMessages: "session/messages",
   sessionEvents: "session/events",

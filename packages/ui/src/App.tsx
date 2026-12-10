@@ -11,6 +11,7 @@ import { useStepvokeStore } from "@/store/StoreProvider.js";
 import { getVisibleTaskMetas, useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 import { useTaskQueryCacheStore } from "@/store/taskQueryCacheStore.js";
 import { useAppPanels } from "@/hooks/useAppPanels.js";
+import { useFlowBoardOpenBridge } from "@/hooks/useFlowBoardOpenBridge.js";
 import { useGitAutoRefresh } from "@/hooks/useGitAutoRefresh.js";
 import { useGitRepository } from "@/hooks/useGitRepository.js";
 import { useAppKeyboard } from "@/hooks/useAppKeyboard.js";
@@ -901,6 +902,10 @@ export function App({
   const handleNavigateToProjectEnvVarsMain = useCallback(() => {
     setWorkspaceMainView("project-env-vars");
   }, []);
+  // 消息流看板（2026-12-09，specs/message-flow-board.md）：同款主视图导航。
+  const handleNavigateToMessageFlowBoardMain = useCallback(() => {
+    setWorkspaceMainView("message-flow-board");
+  }, []);
   const handleOpenAutomationConsumed = useCallback(() => {
     setOpenAutomationId(null);
     setOpenAutomationTab(null);
@@ -914,6 +919,7 @@ export function App({
     handleOpenPluginStore,
     handleOpenOpsPanel,
     handleOpenProjectEnvVars,
+    handleOpenMessageFlowBoard,
     handleTaskNavBack,
     handleTaskNavForward,
     canGoBack,
@@ -930,7 +936,11 @@ export function App({
     onNavigateToPluginStore: handleNavigateToPluginStoreMain,
     onNavigateToOpsPanel: handleNavigateToOpsPanelMain,
     onNavigateToProjectEnvVars: handleNavigateToProjectEnvVarsMain,
+    onNavigateToMessageFlowBoard: handleNavigateToMessageFlowBoardMain,
   });
+  // 会话行悬停按钮/右键菜单经 store 桥发打开请求（触发点很深，回调不穿任务列表树）；
+  // 放在导航 hook 解构之后（handleOpenMessageFlowBoard 出自它）。
+  useFlowBoardOpenBridge(workspaceKey, handleOpenMessageFlowBoard);
   // 完成卡「已保存」芯片的落点（docs/dynamic-workflow/transcript-and-notifications.md「Saving the
   // run, and running it again」）：走「自动化」入口的同一条导航（进历史、切主视图），落在「工作流」
   // 标签，再由深链把中枢定位到那一页。项目档按 workspaceKey 找组，全局档只要名字。
@@ -1217,6 +1227,7 @@ export function App({
           handleOpenPluginStore={handleOpenPluginStoreForScope}
           handleOpenOpsPanel={handleOpenOpsPanel}
           handleOpenProjectEnvVars={handleOpenProjectEnvVars}
+          handleOpenMessageFlowBoard={handleOpenMessageFlowBoard}
           onConnectRemote={onConnectRemote}
           onSelectRemoteProject={onSelectRemoteProject}
           onCancelRemoteProject={onCancelRemoteProject}

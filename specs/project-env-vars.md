@@ -120,7 +120,7 @@ projectEnvService 写成功（set/delete/启停，UI 或工具面）
 
 ### 7.1 侧栏入口
 
-`ProjectSidebarNavigation.tsx` 运营面板按钮（`agentPageMode` 分支）下方加「环境变量」ghost 按钮（i18n `workspace.openProjectEnvVars`，双语，带 `projectEnvVarsActive` 激活态）；`project-sidebar/contract.ts` 加 `onOpenProjectEnvVars` / `projectEnvVarsActive` props；导航链与 ops-panel 完全同构——`WorkspaceMainView` 增 `project-env-vars`（app-shell/types.ts）→ taskNav 入栈（history entry / store / useWorkspaceTaskNavigation handler + 前进后退分支）→ App.tsx 主视图切换 handler → `WorkspaceShellLayout` 渲染分支（无面包屑/页头，max-w-5xl 窄边距版式，`!isWebRemoteControlShell` 守卫同 ops-panel）。
+`ProjectSidebarNavigation.tsx` 运营面板按钮（`agentPageMode` 分支）下方加「环境变量」ghost 按钮（i18n `workspace.openProjectEnvVars`，双语，带 `projectEnvVarsActive` 激活态）；`project-sidebar/contract.ts` 加 `onOpenProjectEnvVars` / `projectEnvVarsActive` props；导航链与 ops-panel 完全同构——`WorkspaceMainView` 增 `project-env-vars`（app-shell/types.ts）→ taskNav 入栈（history entry / store / useWorkspaceTaskNavigation handler + 前进后退分支）→ App.tsx 主视图切换 handler → `WorkspaceShellLayout` 渲染分支（无面包屑/页头，max-w-5xl 窄边距版式；落地时曾有 `!isWebRemoteControlShell` 守卫，2026-12-08 随远控承载〔§7.4〕与 ops-panel 一同摘除）。
 
 ### 7.2 整页表格（`ProjectEnvVarsPage`）
 
@@ -137,6 +137,12 @@ projectEnvService 写成功（set/delete/启停，UI 或工具面）
 ### 7.3 触发器「不可用」徽章
 
 `agent-trigger-section.tsx` 条目右侧 label 槽（`TriggerDispatcherBadge` / `TriggerErrorPausedBadge` 旁）新增 `TriggerEnvUnavailableBadge`：`missingEnvKeys` 非空时渲染（warning 语义色 + 图标），`Tooltip side="right"` 列出缺失 key（沿用同文件既有 Tooltip 模式），i18n 双语。与 error-paused 徽章可并存。数据经既有 `useTriggerSnapshots` 三路刷新（挂载拉取 / `state:triggers` 广播 / 30s 轮询）自然更新。
+
+### 7.4 远控承载（2026-12-08，P3 第三十七批）
+
+- **远控面（Relay V2 云远控与 LAN 远控共用同一 web-remote shell）承载环境变量整页主视图**：侧栏「环境变量」入口在远控模式放开（与运营面板同批裁决，用户拍板「两个都补上」），手机/浏览器远控可查看/添加/编辑/删除/启停变量。
+- 服务面前提：host 侧 `web-remote-replayable` attachment 通道白名单（`windowHostAttachmentRpcPolicy.ts`，fail-closed 设计）放行 `project-env` 与 `trigger-engine` 两通道——**「待填写」行的声明投影依赖 `trigger-engine` 的 `getSnapshot`**（远控此前连侧栏触发器文件夹都因该通道缺席而不显示，放行后一并对齐桌面）；`state:triggers` 广播刷新走既有 broadcast 通道（本就在白名单内）。
+- **已知取舍**：手机窄屏下表格按 `min-w-[640px]` + `overflow-x-auto` 横向滚动（不重排列）；响应式重排列留后置。
 
 ## 8. 工具面：ManageProjectEnv 与 ProjectEnvPort
 

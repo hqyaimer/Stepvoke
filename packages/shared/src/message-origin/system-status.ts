@@ -64,6 +64,17 @@ export const systemStatusPayloadSchema = z.object({
    * （systemStatus 本身就是保真通道，见 docs/message-origin.md 排队提升节）。
    */
   requestId: z.string().min(1).max(200).optional(),
+  /**
+   * 回复注入投递专用（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+   * 无等待者回注/合成解约的回复注入进发起方会话时携带——本条输入是对该请求的回复。
+   * 与 `requestId` 语义严格区分：requestId = 这条输入携带的请求（接收方结算锚点，
+   * 现义不变）；replyToRequestId = 这条输入是对该请求的回复（发起方连线锚点，新增）。
+   * 结算逻辑只扫 requestId，本字段零干扰。进 systemStatus 而非 UI-only originMeta 的
+   * 理由：回复注入同样可能撞上发起方忙时排队，systemStatus 是唯一全链保真通道
+   * （排队/插话透传已修实）；对模型也有信息价值（知道这是对哪条请求的回复）。
+   * 正常请求投递与 trigger/user/system 来源不携带。
+   */
+  replyToRequestId: z.string().min(1).max(200).optional(),
 });
 
 export type SystemStatusPayload = z.infer<typeof systemStatusPayloadSchema>;

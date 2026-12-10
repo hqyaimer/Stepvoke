@@ -48,6 +48,8 @@ export interface AgentContactDispatchTaskService {
       replyExpected: boolean;
       /** 回复绑定（2026-11-29）：请求 id，接收方轮终态一问一答结算的锚点。 */
       requestId?: string;
+      /** 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）。 */
+      replyToRequestId?: string;
     };
   }): Promise<void>;
 }
@@ -64,6 +66,8 @@ export interface AgentContactDispatchHostRequest {
   senderDisplayName: string;
   /** 请求 id（2026-11-29 回复绑定）：needReply=true 的请求投递携带。 */
   requestId?: string;
+  /** 回复注入连线锚点（2026-12-09 消息流看板配套）：回复注入投递携带。 */
+  replyToRequestId?: string;
   message: string;
   needReply: boolean;
   trace?: unknown;
@@ -159,6 +163,10 @@ export async function dispatchAgentContactToTaskService(
         // 随忙时排队/插话全链保真（message-origin 契约），接收方轮终态据此只结算
         // 本轮实际消费的请求。
         ...(request.requestId ? { requestId: request.requestId } : {}),
+        // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+        // 回注/合成回复注入进发起方会话时随 systemStatus 透传——发起方忙时排队同样
+        // 保真（systemStatus 是唯一全链保真通道），看板据此把回复线钉死到请求线。
+        ...(request.replyToRequestId ? { replyToRequestId: request.replyToRequestId } : {}),
       },
     });
     return { status: "delivered", sessionId: taskId };

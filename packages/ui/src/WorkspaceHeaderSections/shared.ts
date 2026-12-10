@@ -29,6 +29,8 @@ export interface WorkspaceHeaderTitleSectionProps {
   localWorkspacePath?: string;
   projectName: string;
   activeTaskTitle: string;
+  /** 整页主视图（看板/运营面板/环境变量）：保留页头栏但不显示会话标题（2026-12-10）。 */
+  hideTaskTitle?: boolean;
   activeTaskChangeSummary?: StepvokeTaskChangeSummary | null;
   activeTaskId: string | null;
   activeTraceId: string | null;

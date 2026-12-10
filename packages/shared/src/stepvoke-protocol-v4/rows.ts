@@ -150,6 +150,11 @@ export const userInputRowSchema = z.object({
       // 来自 turnHeader originMeta.sourceTurnId 同一份。UI 打开来源会话后按行 turnId
       // 精确滚动；缺席（master 插话行/旧行）退回打开会话后滚到底部。
       senderTurnId: z.string().optional(),
+      // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+      // 回注/合成回复注入行携带——本条输入是对该请求的回复。从 metadata.systemStatus
+      // 同形还原（live 投影 + 冷恢复 hydration 双路），与 inputSender 同批透传；
+      // 旧行缺席 = 连线退化为 fromSessionId+时间推断，不伪造。
+      replyToRequestId: z.string().optional(),
     })
     .optional(),
   // origin === "workflowLaunch" 的行上在场；与 originMeta 并列，与 turnHeader 上同一份。

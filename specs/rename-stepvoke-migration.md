@@ -59,6 +59,7 @@
 | 12 | 随品牌改名的内置插件 `robindone-guide`（≤v0.0.3 叫 `robinrun-guide`） | 启停选择丢失；数据目录名对不上 | 插件名别名表（§4.3）+ A3 数据目录改名 |
 | 13 | **仓库目录本身改名**（`RobinDone`→`Stepvoke`，sweep 完成后用户执行） | pnpm 在 Windows 为 workspace 包建的 junction 是**绝对路径**，目录改名后全部悬空 → 所有 `@stepvoke/*` 导入 TS2307，构建全断；且旧目录不存在还会让锚定它的会话 shell spawn ENOENT | 目录改名后在新路径重跑 `pnpm install`（pnpm 检测失效布局要清空 node_modules，无 TTY 需 `CI=true` 免确认）；lockfile 无依赖变化不会被动 |
 | 14 | **AppSettings 持久化键名**（`robindoneProjects` / `robindoneInteractionBehavior` / `robindoneEndpointOrigin`） | 键名是落盘数据、不随代码 sweep：代码键换成 `stepvoke*` 后存量键被 zod 剥离，项目注册表静默清空、首建页回到「还没有项目」（§4.7 只做了 localStorage，漏了这条同类的宿主侧落盘键） | schema 入口品牌键双认（§4.9）；2026-12-08 真机首验发现并追补 |
+| 15 | **gitignored 构建产物**（`packages/desktop/build/remote-frontend/`） | sweep 只动跟踪文件：staged LAN 远控前端停在改名前构建（`<title>RobinDone</title>` + 旧协议字面量），新桌面端继续服务它 → 手机页配对握手死等（同机 `127.0.0.1` 也复现，与网络无关） | 重跑 `pnpm build:web-remote-control:lan` 重建 stage；`pre-dev` 不刷新该目录（只准备 runtime assets），大改名/换分支后须手动重建 |
 
 ## 1. 范围分层总表
 

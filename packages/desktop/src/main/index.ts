@@ -1024,7 +1024,9 @@ const webRemoteControlManager = createWebRemoteControlManager({
     // 本地 mini-relay 激活时整个 V2 客户端栈指向桌面自己（device 走 loopback，二维码走 LAN IP）。
     // 极小概率竞态（读取时服务器刚停）：LAN URL 缺失则回退云端推导，由 manager 报 relay-unavailable。
     if (lanRemoteControlController.isLanModeActive()) {
-      const lanUrls = await lanRemoteControlController.buildEndpointUrls(webRemoteControlAppVersion);
+      const lanUrls = await lanRemoteControlController.buildEndpointUrls(
+        webRemoteControlAppVersion,
+      );
       if (lanUrls) return lanUrls;
     }
     const derived = buildStepvokeEndpointUrls(await resolveCurrentStepvokeEndpointOrigin(), {
@@ -1302,8 +1304,7 @@ async function reconcileLanRemoteControlSettings(
   >,
 ): Promise<void> {
   const settings = await mainSettingService.get();
-  const enabled =
-    patch.lanRemoteControlEnabled ?? settings.lanRemoteControlEnabled ?? false;
+  const enabled = patch.lanRemoteControlEnabled ?? settings.lanRemoteControlEnabled ?? false;
   const wasActive = lanRemoteControlController.isLanModeActive();
   try {
     await lanRemoteControlController.applySettings({
@@ -2674,7 +2675,24 @@ app.whenReady().then(async () => {
       // reconcileLanRemoteControlSettings 的 OFF→ON 边沿要用它立即拉起远控 runtime。
       lastSyncedWebRemoteControlWorkspaces.set(windowId, workspaces);
       webRemoteControlManager.syncAvailableWorkspaces(windowId, workspaces);
-      void webRemoteControlManager.restorePreviouslyEnabled(windowId, workspaces);
+      void (async () => {
+        const restored = await webRemoteControlManager.restorePreviouslyEnabled(
+          windowId,
+          workspaces,
+        );
+        // 恢复目标不在当前 tab 快照（如上次启用的项目后来关了）时回退 LAN auto-start，
+        // 保持 spec §1.1「设置开启即手机随时扫码可连」；否则 mini-relay 无 device 侧连接，
+        // 手机端鉴权通过后停在「等待桌面端确认配对」死等且零日志（2026-12-08 真机排查）。
+        if (restored || !lanRemoteControlController.isLanModeActive()) return;
+        // 持久化目标已被清除（用户手动停止 manager.stop 会 clear）时不拉起，不与用户打架。
+        if (!(await mainSettingService.get()).webRemoteControlLastEnabledContext) return;
+        if (lanRemoteControlAutoStartPending) return;
+        lanRemoteControlAutoStartPending = true;
+        logger.info(
+          "[lan-remote-control] restore target missing from current tabs, falling back to auto-start",
+        );
+        void tryAutoStartLanRemoteControl(windowId, workspaces);
+      })();
       // LAN 常驻 auto-start：设置开启且尚无持久化恢复目标时，随首个可用项目拉起（spec §1.1）。
       void tryAutoStartLanRemoteControl(windowId, workspaces);
     },

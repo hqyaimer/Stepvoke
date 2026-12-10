@@ -1,4 +1,4 @@
-import { Blocks, ClipboardList, KeyRound } from "lucide-react";
+import { Blocks, ClipboardList, GitCompareArrows, KeyRound } from "lucide-react";
 import { TID_OPS_PANEL_OPEN } from "@stepvoke/shared/test-ids";
 import type { ProjectSidebarProps } from "@/project-sidebar/contract.js";
 import { Button } from "@/components/ui/button.js";
@@ -11,6 +11,9 @@ import { WebRemoteControlDeviceHeader } from "@/web-remote-control/WebRemoteCont
  * - 项目智能体页：显示运营面板 + 环境变量（2026-12-03，specs/project-env-vars.md
  *   裁决 4：环境变量入口在运营面板下方；同日修订：整页主视图，与 ops-panel 同款
  *   导航链——入口/激活态由装配面 props 注入，本组件不内聚弹窗与服务门控）；
+ *   2026-12-08 起远控模式（isWebRemoteControl）也放开这两个入口：远控 shell 已承载
+ *   这两个整页主视图（服务面靠 web-remote 通道白名单放行，specs 各自 §远控承载节），
+ *   插件市场仍仅桌面——远控不承载该主视图，入口留着仍是死链；
  * - 自动化入口删除（触发器系统已承载其能力；自动化主视图路由保留给闲时任务组
  *   "+"等深链使用，此处不再提供顶级入口）。
  */
@@ -27,6 +30,8 @@ export function ProjectSidebarNavigation({
     | "opsPanelActive"
     | "onOpenProjectEnvVars"
     | "projectEnvVarsActive"
+    | "onOpenMessageFlowBoard"
+    | "messageFlowBoardActive"
     | "webRemoteControlWorkspaceSwitcher"
   >;
   /** 项目智能体页（已点开项目）= true；项目列表页 = false。 */
@@ -41,8 +46,9 @@ export function ProjectSidebarNavigation({
     >
       {/* Relay V2 远控：当前电脑是项目与任务的上一级，放在导航首行；手机端占用原顶部留白。 */}
       {deviceNavigation ? <WebRemoteControlDeviceHeader navigation={deviceNavigation} /> : null}
-      {/* 远控主视图会把整页主视图重置为聊天；入口必须一同隐藏，避免点击无效。 */}
-      {!props.isWebRemoteControl && agentPageMode && props.onOpenOpsPanel ? (
+      {/* 远控承载这两个整页主视图（2026-12-08，通道白名单已放行 ops-panel/project-env/
+          trigger-engine），入口在远控模式照常显示；插件市场仍远控不承载、保持隐藏。 */}
+      {agentPageMode && props.onOpenOpsPanel ? (
         <Button
           variant="ghost"
           size="lg"
@@ -56,8 +62,9 @@ export function ProjectSidebarNavigation({
         </Button>
       ) : null}
       {/* 项目环境变量（2026-12-03，specs/project-env-vars.md 裁决 4）：运营面板入口下方，
-          整页主视图（与 ops-panel 同款导航；服务缺席时页面内自渲染不可用空态）。 */}
-      {!props.isWebRemoteControl && agentPageMode && props.onOpenProjectEnvVars ? (
+          整页主视图（与 ops-panel 同款导航；服务缺席时页面内自渲染不可用空态）；
+          2026-12-08 起远控模式同样显示（specs/project-env-vars.md §7.4）。 */}
+      {agentPageMode && props.onOpenProjectEnvVars ? (
         <Button
           variant="ghost"
           size="lg"
@@ -68,6 +75,21 @@ export function ProjectSidebarNavigation({
         >
           <KeyRound className="size-4" />
           {intl.formatMessage({ id: "workspace.openProjectEnvVars" })}
+        </Button>
+      ) : null}
+      {/* 消息流看板（2026-12-09，specs/message-flow-board.md）：项目级整页主视图，
+          与 ops-panel/project-env-vars 同款导航链；项目智能体页显示。 */}
+      {agentPageMode && props.onOpenMessageFlowBoard ? (
+        <Button
+          variant="ghost"
+          size="lg"
+          className={`w-full justify-start gap-2 ${props.messageFlowBoardActive ? "bg-selected text-foreground" : ""}`}
+          aria-pressed={props.messageFlowBoardActive ?? false}
+          data-testid="message-flow-board-open"
+          onClick={() => props.onOpenMessageFlowBoard?.()}
+        >
+          <GitCompareArrows className="size-4" />
+          {intl.formatMessage({ id: "workspace.openFlowBoard" })}
         </Button>
       ) : null}
       {!props.isWebRemoteControl && !agentPageMode ? (

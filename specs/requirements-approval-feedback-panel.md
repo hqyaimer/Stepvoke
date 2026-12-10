@@ -131,6 +131,12 @@ pending_review（待审）
 - 反馈 tab：沿 v1 行内展开（代录角标、分诊备注只读展示）。
 - 面板 UI 的主要使用者是用户（判定审核、看全部）；master/worker 经工具接口操作同一份数据。
 
+### 6.1 远控承载（2026-12-08，P3 第三十七批）
+
+- **远控面（Relay V2 云远控与 LAN 远控共用同一 web-remote shell）承载运营面板整页主视图**：侧栏「运营面板」入口在远控模式放开，手机/浏览器远控可读视图（进度/审核/反馈三 tab）并做审核逐项判定；`state:ops-panel` 广播刷新走既有 broadcast 通道（本就在远控白名单内）。
+- 服务面前提：host 侧 `web-remote-replayable` attachment 通道白名单（`windowHostAttachmentRpcPolicy.ts`，fail-closed 设计）放行 `ops-panel` 通道——判定/读取与桌面同 actor 语义（`{role:"user"}`），无权限分叉。
+- **已知限制**：审核弹窗媒体预览的非 base64 变体（`local-url` / `host-range-url` 指向桌面本机地址）在手机浏览器不可达，对应媒体项显示为图标 + 路径降级；图片主路径为 base64 内联（`fileService.readMediaPreview`，8 MiB 上限，RPC 可达）不受影响。
+
 ## 7. 工具面（v2）
 
 ManageOpsPanel 同名双变体（master/worker 按会话身份二选一）：

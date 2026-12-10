@@ -1374,6 +1374,7 @@ function backgroundWakeSenderFieldsOfMessage(
   inputSenderId?: string;
   inputSenderLabel?: string;
   inputSenderSessionId?: string;
+  inputReplyToRequestId?: string;
 } | {} {
   const systemStatus = systemStatusOfMessage(message);
   if (!systemStatus || systemStatus.sender === "user") return {};
@@ -1383,6 +1384,11 @@ function backgroundWakeSenderFieldsOfMessage(
     ...(systemStatus.senderName ? { inputSenderLabel: systemStatus.senderName } : {}),
     ...(systemStatus.fromSessionId
       ? { inputSenderSessionId: systemStatus.fromSessionId }
+      : {}),
+    // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+    // 回注/合成回复注入轮冷恢复同形回填；旧行无该字段即缺席（连线退化推断，不伪造）。
+    ...(systemStatus.replyToRequestId
+      ? { inputReplyToRequestId: systemStatus.replyToRequestId }
       : {}),
   };
 }
@@ -2085,6 +2091,11 @@ export function synthesizeEventsFromMessages(
               : {}),
             ...(hydratedSystemStatus.fromSessionId
               ? { inputSenderSessionId: hydratedSystemStatus.fromSessionId }
+              : {}),
+            // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
+            // 与 backgroundWakeSenderFieldsOfMessage（通知轮）同字段冷恢复回填，live/cold 同形。
+            ...(hydratedSystemStatus.replyToRequestId
+              ? { inputReplyToRequestId: hydratedSystemStatus.replyToRequestId }
               : {}),
           }
         : {};

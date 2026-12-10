@@ -238,6 +238,7 @@ const enUS: Record<string, string> = {
   "taskGroup.changeColor": "Change color",
   "taskGroup.moveToGroup": "Move to agent",
   "taskGroup.moveToTop": "Move to top",
+  "taskGroup.openFlowBoard": "Open message overview",
   "taskGroup.removeFromGroup": "Remove from agent",
   "taskGroup.renameFailed": "Could not rename agent",
   "taskGroup.colorFailed": "Could not update agent color",
@@ -8016,6 +8017,28 @@ const enUS: Record<string, string> = {
   "automations.workspace.label": "Project",
   // ---- Ops panel: requirements / approvals / feedback (2026-11-24 MVP) ----
   "workspace.openOpsPanel": "Ops Panel",
+  // ---- Message overview (2026-12-09, specs/message-flow-board.md; renamed from
+  //      "Message Flow" per user decision on first device run) ----
+  "workspace.openFlowBoard": "Messages",
+  "flowBoard.title": "Message Overview",
+  "flowBoard.window24h": "24 hours",
+  "flowBoard.window7d": "7 days",
+  "flowBoard.window30d": "30 days",
+  "flowBoard.windowAll": "All",
+  "flowBoard.onlyIssues": "Issues only",
+  "flowBoard.refresh": "Refresh",
+  "flowBoard.loading": "Scanning session records…",
+  "flowBoard.loadFailed": "Failed to load the message flow, please retry.",
+  "flowBoard.empty": "No cross-session messages in this time window.",
+  "flowBoard.emptyIssues": "No issues in this time window.",
+  "flowBoard.truncated": "Events exceed the page limit; narrow the time window to see older items.",
+  "flowBoard.unavailable": "The message flow board is not supported in this environment.",
+  "flowBoard.pendingReplyBadge": "Awaiting reply",
+  "flowBoard.turnLabel": "Working",
+  "flowBoard.spanNoText": "No text output",
+  "flowBoard.laneUser": "User",
+  "flowBoard.laneMaster": "Master Agent",
+  "flowBoard.laneSystem": "System",
   // ---- Project env vars (2026-12-03, specs/project-env-vars.md; same-day revision:
   //      dialog → full page + table-first, no preset form) ----
   "workspace.openProjectEnvVars": "Env Vars",

@@ -256,6 +256,7 @@ const zhCN: Record<string, string> = {
   "taskGroup.changeColor": "更改颜色",
   "taskGroup.moveToGroup": "移动到智能体",
   "taskGroup.moveToTop": "移动到顶部",
+  "taskGroup.openFlowBoard": "打开消息总览",
   "taskGroup.removeFromGroup": "移出智能体",
   "taskGroup.renameFailed": "重命名智能体失败",
   "taskGroup.colorFailed": "更新智能体颜色失败",
@@ -7601,6 +7602,28 @@ const zhCN: Record<string, string> = {
   "automations.workspace.label": "项目",
   // ---- 运营面板 / Ops panel（2026-11-24 MVP；v2 2026-11-30 重定位：进度/审核/反馈）----
   "workspace.openOpsPanel": "运营面板",
+  // ---- 消息总览（2026-12-09，specs/message-flow-board.md；真机首验用户裁决：入口与
+  //      页面标题定名「消息总览」，不改 spec 文件名）----
+  "workspace.openFlowBoard": "消息总览",
+  "flowBoard.title": "消息总览",
+  "flowBoard.window24h": "24 小时",
+  "flowBoard.window7d": "7 天",
+  "flowBoard.window30d": "30 天",
+  "flowBoard.windowAll": "全部",
+  "flowBoard.onlyIssues": "只看异常",
+  "flowBoard.refresh": "刷新",
+  "flowBoard.loading": "正在扫描会话记录…",
+  "flowBoard.loadFailed": "读取消息流失败，请重试。",
+  "flowBoard.empty": "时间窗内没有跨会话消息。",
+  "flowBoard.emptyIssues": "时间窗内没有异常环节。",
+  "flowBoard.truncated": "事件超出单页上限，请缩小时间窗以查看更早的内容。",
+  "flowBoard.unavailable": "当前环境不支持消息流看板。",
+  "flowBoard.pendingReplyBadge": "欠回复",
+  "flowBoard.turnLabel": "执行中",
+  "flowBoard.spanNoText": "无文本输出",
+  "flowBoard.laneUser": "用户",
+  "flowBoard.laneMaster": "主智能体",
+  "flowBoard.laneSystem": "系统",
   // ---- 项目环境变量 / Project env vars（2026-12-03，specs/project-env-vars.md；
   //      同日用户裁决修订：弹窗改整页 + 表格状态优先，不预置表单）----
   "workspace.openProjectEnvVars": "环境变量",

@@ -13,6 +13,7 @@ import type {
   AppUsageSnapshot,
   StepvokeTaskTokenUsageResult,
   StepvokeSessionClearMessagesResult,
+  FlowBoardQueryResult,
 } from "@stepvoke/shared";
 import type { DynamicWorkflowMode } from "@stepvoke/shared";
 import type { StepvokeSessionCreationOrigin } from "@stepvoke/shared";
@@ -725,6 +726,17 @@ export interface IStepvokeAgentService {
   readSessionEvents(
     params: StepvokeAgentReadSessionEventsParams,
   ): Promise<StepvokeSessionEvent[]>;
+  /**
+   * 消息流看板只读聚合查询（2026-12-09，specs/message-flow-board.md §4.1）：窗口内跨会话
+   * 消息/工具调用/轮边界/台账欠回复记录 → 流事件。可选（旧 wire/测试 double 可缺席）。
+   */
+  queryFlowEvents?(params: {
+    workspacePath: string;
+    workspaceIdentity?: string;
+    fromMs?: number;
+    toMs?: number;
+    limit?: number;
+  }): Promise<FlowBoardQueryResult>;
   readWorkspacePresentation(
     params: StepvokeAgentReadWorkspacePresentationParams,
   ): Promise<StepvokeWorkspacePresentation>;

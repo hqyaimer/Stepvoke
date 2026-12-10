@@ -1,4 +1,5 @@
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import {
   isAuxiliarySessionKind,
   isUserReadonlySessionKind,
@@ -45,6 +46,12 @@ import {
   type TurnId,
   type UsageStorePort,
   type WorkspaceId,
+  type SessionFlowBoardEventRow,
+  type SessionFlowBoardMetaRow,
+  type SessionFlowBoardSessionRow,
+  type SessionFlowBoardWriteInput,
+  type SessionFlowScanResult,
+  type SessionStorePort,
 } from "@stepvoke/contracts";
 import {
   subagentRuntimeConfigSchema,
@@ -74,6 +81,7 @@ import {
   stepvokeSessionStopParamsSchema,
   stepvokeSessionSubscribeParamsSchema,
   stepvokeSessionSubagentsParamsSchema,
+  stepvokeFlowEventsQueryParamsSchema,
   stepvokeTaskTokenUsageParamsSchema,
   stepvokeUsageStatsParamsSchema,
   stepvokeWorkspaceGenerateTextParamsSchema,
@@ -95,6 +103,10 @@ import {
   type StepvokeSessionPersistence,
   type StepvokeWorkspaceRef,
   type StepvokeStateUpdatedNotification,
+  type FlowBoardEvent,
+  type FlowBoardSession,
+  type FlowLane,
+  type StepvokeFlowEventsQueryParams,
 } from "@stepvoke/shared";
 import {
   buildSessionSnapshot,
@@ -4503,4 +4515,943 @@ function emitStateUpdated(
     workspace: record.workspace,
   };
   context.notify({ method: "state.updated", params: notification });
+}
+
+// ============================================================
+// flowEvents/query（2026-12-09 消息流看板，specs/message-flow-board.md §4）
+// ============================================================
+// 记录式改判（2026-12-09 真机反馈，spec §2 裁决 9，取代同日"实时派生无独立存储"裁决）：
+// 首开全量构建落库（0027 建 flow_board 三表），后续打开直接读板 + 水位增量同步；
+// 派生规则带版本与迁移链，迁移不可表达时全量重建兜底（源数据=会话库本身，重建永远
+// 可行——这是"机制变化数据能迁移"的保底答案）。台账记录不入库，每次查询直读盘文件
+// （pending 记录即实时态，与 agent-contact 同目录族）。
+
+const FLOW_PENDING_REPLY_FILE = "pending-replies";
+
+interface FlowPendingReplyFileRecord {
+  id?: string;
+  requestId?: string;
+  debtorSessionId?: string;
+  debtorAgentId?: string;
+  requester?: {
+    kind?: string;
+    agentId?: string;
+    sessionId?: string;
+    displayName?: string;
+  };
+  status?: string;
+  origin?: string;
+  settledVia?: string;
+  createdAt?: number;
+  settledAt?: number;
+}
+
+/**
+ * 派生规则版本（spec §4.3）：源行 → 流事件的映射规则（泳道归属映射、事件字段形状、
+ * 轮执行条归并规则）演进时 +1。UI 侧连线/布局派生（buildFlowBoardLayout）不在版本内
+ * ——读板后每渲染重算，永远是当前代码，无需迁移。
+ *
+ * v2（2026-12-10 真机反馈）：①注入注解行（metadata.source 已知集合）不成节点不开轮；
+ * ②旧 ContactAgent 纯文本 output 正则提取 requestId/targetSessionId 双锚点；③轮执行条
+ * 带摘要（范围内最后一条有正文 assistant 行开头）。1→2 无增量迁移函数，走全量重建兜底
+ * （spec §4.3：迁移函数是优化项不是正确性前提）——这也是版本迁移机制的首次真机实战。
+ *
+ * v3（2026-12-10 真机反馈第二刀）：合成回复分类——接管/轮次失败/会话关闭/重启中断的
+ * 解除通知（agent-contact 固定模板前缀，伪装 sender=worker）标 `synthesized`，UI 画
+ * 红色虚线 synthetic 边（spec §3.3 / §8 场景 3），不冒充正常回复线。
+ *
+ * v4（2026-12-10 真机反馈第三刀）：①正则扩展通知形态 output（`Message … delivered to
+ * session … (notification-only)`，worker 回报 master 的锚点）；②无 systemStatus 投递行
+ * 重分类（同文本/同目标/60s 窗口 → agent_input，不再冒充用户泳道人声，回报请求线落点
+ * 得以命中）；③subagent 汇报取 `<summary>` 内文；④摘要上限 200→600（节点 CSS 截断，
+ * 悬浮读正文）。
+ *
+ * v5（2026-12-10 真机反馈第四刀）：工具调用消息行去重——发起方会话里 ContactAgent
+ * 调用行（systemStatus 带 requestId）与工具行同文本同刻成对出现（真机「为什么两条
+ * 一样的信息」），且同 requestId 会抢走锚定配对让请求线连到发送者自己的行；按
+ * (requestId, sessionId) 去掉消息行副本。
+ */
+const FLOW_BOARD_DERIVATION_VERSION = 5;
+
+/**
+ * 版本迁移链（spec §4.3）：账目版本低于当前时按序执行增量改写；链不可表达（跳版/无
+ * 迁移函数）时全量重建兜底。迁移函数是优化项不是正确性前提。
+ */
+interface FlowBoardDerivationMigration {
+  from: number;
+  migrate(input: {
+    events: SessionFlowBoardEventRow[];
+    sessions: SessionFlowBoardSessionRow[];
+  }): { events: SessionFlowBoardEventRow[]; sessions: SessionFlowBoardSessionRow[] };
+}
+
+const FLOW_BOARD_DERIVATION_MIGRATIONS: readonly FlowBoardDerivationMigration[] = [];
+
+/** 增量同步重叠窗（spec §4.2 步骤 3）：覆盖迟到落库行与时钟偏差；事件幂等键使重叠重扫无害。 */
+const FLOW_BOARD_SYNC_OVERLAP_MS = 5 * 60_000;
+
+/** 具备记录存储能力的 store（三方法与扫描同批缺席时走内存派生回落）。 */
+type FlowBoardRecordStore = Pick<
+  SessionStorePort,
+  "scanFlowEvents" | "readFlowBoardMeta" | "readFlowBoardSnapshot" | "writeFlowBoardSnapshot"
+> & {
+  scanFlowEvents: NonNullable<SessionStorePort["scanFlowEvents"]>;
+  readFlowBoardMeta: NonNullable<SessionStorePort["readFlowBoardMeta"]>;
+  readFlowBoardSnapshot: NonNullable<SessionStorePort["readFlowBoardSnapshot"]>;
+  writeFlowBoardSnapshot: NonNullable<SessionStorePort["writeFlowBoardSnapshot"]>;
+};
+
+/** 会话行 → 泳道归属（worker_identity 解析；master/触发器绑定会话归 master 泳道）。 */
+function flowLaneOfSessionRow(workerIdentity: string | null): FlowLane {
+  if (workerIdentity) {
+    try {
+      const parsed = JSON.parse(workerIdentity) as { workerId?: unknown; workerName?: unknown };
+      if (typeof parsed.workerId === "string" && parsed.workerId.length > 0) {
+        return {
+          kind: "worker",
+          id: parsed.workerId,
+          ...(typeof parsed.workerName === "string" && parsed.workerName.length > 0
+            ? { name: parsed.workerName }
+            : {}),
+        };
+      }
+    } catch {
+      // 病态身份归 master 泳道（读宽容）。
+    }
+  }
+  return { kind: "master" };
+}
+
+function flowLaneOfSender(
+  sender: string,
+  senderId: unknown,
+  senderName: unknown,
+): FlowLane | undefined {
+  if (sender === "master") return { kind: "master" };
+  if (sender === "worker") {
+    return {
+      kind: "worker",
+      ...(typeof senderId === "string" && senderId.length > 0 ? { id: senderId } : {}),
+      ...(typeof senderName === "string" && senderName.length > 0 ? { name: senderName } : {}),
+    };
+  }
+  // trigger/system/subagent 来源画在接收会话泳道（spec §3.2：触发器不单独设列）。
+  return undefined;
+}
+
+/**
+ * 运行时注入的上下文注解 source 集合（2026-12-10 真机反馈 + 真库 metadata.source 全集
+ * 取证）：environment/model/skills/date 等是会话装配与提醒注入，不是跨会话消息——
+ * 不成节点也不开轮，否则看板被样板文本淹没（「# Environment」「The TodoWrite tool
+ * hasn't…」刷屏）。denylist 而非 allowlist：未知 source 可能是真实输入，宁可多画
+ * 不误删；subagent_message（subagent 汇报进父会话）保留为节点。
+ */
+const FLOW_INJECTION_SOURCES = new Set([
+  "environment",
+  "model",
+  "agent_listing_delta",
+  "skills_listing",
+  "date",
+  "todo_reminder",
+  "silent_turn_reminder",
+  "background_task",
+  "read_truncation_notice",
+  "interrupt_marker",
+]);
+
+function isFlowInjectionRow(metadata: Record<string, unknown> | undefined): boolean {
+  const source = metadata?.source;
+  return typeof source === "string" && FLOW_INJECTION_SOURCES.has(source);
+}
+
+/**
+ * 合成回复模板前缀（agent-contact.port.ts 固定模板：接管 / 轮次失败 / 会话关闭 /
+ * 重启中断·含批量变体）。这些行伪装成 worker 发声（sender=worker，无 source 标记，
+ * 2026-12-10 真库取证），但不是真回复——按 spec §3.3「合成回复」分类标红画虚线，
+ * 不冒充正常回复线。
+ */
+const FLOW_SYNTH_REPLY_PREFIXES = [
+  "The counterpart (",
+  "The counterpart's session (",
+  "The application restarted while",
+] as const;
+
+function isFlowSynthReplyText(firstText: string | null): boolean {
+  if (!firstText) return false;
+  return FLOW_SYNTH_REPLY_PREFIXES.some((prefix) => firstText.startsWith(prefix));
+}
+
+/**
+ * 摘要截断（2026-12-10 真机反馈「应展示正文」放宽到 600）：节点内联显示由 CSS truncate
+ * 收敛为单行，title 悬浮可读到 600 字正文——截断只发生在展示层，数据层保留可读内容。
+ */
+function flowSummary(value: unknown, maxChars = 600): string {
+  if (typeof value !== "string") return "";
+  const collapsed = value.replace(/\s+/g, " ").trim();
+  return collapsed.length > maxChars ? `${collapsed.slice(0, maxChars)}…` : collapsed;
+}
+
+/**
+ * 可读正文提取（2026-12-10 真机反馈「<subagent-message> 没有可读性」）：subagent 汇报
+ * 注入行的首段是 XML 包装（`<subagent-message><agent-id>…</agent-type><summary>正文
+ * </summary>`），正则优先取 `<summary>` 内文；无包装文本原样返回。
+ */
+function flowReadableText(firstText: string | null): string | null {
+  if (!firstText) return null;
+  const match = /<summary>([\s\S]*?)<\/summary>/.exec(firstText);
+  return match ? match[1] : firstText;
+}
+
+function parseFlowToolOutput(data: Record<string, unknown>): Record<string, unknown> | undefined {
+  const state = data.state as Record<string, unknown> | undefined;
+  const output = state?.output;
+  if (typeof output !== "string" || output.length === 0) return undefined;
+  try {
+    const parsed = JSON.parse(output) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 旧版 ContactAgent 的 output 为纯文本（2026-12-10 真库取证：11-29 全部 27 次交换皆此
+ * 形态），两种动词形态：needReply 请求 `Request <id> delivered to session <sess>. ...`、
+ * 通知投递 `Message <id> delivered to session <sess> (notification-only). ...`（worker
+ * 回报 master 走后者——2026-12-10 取证，正则漏掉它则回报请求线永远没有落点）。JSON
+ * 解析失败时按形态提取双锚点；会话 id 后可能跟句点或空格括注，用 `[^\s.]+` 截取。
+ */
+function parseFlowContactTextAnchors(
+  data: Record<string, unknown>,
+): { requestId?: string; sessionId?: string; status?: string } | undefined {
+  const state = data.state as Record<string, unknown> | undefined;
+  const output = state?.output;
+  if (typeof output !== "string") return undefined;
+  const match = /^(?:Request|Message) (\S+) delivered to session ([^\s.]+)/.exec(output);
+  if (!match) return undefined;
+  // 纯文本形态只对应 delivered 结果（status 缺席 = 派生默认 delivered）。
+  return { requestId: match[1], sessionId: match[2] };
+}
+
+function flowToolInput(data: Record<string, unknown>): Record<string, unknown> {
+  const state = data.state as Record<string, unknown> | undefined;
+  const input = state?.input;
+  return input && typeof input === "object" && !Array.isArray(input)
+    ? (input as Record<string, unknown>)
+    : {};
+}
+
+/**
+ * 派生（纯函数，spec §4.2；全量构建与增量同步共用，内存回落路径同用）：扫描行 → 流
+ * 事件。每条事件带幂等键——user 行 `ev:m:<messageId>`、工具 part `ev:cp|itp:<partId>`、
+ * 轮执行条 `ev:span:<sessionId>:<startedAt>`——记录 upsert 靠它幂等。读宽容纪律
+ * （spec §4.5）在派生规则内实现：无 systemStatus 的旧行按会话泳道画未知来源输入，
+ * 不伪造归属。
+ */
+interface FlowBoardDerivedEntry {
+  id: string;
+  event: FlowBoardEvent;
+}
+
+function deriveFlowBoardEvents(scan: SessionFlowScanResult): {
+  entries: FlowBoardDerivedEntry[];
+  sessions: FlowBoardSession[];
+} {
+  // 会话 → 泳道归属快照（标题/身份）。
+  const laneBySession = new Map<string, FlowLane>();
+  const sessions: FlowBoardSession[] = [];
+  for (const row of scan.sessionRows) {
+    const lane = flowLaneOfSessionRow(row.workerIdentity);
+    laneBySession.set(row.id, lane);
+    sessions.push({ sessionId: row.id, title: row.title, lane });
+  }
+
+  const entries: FlowBoardDerivedEntry[] = [];
+
+  // 1) user 行 → 投递/回复/触发器/用户输入。
+  for (const row of scan.userRows) {
+    const metadata = row.data.metadata as Record<string, unknown> | undefined;
+    // 注入注解先行过滤（spec §4.5 去噪）：装配/提醒注入不成节点。
+    if (isFlowInjectionRow(metadata)) continue;
+    const systemStatus = metadata?.systemStatus as Record<string, unknown> | undefined;
+    const lane = laneBySession.get(row.sessionId) ?? { kind: "unknown" as const };
+    if (!systemStatus || typeof systemStatus !== "object") {
+      // 无 systemStatus：real_user（或旧数据真用户输入）→ 用户消息；其余（旧投递/插话
+      // 行，metadata.source = steer/subagent 等）按读宽容画「未知来源输入」——但归属
+      // 所在会话的泳道（它们本来就在该会话内），不自成一列（2026-12-09 真机首验修复：
+      // 106 条旧行曾独立成「?」列，泳道图被噪声列挤爆）。
+      const source = metadata?.source;
+      if (source === "real_user" || source === undefined) {
+        // source 缺席的旧 user 行按真实用户输入处理（上游惯例：user 行即用户输入；
+        // 系统注入的历史路径从 2026-11-18 起才带 systemStatus）。例外：合成回复模板
+        // 文本（接管/失败/重启解除，旧注入不带 systemStatus，2026-12-10 真库取证）——
+        // 不是用户发言，按合成回复画在会话泳道（红色异常态），不冒充 user_message。
+        if (isFlowSynthReplyText(row.firstText)) {
+          entries.push({
+            id: `ev:m:${row.messageId}`,
+            event: {
+              kind: "agent_input",
+              sessionId: row.sessionId,
+              at: row.atMs,
+              lane,
+              synthesized: true,
+              summary: flowSummary(flowReadableText(row.firstText)),
+            },
+          });
+        } else {
+          entries.push({
+            id: `ev:m:${row.messageId}`,
+            event: {
+              kind: "user_message",
+              sessionId: row.sessionId,
+              at: row.atMs,
+              summary: flowSummary(flowReadableText(row.firstText)),
+            },
+          });
+        }
+      } else {
+        entries.push({
+          id: `ev:m:${row.messageId}`,
+          event: {
+            kind: "agent_input",
+            sessionId: row.sessionId,
+            at: row.atMs,
+            lane,
+            summary: flowSummary(flowReadableText(row.firstText)),
+          },
+        });
+      }
+      continue;
+    }
+    const sender = typeof systemStatus.sender === "string" ? systemStatus.sender : "";
+    const senderLane = flowLaneOfSender(sender, systemStatus.senderId, systemStatus.senderName);
+    entries.push({
+      id: `ev:m:${row.messageId}`,
+      event: {
+        kind: "agent_input",
+        sessionId: row.sessionId,
+        at: row.atMs,
+        lane: senderLane ?? lane,
+        ...(typeof systemStatus.fromSessionId === "string"
+          ? { fromSessionId: systemStatus.fromSessionId }
+          : {}),
+        ...(typeof systemStatus.requestId === "string" ? { requestId: systemStatus.requestId } : {}),
+        ...(typeof systemStatus.replyToRequestId === "string"
+          ? { replyToRequestId: systemStatus.replyToRequestId }
+          : {}),
+        ...(typeof systemStatus.replyExpected === "boolean"
+          ? { replyExpected: systemStatus.replyExpected }
+          : {}),
+        ...(isFlowSynthReplyText(row.firstText) ? { synthesized: true } : {}),
+        ...(typeof systemStatus.triggerId === "string" ? { triggerId: systemStatus.triggerId } : {}),
+        ...(typeof systemStatus.viaDispatcherSessionId === "string"
+          ? { viaDispatcherSessionId: systemStatus.viaDispatcherSessionId }
+          : {}),
+        summary: flowSummary(flowReadableText(row.firstText)),
+      },
+    });
+  }
+
+  // 2) 工具 part → 连线起点（发起方泳道 = part 所在会话的泳道）。
+  for (const row of scan.toolPartRows) {
+    const lane = laneBySession.get(row.sessionId) ?? { kind: "unknown" as const };
+    const input = flowToolInput(row.data);
+    if (row.tool === "ContactAgent") {
+      const output = parseFlowToolOutput(row.data) ?? parseFlowContactTextAnchors(row.data);
+      const target = typeof input.target === "string" ? input.target : "";
+      entries.push({
+        id: `ev:cp:${row.partId}`,
+        event: {
+          kind: "contact_request",
+          sessionId: row.sessionId,
+          at: row.atMs,
+          lane,
+          requestId:
+            typeof output?.requestId === "string"
+              ? output.requestId
+              : typeof input.requestId === "string"
+                ? input.requestId
+                : // 锚点缺席的旧数据兜底 id 用 part id（一 message 多 tool part 不再撞号；
+                  // 真实 requestId 恒非 contact_* 前缀，不影响回复线配对）。
+                  `contact_${row.partId}`,
+          targetLane:
+            target === "master"
+              ? { kind: "master" }
+              : { kind: "worker", ...(target ? { id: target } : {}) },
+          ...(typeof output?.sessionId === "string" ? { targetSessionId: output.sessionId } : {}),
+          needReply: input.needReply !== false,
+          status:
+            output?.status === "failed"
+              ? "failed"
+              : output?.status === "replied"
+                ? "replied"
+                : output?.status === "timeout"
+                  ? "timeout"
+                  : output?.status === "already_settled"
+                    ? "already_settled"
+                    : "delivered",
+          summary: flowSummary(input.message),
+        },
+      });
+    } else if (row.tool === "InterruptAgent") {
+      const output = parseFlowToolOutput(row.data);
+      const targetSessionId = typeof input.sessionId === "string" ? input.sessionId : "";
+      if (!targetSessionId) continue;
+      entries.push({
+        id: `ev:itp:${row.partId}`,
+        event: {
+          kind: "interrupt",
+          sessionId: row.sessionId,
+          at: row.atMs,
+          lane,
+          targetSessionId,
+          ...(typeof input.reason === "string" && input.reason.length > 0
+            ? { reason: flowSummary(input.reason, 500) }
+            : {}),
+          status:
+            output?.status === "interrupted" ||
+            output?.status === "idle" ||
+            output?.status === "not_found" ||
+            output?.status === "rejected"
+              ? output.status
+              : "failed",
+          summary: flowSummary(input.reason ?? input.note),
+        },
+      });
+    }
+    // WaitReply 不单独出事件（spec §7 边界：轮内折叠，仅作回复线落点备选）。
+  }
+
+  // 3) 轮边界归并：每个会话按时间序，user 行开轮、assistant 行收尾。注入注解行不开轮
+  // （spec §4.5 去噪——装配注入不是新工作请求，否则一轮被拆成五六根神秘执行条）。
+  {
+    const assistantBySession = new Map<
+      string,
+      Array<{ atMs: number; finish: string | null; lastText: string | null }>
+    >();
+    for (const row of scan.assistantRows) {
+      let list = assistantBySession.get(row.sessionId);
+      if (!list) {
+        list = [];
+        assistantBySession.set(row.sessionId, list);
+      }
+      list.push({ atMs: row.atMs, finish: row.finish, lastText: row.lastText });
+    }
+    const userRowsBySession = new Map<string, Array<{ atMs: number; messageId: string }>>();
+    for (const row of scan.userRows) {
+      if (isFlowInjectionRow(row.data.metadata as Record<string, unknown> | undefined)) continue;
+      let list = userRowsBySession.get(row.sessionId);
+      if (!list) {
+        list = [];
+        userRowsBySession.set(row.sessionId, list);
+      }
+      list.push({ atMs: row.atMs, messageId: row.messageId });
+    }
+    for (const [sessionId, userRows] of userRowsBySession) {
+      const assistants = assistantBySession.get(sessionId) ?? [];
+      userRows.sort((a, b) => a.atMs - b.atMs);
+      for (let i = 0; i < userRows.length; i += 1) {
+        const startedAt = userRows[i].atMs;
+        const nextStart = i + 1 < userRows.length ? userRows[i + 1].atMs : Number.MAX_SAFE_INTEGER;
+        let endedAt: number | undefined;
+        let finish: string | null = null;
+        let summaryText: string | null = null;
+        for (const assistant of assistants) {
+          if (assistant.atMs < startedAt || assistant.atMs >= nextStart) continue;
+          endedAt = assistant.atMs;
+          finish = assistant.finish;
+          // 轮摘要 = 范围内最后一条有正文的 assistant 行开头（2026-12-10 真机反馈：
+          // 执行条要显示「最后一条有内容消息的开头文字」，这是识别轮内容的锚）。
+          if (assistant.lastText !== null && assistant.lastText.trim().length > 0) {
+            summaryText = assistant.lastText;
+          }
+        }
+        // 注入伪影执行条不落库（2026-12-10 真库取证：合成通知行 12ms 内伴随 assistant
+        // 行，产生 0s 无正文条——不是真实工作轮）。有正文的 <1s 轮（真实瞬时回复）保留。
+        if (endedAt !== undefined && endedAt - startedAt < 1000 && summaryText === null) {
+          continue;
+        }
+        entries.push({
+          id: `ev:span:${sessionId}:${startedAt}`,
+          event: {
+            kind: "turn_span",
+            sessionId,
+            at: startedAt,
+            ...(endedAt !== undefined ? { endedAt } : {}),
+            ...(summaryText !== null ? { summary: flowSummary(summaryText) } : {}),
+            ...(finish === "error" ? { outcome: "error" as const } : {}),
+          },
+        });
+      }
+    }
+  }
+
+  // 工具调用消息行去重（2026-12-10 真机反馈「为什么两条一样的信息」）：发起方会话里
+  // ContactAgent 工具调用的消息行（systemStatus 带 requestId）与工具行（contact_request）
+  // 同文本、同刻、同泳道成对出现——消息行由工具行代表，按 (requestId, sessionId) 去掉
+  // 消息行副本。不删的话它还会抢走锚定配对（requestId 同值），让请求线连到发送者自己的
+  // 行而不是真正送达的投递行。
+  {
+    const requestIdsBySession = new Set<string>();
+    for (const entry of entries) {
+      if (entry.event.kind !== "contact_request") continue;
+      requestIdsBySession.add(`${entry.event.sessionId}:${entry.event.requestId}`);
+    }
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const event = entries[i].event;
+      if (event.kind !== "agent_input" || !event.requestId) continue;
+      if (requestIdsBySession.has(`${event.sessionId}:${event.requestId}`)) {
+        entries.splice(i, 1);
+      }
+    }
+  }
+
+  // 旧数据投递行重分类（2026-12-10 真库取证）：跨会话投递行不带 systemStatus，曾被按
+  // "真实用户输入"画进用户泳道（worker 回报 master 时，user 列冒出同文本的假人声）。
+  // 与 contact_request 同文本、同目标会话、60s 窗口内的 user 行就是投递本身——按会话
+  // 泳道画 agent_input（不冒充用户发言），同时让请求推断线的落点（须为 agent_input）
+  // 得以命中——这是 worker 回报连线缺失的另一半根因（正则漏 Message 形态是前一半）。
+  {
+    const requestsByTarget = new Map<string, FlowBoardEvent[]>();
+    for (const entry of entries) {
+      if (entry.event.kind !== "contact_request" || !entry.event.targetSessionId) continue;
+      let list = requestsByTarget.get(entry.event.targetSessionId);
+      if (!list) {
+        list = [];
+        requestsByTarget.set(entry.event.targetSessionId, list);
+      }
+      list.push(entry.event);
+    }
+    for (const entry of entries) {
+      if (entry.event.kind !== "user_message") continue;
+      // 收敛成局部常量：闭包回调里 TS 不保留「可变属性链」的收窄（entry.event 会在
+      // 本循环体内被重赋值）。
+      const userEvent = entry.event;
+      const candidates = requestsByTarget.get(userEvent.sessionId);
+      if (!candidates) continue;
+      const matched = candidates.find(
+        (request) =>
+          request.kind === "contact_request" &&
+          request.at <= userEvent.at &&
+          userEvent.at - request.at < 60_000 &&
+          request.summary === userEvent.summary,
+      );
+      if (!matched) continue;
+      entry.event = {
+        kind: "agent_input",
+        sessionId: userEvent.sessionId,
+        at: userEvent.at,
+        lane: laneBySession.get(userEvent.sessionId) ?? { kind: "unknown" as const },
+        summary: userEvent.summary,
+      };
+    }
+  }
+
+  return { entries, sessions };
+}
+
+/** 扫描行集的最大时间（水位前推锚点；三段行都参与——轮收尾也可能推进水位）。 */
+function flowScanMaxAt(scan: SessionFlowScanResult): number | undefined {
+  let max: number | undefined;
+  for (const row of scan.userRows) max = max === undefined ? row.atMs : Math.max(max, row.atMs);
+  for (const row of scan.assistantRows)
+    max = max === undefined ? row.atMs : Math.max(max, row.atMs);
+  for (const row of scan.toolPartRows)
+    max = max === undefined ? row.atMs : Math.max(max, row.atMs);
+  return max;
+}
+
+/** 合并增量扫描与触及会话全历史重扫（幂等键去重；会话快照取重扫结果）。 */
+function mergeFlowScans(
+  delta: SessionFlowScanResult,
+  full: SessionFlowScanResult,
+): SessionFlowScanResult {
+  const userRows = new Map(delta.userRows.map((row) => [row.messageId, row]));
+  for (const row of full.userRows) userRows.set(row.messageId, row);
+  const assistantKey = (row: { sessionId: string; atMs: number; finish: string | null }) =>
+    `${row.sessionId}:${row.atMs}:${row.finish ?? ""}`;
+  const assistantRows = new Map(delta.assistantRows.map((row) => [assistantKey(row), row]));
+  for (const row of full.assistantRows) assistantRows.set(assistantKey(row), row);
+  const toolPartRows = new Map(delta.toolPartRows.map((row) => [row.partId, row]));
+  for (const row of full.toolPartRows) toolPartRows.set(row.partId, row);
+  return {
+    userRows: [...userRows.values()],
+    assistantRows: [...assistantRows.values()],
+    toolPartRows: [...toolPartRows.values()],
+    sessionRows: full.sessionRows.length > 0 ? full.sessionRows : delta.sessionRows,
+  };
+}
+
+function flowEventToRow(entry: FlowBoardDerivedEntry): SessionFlowBoardEventRow {
+  return {
+    id: entry.id,
+    kind: entry.event.kind,
+    sessionId: entry.event.sessionId,
+    atMs: entry.event.at,
+    payloadJson: JSON.stringify(entry.event),
+  };
+}
+
+function flowSessionToRow(session: FlowBoardSession): SessionFlowBoardSessionRow {
+  return {
+    sessionId: session.sessionId,
+    title: session.title,
+    laneJson: JSON.stringify(session.lane),
+  };
+}
+
+/**
+ * 版本迁移（spec §4.3）：账目版本低于当前时按序执行迁移链，改写存量记录（整段重写
+ * ——迁移函数输出全量替换集，rebuild 写入免删行语义）；链断裂或跳版返回 false，调用
+ * 方走全量重建兜底。
+ */
+async function applyFlowBoardDerivationMigrations(
+  store: FlowBoardRecordStore,
+  workspacePath: string,
+  meta: SessionFlowBoardMetaRow,
+): Promise<boolean> {
+  const snapshot = await store.readFlowBoardSnapshot({ directory: workspacePath });
+  let version = meta.derivationVersion;
+  let events = snapshot.events;
+  let sessions = snapshot.sessions;
+  for (const migration of FLOW_BOARD_DERIVATION_MIGRATIONS) {
+    if (migration.from !== version) return false;
+    const migrated = migration.migrate({ events, sessions });
+    events = migrated.events;
+    sessions = migrated.sessions;
+    version += 1;
+  }
+  if (version !== FLOW_BOARD_DERIVATION_VERSION) return false;
+  await store.writeFlowBoardSnapshot({
+    directory: workspacePath,
+    derivationVersion: version,
+    rebuild: true,
+    watermarkMs: meta.watermarkMs,
+    events,
+    sessions,
+  });
+  return true;
+}
+
+/** 同 workspace 同步串行化（轮询 + 手动刷新可能并发；写是事务性的，锁只为免重复构建）。 */
+const flowBoardSyncQueues = new Map<string, Promise<unknown>>();
+
+function withFlowBoardSyncLock<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = flowBoardSyncQueues.get(key) ?? Promise.resolve();
+  const next = previous.then(task, task);
+  flowBoardSyncQueues.set(key, next);
+  return next;
+}
+
+/**
+ * 记录同步（spec §4.2）：按账目状态走全量构建（首开 / 版本迁移兜底 / 降级运行）或
+ * 水位增量同步（触及会话全历史重扫重算轮执行条）。扫描零会话不落账目——目录形态
+ * 落空与新项目不可区分，宁可每次重扫也不把空结果缓存死（防投毒）。
+ */
+async function syncFlowBoardRecords(
+  context: StepvokeProtocolAgentServerContext,
+  store: FlowBoardRecordStore,
+  workspacePath: string,
+): Promise<void> {
+  const meta = await store.readFlowBoardMeta(workspacePath);
+  if (meta && meta.derivationVersion === FLOW_BOARD_DERIVATION_VERSION) {
+    // 增量同步：水位 - 重叠窗扫描新行；触及会话全历史重扫（轮执行条边界需全会话语境）。
+    const delta = await store.scanFlowEvents({
+      directory: workspacePath,
+      fromMs: Math.max(0, meta.watermarkMs - FLOW_BOARD_SYNC_OVERLAP_MS),
+      taskTypes: TASK_LIST_SESSION_TYPES,
+    });
+    // 重叠窗内的旧行（at ≤ 水位）是幂等重扫，不代表新数据——只有出现**越过水位**的
+    // 行才推进水位并写板（2026-12-09 真机修正：重叠行每次都产出事件，原「entries
+    // 非空即写」判定导致每个轮询都做一次无谓 upsert 事务）。
+    const deltaMaxAt = flowScanMaxAt(delta);
+    const hasNewRows = deltaMaxAt !== undefined && deltaMaxAt > meta.watermarkMs;
+    context.logger?.warn("Flow board delta sync summary", {
+      event: "flow_board.scan",
+      module: "bootstrap.stepvoke_protocol",
+      workspacePath,
+      mode: "delta",
+      sessions: delta.sessionRows.length,
+      userRows: delta.userRows.length,
+      assistantRows: delta.assistantRows.length,
+      toolParts: delta.toolPartRows.length,
+      watermarkMs: meta.watermarkMs,
+      hasNewRows,
+    });
+    if (!hasNewRows) return;
+    const touched = new Set<string>();
+    for (const row of delta.userRows) touched.add(row.sessionId);
+    for (const row of delta.toolPartRows) touched.add(row.sessionId);
+    for (const row of delta.assistantRows) touched.add(row.sessionId);
+    let scan = delta;
+    if (touched.size > 0) {
+      const full = await store.scanFlowEvents({
+        directory: workspacePath,
+        sessionIds: [...touched],
+        taskTypes: TASK_LIST_SESSION_TYPES,
+      });
+      scan = mergeFlowScans(delta, full);
+    }
+    const derived = deriveFlowBoardEvents(scan);
+    const watermarkMs = Math.max(meta.watermarkMs, flowScanMaxAt(scan) ?? 0);
+    await store.writeFlowBoardSnapshot({
+      directory: workspacePath,
+      derivationVersion: FLOW_BOARD_DERIVATION_VERSION,
+      rebuild: false,
+      watermarkMs,
+      events: derived.entries.map(flowEventToRow),
+      sessions: derived.sessions.map(flowSessionToRow),
+    });
+    return;
+  }
+  if (
+    meta &&
+    meta.derivationVersion < FLOW_BOARD_DERIVATION_VERSION &&
+    (await applyFlowBoardDerivationMigrations(store, workspacePath, meta))
+  ) {
+    return;
+  }
+  // 全量构建：首开 / 迁移链不可表达（重建兜底）/ 降级运行（新数据旧代码）。
+  const scan = await store.scanFlowEvents({
+    directory: workspacePath,
+    taskTypes: TASK_LIST_SESSION_TYPES,
+  });
+  // 真机空窗诊断（2026-12-09）：同步每次都打行计数，覆盖全部返回路径。
+  context.logger?.warn("Flow board scan summary", {
+    event: "flow_board.scan",
+    module: "bootstrap.stepvoke_protocol",
+    workspacePath,
+    mode: meta ? "rebuild_version" : "build",
+    directory: [
+      workspacePath,
+      workspacePath.includes("\\")
+        ? workspacePath.replaceAll("\\", "/")
+        : workspacePath.replaceAll("/", "\\"),
+    ],
+    sessions: scan.sessionRows.length,
+    userRows: scan.userRows.length,
+    assistantRows: scan.assistantRows.length,
+    toolParts: scan.toolPartRows.length,
+  });
+  if (scan.sessionRows.length === 0) {
+    // 扫描零会话 = directory 过滤形态落空或 workspace 传错——形态已随上条日志给出。
+    // 不落账目：空结果缓存死会让后续修复（路径形态变化/首批会话出现）全部失明。
+    context.logger?.warn("Flow board scan matched no sessions (path-form diagnostics)", {
+      event: "flow_board.scan_empty",
+      module: "bootstrap.stepvoke_protocol",
+      workspacePath,
+    });
+    return;
+  }
+  const derived = deriveFlowBoardEvents(scan);
+  await store.writeFlowBoardSnapshot({
+    directory: workspacePath,
+    derivationVersion: FLOW_BOARD_DERIVATION_VERSION,
+    rebuild: true,
+    watermarkMs: flowScanMaxAt(scan) ?? 0,
+    events: derived.entries.map(flowEventToRow),
+    sessions: derived.sessions.map(flowSessionToRow),
+  });
+}
+
+/**
+ * 待回复台账（spec §4.1 原裁决保留）：不入库，查询时直读盘文件——台账本身即实时态。
+ * pending 全给（在途即异常），终态按时间窗过滤。
+ */
+function readPendingReplyEvents(
+  context: StepvokeProtocolAgentServerContext,
+  workspacePath: string,
+  window: { fromMs?: number; toMs?: number },
+): FlowBoardEvent[] {
+  const cliStorageRoot = context.deps.cliStorageRoot?.trim();
+  if (!cliStorageRoot) return [];
+  const file = join(
+    cliStorageRoot,
+    FLOW_PENDING_REPLY_FILE,
+    `${projectIdFromDirectory(workspacePath)}.json`,
+  );
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as {
+      records?: FlowPendingReplyFileRecord[];
+    };
+    const events: FlowBoardEvent[] = [];
+    for (const record of parsed.records ?? []) {
+      if (typeof record.requestId !== "string" || typeof record.debtorSessionId !== "string") {
+        continue;
+      }
+      const requesterLane =
+        record.requester?.kind === "master"
+          ? { kind: "master" as const }
+          : record.requester?.kind === "worker"
+            ? {
+                kind: "worker" as const,
+                ...(record.requester.agentId ? { id: record.requester.agentId } : {}),
+                ...(record.requester.displayName ? { name: record.requester.displayName } : {}),
+              }
+            : undefined;
+      const inWindow =
+        record.status === "pending" ||
+        (record.settledAt !== undefined &&
+          (window.fromMs === undefined || record.settledAt >= window.fromMs) &&
+          (window.toMs === undefined || record.settledAt < window.toMs));
+      if (!inWindow) continue;
+      events.push({
+        kind: "pending_reply",
+        // 台账锚在欠回复方会话（请求处理侧）；requester 信息供连线。
+        sessionId: record.debtorSessionId,
+        at: record.createdAt ?? Date.now(),
+        requestId: record.requestId,
+        debtorSessionId: record.debtorSessionId,
+        ...(record.requester?.sessionId
+          ? { requesterSessionId: record.requester.sessionId }
+          : {}),
+        ...(requesterLane ? { requesterLane } : {}),
+        status:
+          record.status === "declined" ? "declined" : record.status === "resolved" ? "resolved" : "pending",
+        ...(record.origin === "takeover" ||
+        record.origin === "turn_failed" ||
+        record.origin === "session_closed" ||
+        record.origin === "restart"
+          ? { origin: record.origin }
+          : {}),
+        ...(record.settledVia === "auto_reply" ||
+        record.settledVia === "contact_reply" ||
+        record.settledVia === "tool" ||
+        record.settledVia === "system_session_closed" ||
+        record.settledVia === "system_expired" ||
+        record.settledVia === "system_overflow"
+          ? { settledVia: record.settledVia }
+          : {}),
+        ...(typeof record.createdAt === "number" ? { createdAt: record.createdAt } : { createdAt: Date.now() }),
+        ...(typeof record.settledAt === "number" ? { settledAt: record.settledAt } : {}),
+      });
+    }
+    return events;
+  } catch {
+    // 无台账文件（首次运行）或读失败：跳过，不影响其余事件（fail-safe 同台账纪律）。
+    return [];
+  }
+}
+
+/**
+ * 内存派生回落：store 只具备扫描能力（测试 double / 未升级实现）时保持改判前行为
+ * ——每次查询实时全量派生，不落任何记录。
+ */
+async function legacyInMemoryQueryFlowEvents(
+  context: StepvokeProtocolAgentServerContext,
+  scanFlowEvents: NonNullable<SessionStorePort["scanFlowEvents"]>,
+  params: StepvokeFlowEventsQueryParams,
+) {
+  const workspacePath = params.workspace.workspacePath;
+  const scan = await scanFlowEvents({
+    directory: workspacePath,
+    ...(params.fromMs !== undefined ? { fromMs: params.fromMs } : {}),
+    ...(params.toMs !== undefined ? { toMs: params.toMs } : {}),
+    taskTypes: TASK_LIST_SESSION_TYPES,
+  });
+  context.logger?.warn("Flow board scan summary (legacy in-memory derivation)", {
+    event: "flow_board.scan",
+    module: "bootstrap.stepvoke_protocol",
+    workspacePath,
+    mode: "legacy",
+    sessions: scan.sessionRows.length,
+    userRows: scan.userRows.length,
+    assistantRows: scan.assistantRows.length,
+    toolParts: scan.toolPartRows.length,
+  });
+  const derived = deriveFlowBoardEvents(scan);
+  const events = derived.entries.map((entry) => entry.event);
+  events.push(...readPendingReplyEvents(context, workspacePath, params));
+  events.sort((a, b) => a.at - b.at || a.sessionId.localeCompare(b.sessionId));
+  const limit = params.limit ?? 500;
+  const truncated = events.length > limit;
+  return {
+    events: truncated ? events.slice(0, limit) : events,
+    sessions: derived.sessions,
+    hasMore: truncated,
+    ...(params.fromMs !== undefined ? { windowFromMs: params.fromMs } : {}),
+    ...(params.toMs !== undefined ? { windowToMs: params.toMs } : {}),
+  };
+}
+
+/**
+ * flowEvents/query handler：先同步派生记录（首开构建 / 版本迁移 / 增量同步），再读板
+ * 组装窗口结果。一次窗口读板全量 + limit 截断（hasMore=截断提示——诚实提示缩窗比假
+ * 分页可靠；spec §10 游标续读后置）。
+ */
+export async function queryFlowEvents(
+  context: StepvokeProtocolAgentServerContext,
+  rawParams: unknown,
+) {
+  const params = parseParams(stepvokeFlowEventsQueryParamsSchema, rawParams ?? {});
+  const store = context.deps.sessionStore;
+  const emptyWindow = {
+    ...(params.fromMs !== undefined ? { windowFromMs: params.fromMs } : {}),
+    ...(params.toMs !== undefined ? { windowToMs: params.toMs } : {}),
+  };
+  if (!store?.scanFlowEvents) {
+    // 旧宿主/只读实现缺席：诚实返回空窗（看板显示无数据），不给假数据。
+    return { events: [], sessions: [], hasMore: false, ...emptyWindow };
+  }
+  const workspacePath = params.workspace.workspacePath;
+  if (!store.readFlowBoardMeta || !store.readFlowBoardSnapshot || !store.writeFlowBoardSnapshot) {
+    return legacyInMemoryQueryFlowEvents(context, store.scanFlowEvents, params);
+  }
+  const recordStore = store as FlowBoardRecordStore;
+  try {
+    await withFlowBoardSyncLock(workspacePath, () =>
+      syncFlowBoardRecords(context, recordStore, workspacePath),
+    );
+  } catch (error) {
+    const boardReadable = await recordStore.readFlowBoardMeta(workspacePath).catch(() => null);
+    if (!boardReadable) {
+      // 无板可读（首开构建失败）：错误上抛让 UI 显示错误态，不给假空窗。
+      throw error;
+    }
+    // 已有板：同步失败降级读现有记录（陈旧但可用），错误留日志。
+    context.logger?.warn("Flow board sync failed; serving existing board", {
+      event: "flow_board.sync_failed",
+      module: "bootstrap.stepvoke_protocol",
+      workspacePath,
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+  }
+  const snapshot = await recordStore.readFlowBoardSnapshot({
+    directory: workspacePath,
+    ...(params.fromMs !== undefined ? { fromMs: params.fromMs } : {}),
+    ...(params.toMs !== undefined ? { toMs: params.toMs } : {}),
+  });
+  const events: FlowBoardEvent[] = [];
+  for (const row of snapshot.events) {
+    try {
+      events.push(JSON.parse(row.payloadJson) as FlowBoardEvent);
+    } catch {
+      // 病态行跳过（读宽容，不伪造）。
+    }
+  }
+  const sessions: FlowBoardSession[] = [];
+  for (const row of snapshot.sessions) {
+    try {
+      sessions.push({
+        sessionId: row.sessionId,
+        title: row.title ?? "",
+        lane: JSON.parse(row.laneJson) as FlowLane,
+      });
+    } catch {
+      // 病态行跳过（读宽容）。
+    }
+  }
+  // 台账不入库（spec §4.1 原裁决保留），查询时直读合并。
+  events.push(...readPendingReplyEvents(context, workspacePath, params));
+  events.sort((a, b) => a.at - b.at || a.sessionId.localeCompare(b.sessionId));
+  const limit = params.limit ?? 500;
+  const truncated = events.length > limit;
+  return {
+    events: truncated ? events.slice(0, limit) : events,
+    sessions,
+    hasMore: truncated,
+    ...emptyWindow,
+  };
 }

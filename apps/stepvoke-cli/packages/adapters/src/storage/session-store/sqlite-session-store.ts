@@ -47,6 +47,11 @@ import type {
   SessionInputDelivery,
   SessionInputRecord,
   SessionInputStatus,
+  SessionFlowScanInput,
+  SessionFlowScanResult,
+  SessionFlowBoardMetaRow,
+  SessionFlowBoardSnapshot,
+  SessionFlowBoardWriteInput,
   SessionTaskLinkRecord,
   SessionRevert,
   SessionStorePort,
@@ -102,6 +107,8 @@ import * as scriptWorkflowRunRepository from "./repositories/script-workflow-run
 import * as sessionEntryRepository from "./repositories/session-entries.js";
 import * as sessionInputRepository from "./repositories/session-inputs.js";
 import * as sessionRepository from "./repositories/sessions.js";
+import { scanFlowEvents as scanFlowEventsRepository } from "./repositories/flow-events.js";
+import * as flowBoardRepository from "./repositories/flow-board.js";
 import * as todoRepository from "./repositories/todos.js";
 import * as usageRepository from "./repositories/usage.js";
 
@@ -612,6 +619,9 @@ export class SqliteSessionStore
   async softDeleteSession(sessionID: SessionId, timeDeleted = Date.now()): Promise<void> {
     this.throwBeforeWrite();
     sessionRepository.softDeleteSession(this.db, sessionID, timeDeleted);
+    // 看板派生记录清理挂钩（2026-12-09 记录式改判，specs/message-flow-board.md §4.4）：
+    // 软删标记会话快照，读板过滤其事件；与源扫描的 time_deleted is null 口径对齐。
+    flowBoardRepository.markFlowBoardSessionsDeleted(this.db, [sessionID]);
   }
 
   async listOwnedSessionTrees(sessionIDs: SessionId[]): Promise<Map<SessionId, SessionId[]>> {
@@ -625,6 +635,9 @@ export class SqliteSessionStore
   async purgeSessions(sessionIDs: SessionId[]): Promise<void> {
     this.throwBeforeWrite();
     sessionRepository.purgeSessions(this.db, sessionIDs);
+    // 看板派生记录清理挂钩（spec §4.4）：源行已级联删除，清快照与事件防鬼影。
+    // purgeSessions 仓储自带事务，这里独立收尾（派生记录失败无害、可重建，不回滚源删除）。
+    flowBoardRepository.deleteFlowBoardSessions(this.db, sessionIDs);
   }
 
   async getSession(sessionID: SessionId): Promise<SessionInfo | null> {
@@ -633,6 +646,31 @@ export class SqliteSessionStore
 
   async listSessions(input: ListSessionsInput = {}): Promise<SessionInfo[]> {
     return sessionRepository.listSessions(this.db, input);
+  }
+
+  // 消息流看板只读聚合扫描（2026-12-09，specs/message-flow-board.md §4.2）：纯读，
+  // 不走 throwBeforeWrite 写守卫（读视图对只读实例同样合法）。
+  async scanFlowEvents(input: SessionFlowScanInput): Promise<SessionFlowScanResult> {
+    return scanFlowEventsRepository(this.db, input);
+  }
+
+  // 看板派生记录存储（2026-12-09 记录式改判，§4）：账目读纯读；写走 throwBeforeWrite
+  // 与其余写路径同一故障注入面。
+  async readFlowBoardMeta(directory: string): Promise<SessionFlowBoardMetaRow | null> {
+    return flowBoardRepository.readFlowBoardMeta(this.db, directory);
+  }
+
+  async readFlowBoardSnapshot(input: {
+    directory: string;
+    fromMs?: number;
+    toMs?: number;
+  }): Promise<SessionFlowBoardSnapshot> {
+    return flowBoardRepository.readFlowBoardSnapshot(this.db, input);
+  }
+
+  async writeFlowBoardSnapshot(input: SessionFlowBoardWriteInput): Promise<void> {
+    this.throwBeforeWrite();
+    return flowBoardRepository.writeFlowBoardSnapshot(this.db, input);
   }
 
   async claimLegacySessionWorkspace(input: ClaimLegacySessionWorkspaceInput): Promise<number> {
@@ -669,7 +707,11 @@ export class SqliteSessionStore
     sessionID: SessionId;
   }): Promise<{ clearedMessages: number }> {
     this.throwBeforeWrite();
-    return messageRepository.clearSessionMessages(this.db, input);
+    const result = await messageRepository.clearSessionMessages(this.db, input);
+    // 看板派生记录清理挂钩（spec §4.4）：清空会话后事件不留鬼影；泳道快照保留，
+    // 后续新轮照常入板。
+    flowBoardRepository.clearFlowBoardSessionEvents(this.db, input.sessionID);
+    return result;
   }
 
   async savePart(

@@ -71,6 +71,14 @@ const WEB_REMOTE_REPLAYABLE_ALLOWED_CHANNELS = new Set<string>([
   ServiceChannels.Feedback,
   ServiceChannels.PromptAttachmentTransfer,
   ServiceChannels.OffPeakTask,
+  // 运营面板 / 项目环境变量 / 触发器引擎（2026-12-08 用户裁决「两个都补上」，P3 第三十七批）：
+  // 远控 shell 放开「运营面板」「环境变量」两个整页主视图，数据面走这三条业务通道。
+  // 与已放行的 File/Terminal/Credential 同权限级（配对码/账号鉴权后的用户自有数据面），
+  // 不属于 58-60 行排除的同步类通道；TriggerEngine 同时让远控侧栏触发器文件夹恢复显示
+  // （此前快照通道超时导致文件夹不显示），完整服务面（UI 启停/删除）与桌面一致。
+  ServiceChannels.OpsPanel,
+  ServiceChannels.ProjectEnv,
+  ServiceChannels.TriggerEngine,
 ]);
 
 const WEB_REMOTE_REPLAYABLE_EXPOSURE_POLICY: ServiceExposurePolicy = {

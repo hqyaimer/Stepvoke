@@ -1030,4 +1030,51 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     },
     sql: WORKER_SESSION_IDENTITY_MIGRATION_SQL,
   },
+  {
+    // 消息流看板派生记录（2026-12-09 记录式改判，specs/message-flow-board.md §4）：首开
+    // 全量构建落库、后续读板 + 水位增量同步。三张表都是纯派生物——事实源永远是会话库
+    // 本身，任何时刻可整段删除重建（derivation_version 升版即触发迁移链或重建兜底），
+    // 所以这里刻意不加外键/级联：会话行的生死由仓储的清理挂钩（softDelete/purge/clear）
+    // 显式同步，孤儿行无害且可重建。
+    appVersion: "0.16.9",
+    id: "0027_flow_board_records",
+    touchedTables: ["flow_board_workspace", "flow_board_session", "flow_board_event"],
+    sql: `
+      create table if not exists flow_board_workspace (
+        directory_key text primary key,
+        directory text not null,
+        derivation_version integer not null,
+        watermark_ms integer not null default 0,
+        built_at_ms integer not null,
+        updated_at_ms integer not null
+      );
+
+      create table if not exists flow_board_session (
+        directory_key text not null,
+        session_id text not null,
+        title text,
+        lane_json text not null,
+        deleted integer not null default 0 check(deleted in (0, 1)),
+        time_updated_ms integer not null,
+        primary key (directory_key, session_id)
+      );
+
+      create table if not exists flow_board_event (
+        directory_key text not null,
+        event_id text not null,
+        kind text not null,
+        session_id text not null,
+        at_ms integer not null,
+        payload_json text not null,
+        time_updated_ms integer not null,
+        primary key (directory_key, event_id)
+      );
+
+      create index if not exists flow_board_event_directory_at_idx
+        on flow_board_event(directory_key, at_ms);
+
+      create index if not exists flow_board_event_directory_session_idx
+        on flow_board_event(directory_key, session_id);
+    `,
+  },
 ];

@@ -53,6 +53,8 @@ export function WorkspaceHeader({
   localWorkspacePath,
   projectName,
   activeTaskTitle,
+  /** 整页主视图（看板/运营面板/环境变量）：保留页头栏但不显示会话标题（2026-12-10）。 */
+  hideTaskTitle = false,
   activeTaskChangeSummary,
   hasUpdateReady,
   activeTaskId,
@@ -100,6 +102,7 @@ export function WorkspaceHeader({
   localWorkspacePath?: string;
   projectName: string;
   activeTaskTitle: string;
+  hideTaskTitle?: boolean;
   activeTaskChangeSummary?: StepvokeTaskChangeSummary | null;
   hasUpdateReady: boolean;
   activeTaskId: string | null;
@@ -193,6 +196,7 @@ export function WorkspaceHeader({
             localWorkspacePath={localWorkspacePath}
             projectName={projectName}
             activeTaskTitle={activeTaskTitle}
+            hideTaskTitle={hideTaskTitle}
             activeTaskChangeSummary={activeTaskChangeSummary}
             activeTaskId={activeTaskId}
             activeTraceId={activeTraceId}
