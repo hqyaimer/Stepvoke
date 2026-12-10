@@ -15,6 +15,7 @@ import {
   stepvokeTriggerRuntimeOpenLoginResultSchema,
   stepvokeTriggerRuntimeRouteEventsParamsSchema,
   stepvokeTriggerRuntimeRouteEventsResultSchema,
+  resolveWorkspaceKey,
 } from "@stepvoke/shared";
 import {
   protocolTraceFromTraceContext,
@@ -53,6 +54,12 @@ export function createProtocolTriggerRuntimePort(
                   workspacePath: record.workspace.workspacePath,
                   ...(workspaceIdentity ? { workspaceIdentity } : {}),
                   ...(remoteSessionId ? { remoteSessionId } : {}),
+                  // strict ref 必填 workspaceKey（2026-12-10 补）：此前缺该字段，带身份/
+                  // 远端标记的会话触发的安装/路由/登录请求会被 schema 拒绝。
+                  workspaceKey: resolveWorkspaceKey({
+                    workspacePath: record.workspace.workspacePath,
+                    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                  }),
                 },
               }
             : {}),
@@ -78,6 +85,12 @@ export function createProtocolTriggerRuntimePort(
                   workspacePath: record.workspace.workspacePath,
                   ...(workspaceIdentity ? { workspaceIdentity } : {}),
                   ...(remoteSessionId ? { remoteSessionId } : {}),
+                  // strict ref 必填 workspaceKey（2026-12-10 补）：此前缺该字段，带身份/
+                  // 远端标记的会话触发的安装/路由/登录请求会被 schema 拒绝。
+                  workspaceKey: resolveWorkspaceKey({
+                    workspacePath: record.workspace.workspacePath,
+                    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                  }),
                 },
               }
             : {}),
@@ -103,6 +116,12 @@ export function createProtocolTriggerRuntimePort(
                   workspacePath: record.workspace.workspacePath,
                   ...(workspaceIdentity ? { workspaceIdentity } : {}),
                   ...(remoteSessionId ? { remoteSessionId } : {}),
+                  // strict ref 必填 workspaceKey（2026-12-10 补）：此前缺该字段，带身份/
+                  // 远端标记的会话触发的安装/路由/登录请求会被 schema 拒绝。
+                  workspaceKey: resolveWorkspaceKey({
+                    workspacePath: record.workspace.workspacePath,
+                    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                  }),
                 },
               }
             : {}),

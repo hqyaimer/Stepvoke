@@ -540,6 +540,9 @@ async function executeToolCallImpl(
         triggerRuntimePort: deps.triggerRuntimePort,
         // 需求/审批/反馈面板端口（2026-11-24 MVP）：ManageOpsPanel 依赖，漏转发同上。
         opsPanelRuntimePort: deps.opsPanelRuntimePort,
+        // 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：ManageProjectEnv
+        // 依赖，漏转发同上（2026-12-10 修复：类型加了字段但三处转发全漏）。
+        projectEnvRuntimePort: deps.projectEnvRuntimePort,
         workflowSubmitPort: deps.workflowSubmitPort,
         workflowEscalatePort: deps.workflowEscalatePort,
         artifactStore: deps.artifactStore,

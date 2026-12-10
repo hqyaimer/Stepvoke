@@ -30,6 +30,7 @@ import {
   stepvokeOpsPanelProgressViewResultSchema,
   stepvokeOpsPanelProgressEntryResultSchema,
   stepvokeOpsPanelProgressDeleteResultSchema,
+  resolveWorkspaceKey,
 } from "@stepvoke/shared";
 import {
   protocolTraceFromTraceContext,
@@ -59,12 +60,20 @@ export function createProtocolOpsPanelPort(
     const workspaceIdentity = record.workspace.workspaceIdentity?.trim() || undefined;
     const remoteSessionId = record.workspace.remoteSessionId?.trim() || undefined;
     return {
+      // 修复（2026-12-10）：与 project-env-port 同款——workspace 信封改嵌套 ref 并补
+      // workspaceKey（此前平铺顶层字段会被 strict schema 判 unrecognized_keys）。
       workspaceEnvelope:
         workspaceIdentity || remoteSessionId
           ? {
-              workspacePath: record.workspace.workspacePath,
-              ...(workspaceIdentity ? { workspaceIdentity } : {}),
-              ...(remoteSessionId ? { remoteSessionId } : {}),
+              workspace: {
+                workspacePath: record.workspace.workspacePath,
+                ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                ...(remoteSessionId ? { remoteSessionId } : {}),
+                workspaceKey: resolveWorkspaceKey({
+                  workspacePath: record.workspace.workspacePath,
+                  ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                }),
+              },
             }
           : {},
       requestOptions: request.trace

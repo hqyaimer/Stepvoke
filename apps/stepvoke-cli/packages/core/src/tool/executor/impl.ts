@@ -73,6 +73,10 @@ export class ToolExecutorImpl implements ToolExecutor {
       // create-app 注入与探针均为 true，端口死在本抄写清单。
       triggerRuntimePort: options.triggerRuntimePort,
       opsPanelRuntimePort: options.opsPanelRuntimePort,
+      // 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：同上抄写清单纪律。
+      // 2026-12-10 实测 ManageProjectEnv 恒 ConfigurationError 即第三次漏抄本清单——
+      // 三处转发点（runtime-tools / impl / call-runner）必须逐一核对，不能只加类型。
+      projectEnvRuntimePort: options.projectEnvRuntimePort,
       workflowSubmitPort: options.workflowSubmitPort,
       workflowEscalatePort: options.workflowEscalatePort,
       artifactStore: options.artifactStore,

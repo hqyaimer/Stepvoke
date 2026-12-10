@@ -225,6 +225,10 @@ function createRuntimeToolExecutor(
     // 需求/审批/反馈面板端口（2026-11-24 MVP）：ManageOpsPanel 依赖（bootstrap 注入
     // AgentRuntimeDeps；独立 CLI 缺席 → handler 报错引导）。
     opsPanelRuntimePort: deps.opsPanelRuntimePort,
+    // 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：ManageProjectEnv 依赖
+    // （bootstrap 注入 AgentRuntimeDeps；独立 CLI 缺席 → handler 报错引导）。2026-12-10
+    // 修复：类型里有字段但本清单三处转发全漏，端口死在抄写清单（opsPanel 2026-11-24 同款）。
+    projectEnvRuntimePort: deps.projectEnvRuntimePort,
     workflowSubmitPort: deps.workflowSubmitPort,
     workflowEscalatePort: deps.workflowEscalatePort,
     artifactStore: deps.artifactStore,

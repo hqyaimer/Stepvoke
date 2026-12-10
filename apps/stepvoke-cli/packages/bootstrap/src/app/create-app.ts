@@ -1032,6 +1032,9 @@ export async function createStepvokeApp(options: StepvokeAppOptions): Promise<St
     logger.info("ops panel port injection probe", {
       opsPanelRuntimePortInjected: options.opsPanelRuntimePort !== undefined,
       triggerRuntimePortInjected: options.triggerRuntimePort !== undefined,
+      // 项目环境变量表端口（2026-12-03）：同一探针补记（2026-12-10 ManageProjectEnv
+      // 漏抄清单排障时无此记录，只能逐段翻源码定位注入断点）。
+      projectEnvRuntimePortInjected: options.projectEnvRuntimePort !== undefined,
     });
     completeAppStartup({
       sessionId,

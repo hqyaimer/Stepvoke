@@ -15,6 +15,7 @@ import {
   stepvokeProjectEnvListResultSchema,
   stepvokeProjectEnvSetResultSchema,
   stepvokeProjectEnvDeleteResultSchema,
+  resolveWorkspaceKey,
 } from "@stepvoke/shared";
 import {
   protocolTraceFromTraceContext,
@@ -42,13 +43,24 @@ export function createProtocolProjectEnvPort(
     const record = requireSession(context, request.sessionId);
     const workspaceIdentity = record.workspace.workspaceIdentity?.trim() || undefined;
     const remoteSessionId = record.workspace.remoteSessionId?.trim() || undefined;
+    // 修复（2026-12-10）：workspace 信封此前把 workspacePath/identity 平铺在 params
+    // 顶层，而协议 schema（stepvokeWorkspaceRefSchema，strict）声明的是嵌套 workspace
+    // 对象且必填 workspaceKey——带身份/远端标记的会话会被判 unrecognized_keys。
+    // 改为嵌套 ref（trigger-runtime-port 同款形制）并按 resolveWorkspaceKey 补
+    // workspaceKey；本地无身份会话信封仍为空，线上行为不变。
     return {
       workspaceEnvelope:
         workspaceIdentity || remoteSessionId
           ? {
-              workspacePath: record.workspace.workspacePath,
-              ...(workspaceIdentity ? { workspaceIdentity } : {}),
-              ...(remoteSessionId ? { remoteSessionId } : {}),
+              workspace: {
+                workspacePath: record.workspace.workspacePath,
+                ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                ...(remoteSessionId ? { remoteSessionId } : {}),
+                workspaceKey: resolveWorkspaceKey({
+                  workspacePath: record.workspace.workspacePath,
+                  ...(workspaceIdentity ? { workspaceIdentity } : {}),
+                }),
+              },
             }
           : {},
       requestOptions: request.trace
