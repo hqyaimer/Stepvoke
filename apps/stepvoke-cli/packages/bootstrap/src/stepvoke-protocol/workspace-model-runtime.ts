@@ -90,6 +90,11 @@ export async function createWorkspaceStepvokeApp(
       // createStepvokeApp 会把 workingDirectory 规范化为执行 cwd。把协议入口的
       // workspacePath 单独注入 runtime，session 持久化才能保留本地 workspaceKey 的路径表示。
       workspacePath: workspace.workspacePath,
+      // 执行 cwd 显式对齐 workspace ref（2026-12-15 批 4，specs/multi-user.md §8.2）：
+      // 受管 worktree 会话的 ref 是 key=项目主目录 / path=worktree，而 CLI 进程 cwd 恒为
+      // 主目录——会话 runtime 的执行目录必须落 worktree（「worktree 只是会话 cwd」），
+      // 不能依赖进程 cwd。非 worktree 会话两者本就相同（零变化）。
+      workingDirectory: workspace.workspacePath,
       // 远端 session 是 shared-host CUA 的第二层隔离边界：不能只传 workspacePath/identity，
       // 否则同一远端 workspace 的不同 attachment 会复用 Accessibility frame/action 状态。
       // 放在这个 helper 里而不是各调用点，是为了两条 session 创建路径都拿到同一份隔离键。

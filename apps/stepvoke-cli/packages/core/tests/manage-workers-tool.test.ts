@@ -278,3 +278,166 @@ describe("ManageWorkers tool", () => {
     expect(WORKER_REGISTRY_VERSION).toBe(1);
   });
 });
+
+  describe('list 动作（2026-12-17 名单改工具获取）', () => {
+    const seedRegistry = (workers: unknown[]) => {
+      const registry = { version: WORKER_REGISTRY_VERSION, workers };
+      return createMemoryFileSystem({
+        [registryPath()]: JSON.stringify(registry),
+      });
+    };
+    const entry = (overrides: Record<string, unknown>) => ({
+      id: 'wkr-a1b2c3d4',
+      name: 'worker-a',
+      description: 'duty a',
+      status: 'active',
+      createdAt: '2026-12-17T00:00:00.000Z',
+      updatedAt: '2026-12-17T00:00:00.000Z',
+      ...overrides,
+    });
+    const base = { action: 'list' as const };
+
+    it('master 全量：只列 active（停用已离开名册）', async () => {
+      const fsPort = seedRegistry([
+        entry({}),
+        entry({ id: 'wkr-b2c3d4e5', name: 'worker-b', description: 'duty b' }),
+        entry({ id: 'wkr-c3d4e5f6', name: 'worker-c', description: 'duty c', status: 'deactivated' }),
+      ]);
+      const output = (await manageWorkersHandler(
+        ManageWorkersInputSchema.parse(base),
+        contextWith(fsPort),
+      )) as { action: string; workers: Array<{ id: string }>; rosterSize: number };
+      expect(output.action).toBe('list');
+      expect(output.workers.map((worker) => worker.id).sort()).toEqual([
+        'wkr-a1b2c3d4',
+        'wkr-b2c3d4e5',
+      ]);
+      expect(output.rosterSize).toBe(3);
+    });
+
+    it('分管会话按可见集裁剪（勾选集 ∪ 名册自有；端口缺席回落 ownerId 过滤）', async () => {
+      const fsPort = seedRegistry([
+        entry({}),
+        entry({ id: 'wkr-b2c3d4e5', name: 'worker-b', description: 'duty b', ownerId: 'm-partner' }),
+        entry({ id: 'wkr-c3d4e5f6', name: 'worker-c', description: 'duty c' }),
+      ]);
+      const partnerContext = {
+        ...contextWith(fsPort),
+        partnerIdentity: { personId: 'm-partner' },
+        // 假端口模拟 host 执行器契约：返回的是并集（勾选集 ∪ 名册自有），不是裸勾选集。
+        partnerRosterScopePort: {
+          allowedAgentIds: async () => ['wkr-a1b2c3d4', 'wkr-b2c3d4e5', 'wkr-c3d4e5f6'],
+        },
+      } as ToolExecutionContext;
+      const scoped = (await manageWorkersHandler(
+        ManageWorkersInputSchema.parse(base),
+        partnerContext,
+      )) as { workers: Array<{ id: string }> };
+      // 勾选集（a/c）∪ 自有（b）= 三条全部可见
+      expect(scoped.workers.map((worker) => worker.id).sort()).toEqual([
+        'wkr-a1b2c3d4',
+        'wkr-b2c3d4e5',
+        'wkr-c3d4e5f6',
+      ]);
+
+      // 端口缺席：回落 ownerId 过滤（枚举面 fail-closed——只给自有）
+      const fallback = (await manageWorkersHandler(
+        ManageWorkersInputSchema.parse(base),
+        {
+          ...contextWith(fsPort),
+          partnerIdentity: { personId: 'm-partner' },
+        } as ToolExecutionContext,
+      )) as { workers: Array<{ id: string }> };
+      expect(fallback.workers.map((worker) => worker.id)).toEqual(['wkr-b2c3d4e5']);
+    });
+  });
+
+  describe('写面可访问集（2026-12-17 去产权改判：update/set_status 按「勾选集 ∪ 自建」放行）', () => {
+    const seedRegistry = (workers: unknown[]) => {
+      const registry = { version: WORKER_REGISTRY_VERSION, workers };
+      return createMemoryFileSystem({
+        [registryPath()]: JSON.stringify(registry),
+      });
+    };
+    const entry = (overrides: Record<string, unknown>) => ({
+      id: 'wkr-a1b2c3d4',
+      name: 'worker-a',
+      description: 'duty a',
+      status: 'active',
+      createdAt: '2026-12-17T00:00:00.000Z',
+      updatedAt: '2026-12-17T00:00:00.000Z',
+      ...overrides,
+    });
+    // a = master 建（未勾选给成员）；b = 成员自建；c = master 建且已勾选给成员；
+    // d = master 建未勾选——写面反例。
+    const seedFour = () =>
+      seedRegistry([
+        entry({}),
+        entry({ id: 'wkr-b2c3d4e5', name: 'worker-b', description: 'duty b', ownerId: 'm-partner' }),
+        entry({ id: 'wkr-c3d4e5f6', name: 'worker-c', description: 'duty c' }),
+        entry({ id: 'wkr-d4e5f6a7', name: 'worker-d', description: 'duty d' }),
+      ]);
+    const partnerContext = (fsPort: FileSystemPort) =>
+      ({
+        ...contextWith(fsPort),
+        partnerIdentity: { personId: 'm-partner' },
+        // 勾选集 = a + c（host 执行器契约返回并集，b 由自建短路放行，不依赖端口）。
+        partnerRosterScopePort: {
+          allowedAgentIds: async () => ['wkr-a1b2c3d4', 'wkr-c3d4e5f6'],
+        },
+      }) as ToolExecutionContext;
+
+    it('勾选的 master 建 worker：分管可直接管理（行为与 master 一致）', async () => {
+      const fsPort = seedFour();
+      const output = (await manageWorkersHandler(
+        ManageWorkersInputSchema.parse({
+          action: 'update' as const,
+          id: 'wkr-c3d4e5f6',
+          description: 'duty c (revised by partner)',
+        }),
+        partnerContext(fsPort),
+      )) as { worker: { description: string } };
+      expect(output.worker.description).toBe('duty c (revised by partner)');
+    });
+
+    it('未勾选目标拒绝，文案按「未授予」陈述（不再有产权/编制措辞）', async () => {
+      const fsPort = seedFour();
+      const error: Error | null = await manageWorkersHandler(
+        ManageWorkersInputSchema.parse({
+          action: 'update' as const,
+          id: 'wkr-d4e5f6a7',
+          description: 'nope',
+        }),
+        partnerContext(fsPort),
+      ).then(
+        () => null,
+        (e: Error) => e,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect(error?.message).toMatch(/not in your accessible roster/);
+      // 授权者（the owner = 机主）可提及；worker 产权措辞不得出现。
+      expect(error?.message).not.toMatch(/belongs to|ownership/);
+    });
+
+    it('端口缺席：只放行自建条目（写面与枚举面同一 fail-closed 回落）', async () => {
+      const fsPort = seedFour();
+      const noPort = {
+        ...contextWith(fsPort),
+        partnerIdentity: { personId: 'm-partner' },
+      } as ToolExecutionContext;
+      // 自建 b：端口缺席仍可管理
+      const own = (await manageWorkersHandler(
+        ManageWorkersInputSchema.parse({ action: 'set_status' as const, id: 'wkr-b2c3d4e5', status: 'deactivated' as const }),
+        noPort,
+      )) as { worker: { status: string } };
+      expect(own.worker.status).toBe('deactivated');
+      // master 建 a：端口缺席即拒绝（宁少给不越权）
+      await expect(
+        manageWorkersHandler(
+          ManageWorkersInputSchema.parse({ action: 'update' as const, id: 'wkr-a1b2c3d4', description: 'nope' }),
+          noPort,
+        ),
+      ).rejects.toThrow(/not in your accessible roster/);
+    });
+  });
+

@@ -34,7 +34,10 @@ import type {
   ToolArtifactStorePort,
   OpsPanelRuntimePort,
   ProjectEnvRuntimePort,
+  AgentFilesRuntimePort,
+  PartnerRosterScopeRuntimePort,
   TriggerRuntimePort,
+  PartnerSessionIdentity,
   WorkerSessionIdentity,
   TraceContext,
   TurnId,
@@ -123,6 +126,10 @@ export interface ToolExecutorOptions {
   opsPanelRuntimePort?: OpsPanelRuntimePort;
   /** 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求；缺席报错引导。 */
   projectEnvRuntimePort?: ProjectEnvRuntimePort;
+  /** 共享面文件登记表端口（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向请求；缺席报错引导。 */
+  agentFilesRuntimePort?: AgentFilesRuntimePort;
+  /** 成员名册可见集端口（2026-12-16 名单裁剪）：ManageWorkers list 分管裁剪数据面。 */
+  partnerRosterScopePort?: PartnerRosterScopeRuntimePort;
   workflowSubmitPort?: WorkflowSubmitPort;
   /** actor 的升级端口；存在即为该会话注册 escalate。 */
   workflowEscalatePort?: WorkflowEscalatePort;
@@ -154,9 +161,13 @@ export interface ToolExecutorOptions {
   runtimeScope?: ToolRuntimeScope;
   /** 调用会话的 worker 身份（runtime.config.workerIdentity 透传）；缺席 = master/subagent 会话。 */
   workerIdentity?: WorkerSessionIdentity;
+  /** 调用会话的分管身份（runtime.config.partnerIdentity 透传；specs/partner-agents.md §5）。 */
+  partnerIdentity?: PartnerSessionIdentity;
   getWorkingDirectory?: () => string;
   setWorkingDirectory?: (cwd: string) => Promise<void> | void;
   getWorkspaceRoot?: () => string;
+  /** 产品状态锚（runtime.stateRoot 透传；缺席 = 未注入，handlers 回落 workspaceRoot）。 */
+  getStateRoot?: () => string;
   getMemoryRoot?: () => string | undefined;
   traceContext?: TraceContext;
   mode?: CollaborationMode;
@@ -212,6 +223,8 @@ export interface ToolExecuteOptions {
   automationTurn?: boolean;
   automationId?: string;
   offPeakTurn?: boolean;
+  /** 本轮发起人的人类身份（2026-12-11 specs/multi-user.md §7）；与 automationId 同通道，审计用。 */
+  requesterUserId?: string;
   signal?: AbortSignal;
   traceContext?: TraceContext;
   subagentModelOverride?: SubagentRunOptions["modelOverride"];
@@ -264,6 +277,10 @@ export interface ToolExecutorDeps {
   opsPanelRuntimePort?: OpsPanelRuntimePort;
   /** 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求；缺席报错引导。 */
   projectEnvRuntimePort?: ProjectEnvRuntimePort;
+  /** 共享面文件登记表端口（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向请求；缺席报错引导。 */
+  agentFilesRuntimePort?: AgentFilesRuntimePort;
+  /** 成员名册可见集端口（2026-12-16 名单裁剪）：ManageWorkers list 分管裁剪数据面。 */
+  partnerRosterScopePort?: PartnerRosterScopeRuntimePort;
   workflowSubmitPort?: WorkflowSubmitPort;
   /** actor 的升级端口；存在即为该会话注册 escalate。 */
   workflowEscalatePort?: WorkflowEscalatePort;
@@ -290,6 +307,8 @@ export interface ToolExecutorDeps {
   getWorkingDirectory: () => string;
   setWorkingDirectory?: (cwd: string) => Promise<void> | void;
   getWorkspaceRoot: () => string;
+  /** 产品状态锚（specs/multi-user.md §8.3）；缺席 = 未注入，handlers 回落 workspaceRoot。 */
+  getStateRoot?: () => string;
   workspaceIdentity?: string;
   remoteSessionId?: string;
   clientMode?: "desktop-continuous" | "web-remote-replayable";
@@ -302,6 +321,12 @@ export interface ToolExecutorDeps {
    * （worker 会话的模型不知道自己的 wkr-id，归属不能依赖模型传值）。
    */
   workerIdentity?: WorkerSessionIdentity;
+  /**
+   * 调用会话的分管身份（2026-12-13，specs/partner-agents.md §5，runtime.config.
+   * partnerIdentity 原样透传）。ManageAgentFiles 域盖章 / ManageWorkers 域写面校验的
+   * 机制层事实源（分管会话的模型不知道自己的 personId 语义）。
+   */
+  partnerIdentity?: PartnerSessionIdentity;
   traceContext?: TraceContext;
   getMode: () => CollaborationMode;
   maxConcurrency: number;

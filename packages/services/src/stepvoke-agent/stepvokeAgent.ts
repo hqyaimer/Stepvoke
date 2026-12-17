@@ -259,10 +259,12 @@ export interface StepvokeAgentCreateSessionParams extends StepvokeAgentWorkspace
   creationOrigin?: StepvokeSessionCreationOrigin;
   /**
    * agent 会话身份（2026-11-20 worker 会话同构化，docs/worker-session-model.md）：worker
-   * 会话经主会话路径创建时下发 wkr-id；CLI 按名册解析校验显示名。旧 CLI strict schema
-   * 不认时可降级省略（同 creationOrigin 兼容模式）。
+   * 会话经主会话路径创建时下发 wkr-id；CLI 按名册解析校验显示名。2026-12-13 合伙人制
+   * 加宽 partner 分支（specs/partner-agents.md §5）：host 侧为成员幂等自建用户代理会话
+   * 时下发 personId（成员连接的消息发送走连接门面注入，不走本参数）。旧 CLI strict
+   * schema 不认时可降级省略（同 creationOrigin 兼容模式）。
    */
-  agentIdentity?: { kind: "worker"; workerId: string };
+  agentIdentity?: { kind: "worker"; workerId: string } | { kind: "partner"; personId: string; partnerName?: string };
   mode?: StepvokeSessionMode;
   model?: ModelSelection;
   persistence?: StepvokeSessionPersistence;

@@ -7,14 +7,14 @@ import { resolveRuntimeEmbeddedSearchEnabled } from "../methods/embedded-search-
 import { commitTurnRequestEntries } from "../methods/turn-output-token-continuation.js";
 import type { TurnRequestState } from "../methods/turn-loop-state.js";
 
-export function collectRuntimeAgentListing(
+export async function collectRuntimeAgentListing(
   runtime: AgentRuntimeInternal,
   entries: readonly RuntimeMessageEntry[],
   tools: readonly { name: string }[],
-): RuntimeAttachmentEntry | undefined {
+): Promise<RuntimeAttachmentEntry | undefined> {
   if (!tools.some((tool) => tool.name === "Agent")) return undefined;
   return collectAgentListingAttachment({
-    definitions: filterAgentDefinitionsForSession(runtime, runtime.getAgentDefinitions()),
+    definitions: await filterAgentDefinitionsForSession(runtime, runtime.getAgentDefinitions()),
     entries,
     tools,
     embeddedSearchEnabled: resolveRuntimeEmbeddedSearchEnabled(runtime),
@@ -22,15 +22,18 @@ export function collectRuntimeAgentListing(
 }
 
 /**
- * 名册投影只进 master 会话（docs/worker-session-model.md §3 注入矩阵）：worker 会话的
- * listing 只保留一次性 subagent 类型（general-purpose/Explore/插件模板）——名册成员不是
- * worker 会话可派发的对象（Agent 工具本就拒绝 wkr-* id），列出来只会诱导误用。
+ * 名册投影退役（2026-12-17 用户裁决「名册改为工具获取」——注入面每轮冗余且名册变动时
+ * 与现实打架，真机实锤：UA 先按注入清单误报编制再改口）：**全部会话**的 Agent 工具
+ * 清单只保留一次性 subagent 类型（general-purpose/Explore/插件模板）。名册 worker 的
+ * 唯一读取面 = ManageWorkers 的 list 动作（master 全量；分管会话按「勾选集 ∪ 名册自有」
+ * 裁剪，specs/partner-agents.md §5 名单裁剪）。worker 会话的旧规则（名册成员不是可
+ * 派发对象，Agent 工具本就拒绝 wkr-* id）随本条统一收口。
  */
 function filterAgentDefinitionsForSession(
   runtime: AgentRuntimeInternal,
   snapshot: AgentDefinitionsSnapshot,
 ): AgentDefinitionsSnapshot {
-  if (!runtime.config.workerIdentity) return snapshot;
+  void runtime;
   return {
     activeAgents: snapshot.activeAgents.filter((profile) => profile.worker === undefined),
   };
@@ -42,7 +45,7 @@ export async function appendRuntimeAgentListing(
   tools: readonly { name: string }[],
   traceContext: TraceContext,
 ): Promise<void> {
-  const entry = collectRuntimeAgentListing(runtime, state.entries, tools);
+  const entry = await collectRuntimeAgentListing(runtime, state.entries, tools);
   if (!entry) return;
   // 持久化成功后才提交到权威历史，失败不能让后续请求误判为已通知。
   await runtime.persistSyntheticUserNoticeForSession({

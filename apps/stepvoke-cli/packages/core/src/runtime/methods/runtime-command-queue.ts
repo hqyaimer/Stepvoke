@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { resolveProductStateAnchor } from "../helpers/state-anchor.js";
 import { join } from "node:path";
 import {
   resolveRoutingForSessionKey,
@@ -602,7 +603,7 @@ async function ensureTriggerSessionReadme(
   this.triggerSessionReadmeLoaded = true;
   try {
     const readme = await readFile(
-      join(this.workspaceRoot, ".stepvoke", "triggers", automationId, "README.md"),
+      join(resolveProductStateAnchor(this, this.workspaceRoot), ".stepvoke", "triggers", automationId, "README.md"),
       "utf8",
     );
     if (readme.trim().length > 0) this.triggerSessionReadme = readme;
@@ -618,7 +619,7 @@ async function ensureTriggerSessionReadme(
   // direct/undefined 完全走旧路径，零行为漂移。
   try {
     const registryRaw = await readFile(
-      join(this.workspaceRoot, ".stepvoke", "triggers", "triggers.json"),
+      join(resolveProductStateAnchor(this, this.workspaceRoot), ".stepvoke", "triggers", "triggers.json"),
       "utf8",
     );
     const registry = triggerRegistrySchema.safeParse(JSON.parse(registryRaw));

@@ -93,6 +93,11 @@ export * from "./manage-ops-panel.js";
 // envKeys 声明依赖，加密与限额在 host 服务层强制。
 export * from "./manage-project-env.js";
 
+// 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：共享面文件目录的工具面
+// （list/register/set_status/set_allowed_users/对账三动作）。任意智能体可登记；对账
+// 与可访问人设置在 host 服务层仅放行 master/owner。
+export * from "./manage-agent-files.js";
+
 // Shared types (only once to avoid duplicates)
 export type { DiffHunk, GitDiff } from "./write.js";
 export * from "./tool-search.js";

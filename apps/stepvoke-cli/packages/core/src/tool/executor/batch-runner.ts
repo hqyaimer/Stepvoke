@@ -42,6 +42,7 @@ export async function executeToolBatch(
           automationTurn: options?.automationTurn,
           automationId: options?.automationId,
           offPeakTurn: options?.offPeakTurn,
+          requesterUserId: options?.requesterUserId,
           signal: options?.signal,
           traceContext: options?.traceContext,
           subagentModelOverride: options?.subagentModelOverride,
@@ -82,6 +83,8 @@ export async function* executeToolSchedule(
     const groupResults = await executeBatch(groupTools, {
       automationTurn: options?.automationTurn,
       automationId: options?.automationId,
+      offPeakTurn: options?.offPeakTurn,
+      requesterUserId: options?.requesterUserId,
       signal: options?.signal,
       traceContext: options?.traceContext,
       subagentModelOverride: options?.subagentModelOverride,

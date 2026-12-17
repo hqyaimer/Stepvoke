@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import { useComposerClientNamespace } from "@/hooks/useServices.js";
 import { useRemoteConnectionEntryVisibility } from "@/hooks/useRemoteConnectionEntryVisibility.js";
 import { cn } from "@/components/lib/utils.js";
@@ -703,13 +704,22 @@ function ComposerAgentMenu({
         Number(isWorkerGroupId(a.id)) - Number(isWorkerGroupId(b.id)),
     );
   }, [structure.groups, project.id, workers]);
+  // 用户代理组本人视图标题覆盖（2026-12-14 用户裁决）：成员在对话发起选择器里看到的
+  // 自己的用户代理 = 「用户代理」，机主保持 DB 标题「用户代理-<成员名>」。
+  const principal = usePrincipal();
   const localizedSystemTitles = useMemo(
     () => ({
       cron: intl.formatMessage({ id: "taskGroup.cronGroupName" }),
       offPeak: intl.formatMessage({ id: "offPeak.sidebar.groupTitle" }),
       mainAgent: intl.formatMessage({ id: "taskGroup.mainAgent" }),
+      ...(principal.role === "member"
+        ? {
+            partnerSelfTitle: intl.formatMessage({ id: "taskGroup.partnerAgent" }),
+            viewerPersonId: principal.personId,
+          }
+        : {}),
     }),
-    [intl],
+    [intl, principal],
   );
   const selected = agents.find((agent) => agent.id === draftTaskGroupId) ?? null;
   const selectAgent = (taskGroupId: string) => {

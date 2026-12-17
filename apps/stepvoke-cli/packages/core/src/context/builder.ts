@@ -162,6 +162,17 @@ export class ContextBuilder {
         }),
       );
     }
+    if (this.config.partnerInstructions?.content.trim()) {
+      sections.push(
+        createSection({
+          name: "Partner Instructions",
+          source: "partner_instructions",
+          injectionTarget: "system",
+          cacheHint: "stable",
+          content: this.config.partnerInstructions.content.trim(),
+        }),
+      );
+    }
     const projectInstructionsSection = buildProjectInstructionsSection({
       userInstructions: this.config.userInstructions,
     });
@@ -189,12 +200,19 @@ export class ContextBuilder {
       // behaviour part right after stable sp...
       if (!isWorkflowActor) {
         sections.push(buildDynamicBehaviorSection());
-        // Stepvoke 产品级多智能体协作约定（主智能体分流 + 名册/派发管理）。注入分流
+        // Stepvoke 产品级多智能体协作约定（管理节点分流 + 名册/派发管理）。注入分流
         // （2026-11-20 worker 会话模型同构化，docs/worker-session-model.md §3）：
-        // 仅 master 会话注入——worker 会话是主智能体级并行会话，master 身份材料与名册
+        // 管理节点会话注入——worker 会话是主智能体级并行会话，master 身份材料与名册
         // 管理职责不得沾染；workflow actor 与子代理同样不经过本分支。
+        // 2026-12-13 合伙人制（specs/partner-agents.md §3）：分管会话（partnerIdentity
+        // 在场，workerInstructions 同样缺席）注入同一 section 的域层引言变体——总管层
+        // 与域层互斥加载，结构上杜绝「人人都是总管」。
         if (this.config.workerInstructions === undefined) {
-          sections.push(buildMultiAgentCollaborationSection());
+          sections.push(
+            buildMultiAgentCollaborationSection(
+              this.config.partnerIdentity !== undefined ? "partner" : "master",
+            ),
+          );
           // 脚本触发器运行时提示（2026-11-22 python 主运行时改造）：按引擎状态文件投影
           // 注入 python/node 双模式文案——python 可用时只暴露 python 协议（node 字样
           // 不出现），不可用/未探测时注入 node 桥接文案。worker 会话的对应提示在

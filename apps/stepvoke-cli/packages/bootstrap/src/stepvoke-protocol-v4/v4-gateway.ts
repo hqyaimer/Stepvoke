@@ -272,6 +272,8 @@ export interface V4GatewayHost {
     // worker_identity 持久化，宿主钩子按 record 回传；live 投影必须透传给 syncer 准入）。
     workerChild?: boolean;
     worker?: SessionSummary["worker"];
+    // 分管合伙人身份（specs/partner-agents.md §5）：record.partnerIdentity 回传。
+    partner?: SessionSummary["partner"];
   } | null;
   /**
    * config 种子：会话 runtime 的当前真值（模型选型/思考深度/协作模式）。
@@ -746,6 +748,10 @@ export class ConversationV4Gateway {
           !this.host.sessionExists(envelope.sessionId)
         ) {
           // 历史行的重命名 / 删除仍由 CLI 原命令写持久事实；只在真实命令 admission 后冷恢复。
+          // 注意：这里不能扩大到 sendText——非驻留 child 会话（subagent_child 等）必须保持
+          // proto.sessionNotFound 拒绝语义（SAT27/SAT28），且不能为一条正在运行的 detached
+          // 会话物化出第二个 runtime；成员复用转发的冷会话就绪由 host 连接门面负责
+          //（forwardPartnerReuseCreateSession，2026-12-16 真机回归，specs/multi-user.md §12.18）。
           await this.ensureColdReadyPublisher(envelope.sessionId);
         }
       },
@@ -1341,6 +1347,7 @@ export class ConversationV4Gateway {
     parentSessionId?: string;
     creationOrigin?: SessionSummary["creationOrigin"];
     worker?: SessionSummary["worker"];
+    partner?: SessionSummary["partner"];
     workerChild?: boolean;
   } {
     // worker 会话：meta 取注册表登记值（无 record，宿主钩子恒 null）。
@@ -1371,6 +1378,7 @@ export class ConversationV4Gateway {
       // 种子路径自愈），ContactAgent 新建的 worker 会话被任务组仓储的主智能体首次发现
       // 分支误归主智能体组。
       ...(meta?.worker ? { worker: meta.worker } : {}),
+      ...(meta?.partner ? { partner: meta.partner } : {}),
       ...(meta?.workerChild ? { workerChild: true } : {}),
     };
   }

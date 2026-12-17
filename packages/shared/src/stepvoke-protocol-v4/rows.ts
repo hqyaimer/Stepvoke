@@ -141,7 +141,10 @@ export const userInputRowSchema = z.object({
       senderLabel: z.string().optional(),
       // P2.6 消息来源（2026-11-18 验收修复）：mailbox 行的发送者闭合枚举——UI 据此选
       // 发送者徽章文案（i18n），不从文本/会话类型反推。缺席 = 旧行，UI 回退主智能体。
-      sender: z.enum(["user", "master", "worker", "subagent", "trigger", "system"]).optional(),
+      // partner = 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）。
+      sender: z
+        .enum(["user", "master", "worker", "partner", "subagent", "trigger", "system"])
+        .optional(),
       // P2.6 验收修复第三轮（2026-11-18）：发送方身份 id（worker = wkr-id，subagent =
       // 类型名）。UI 据此把徽章图标染成该 agent 在侧栏的组色（workerGroupId(senderId)
       // → 任务组 color），与编制投影一一对应。
@@ -155,6 +158,12 @@ export const userInputRowSchema = z.object({
       // 同形还原（live 投影 + 冷恢复 hydration 双路），与 inputSender 同批透传；
       // 旧行缺席 = 连线退化为 fromSessionId+时间推断，不伪造。
       replyToRequestId: z.string().optional(),
+      // 人类发送者身份（2026-12-11 多用户批 1，specs/multi-user.md §5.4）：systemStatus
+      // .userId/userRole 同形透传（live 投影 + 冷恢复 hydration 双路）。sender="user"
+      // 的行据此区分「谁发的消息」——本人 → 右侧气泡，他人 → 左侧用户块（头像+名字）；
+      // 旧行/未盖印输入缺席 = 按 owner 处理，不回填历史。
+      senderUserId: z.string().optional(),
+      senderUserRole: z.enum(["owner", "member"]).optional(),
     })
     .optional(),
   // origin === "workflowLaunch" 的行上在场；与 originMeta 并列，与 turnHeader 上同一份。

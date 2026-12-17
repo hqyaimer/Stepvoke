@@ -61,15 +61,21 @@ import {
   IStepvokeTaskService,
   IStepvokeSessionService,
   ITriggerEngineService,
+  IPartnerSessionDirectoryService,
+  IWorktreeEnvService,
   ICuaPipSessionService,
   createStepvokeAgentConnectionScope,
   type StepvokeAgentV4ClientMode,
+  type MemberWorktreeResolution,
   collectServiceMemoryDiagnostics,
   createWebRemoteProjectTreeActivityBridge,
   type TriggerEventBatch,
   type RoutedEventBatch,
   isStaleWorkerTriggerBinding,
 } from "@stepvoke/services";
+// host 主动命令信封（worktreeCwd 能力探测）：node 侧专用模块（顶层 node:crypto），
+// 根入口不导出——渲染进程图不可达（2026-12-15 真机首验教训）。
+import { createHostCommandEnvelope } from "@stepvoke/services/node";
 import {
   createLocalServices,
   createProjectWorkspaceNavigation,
@@ -120,6 +126,9 @@ import {
   REMOTE_BIND_CANCELED_ERROR_CODE,
   REMOTE_WORKSPACE_BIND_SESSION_MISSING_ERROR_CODE,
   formatModelPickerValue,
+  LAN_MEMBER_VISIBLE_AGENT_MASTER,
+  mainAgentGroupId,
+  workerGroupId,
   type StepvokePromptAttachment,
   type StepvokeStreamEvent,
   type StepvokeTaskMeta,
@@ -134,6 +143,8 @@ import {
   type ModelSelection,
   type OpsPanelWakeupRequest,
 } from "@stepvoke/shared";
+import { LOCAL_OWNER_PERSON_ID } from "@stepvoke/shared";
+import type { PersonPrincipal } from "@stepvoke/shared";
 import {
   parseHostIncomingMessageEvent,
   rejectUnavailableAttachedServicePort,
@@ -182,6 +193,12 @@ import {
   createTerminalScope,
 } from "./windowHostAttachmentRpcPolicy.js";
 import { scopeConversationShareServiceForAttachment } from "./conversationShareAttachmentService.js";
+import {
+  createMemberAllowedProjectIdsResolver,
+  normalizeProjectPathForAccess,
+  scopeProjectServiceForMemberAccess,
+  scopeTaskGroupServiceForMemberAccess,
+} from "./member-project-access/contract.js";
 import {
   createWindowRemoteConnectionRegistry,
   type WindowRemoteConnectionCloseEvent,
@@ -3079,6 +3096,7 @@ function exposeServicesOnMessagePort(
   attachmentScope: WindowHostAttachmentScope = { kind: "local" },
   capabilities?: HostRemoteConnectionCapabilities,
   terminalOwnerId?: string,
+  attachmentPrincipal?: PersonPrincipal,
 ): ExposedServicePortHandle {
   const terminal = services.getOptional(ITerminalService);
   const legacyTerminalScope =
@@ -3109,9 +3127,132 @@ function exposeServicesOnMessagePort(
   const loggedServer = new LoggingChannelServer(rawServer, logRpc);
   const server = new NetworkTelemetryChannelServer(loggedServer);
   const agentService = services.getOptional(IStepvokeAgentService);
-  const connectionContext = { connectionId: `host-rpc-${randomUUID()}`, clientMode };
+  // 多用户人类主体（2026-12-11 批 2，specs/multi-user.md §5）：main 按连接鉴权结果经
+  // AttachServicePort 注入（LAN terminal 凭 token 反解）；缺省（本机窗口/旧链路）= owner。
+  // 连接门面据此给真实用户输入盖 <system-status> 人类身份。
+  const connectionContext = {
+    connectionId: `host-rpc-${randomUUID()}`,
+    clientMode,
+    principal: attachmentPrincipal ?? { personId: LOCAL_OWNER_PERSON_ID, role: "owner" as const },
+  };
+  // 分管合伙人路由解析（2026-12-13 二轮裁决，specs/partner-agents.md §5）：分管 = 成员
+  // 天然身份——凡非机主成员（role=member）即其所入项目的分管（用户代理），无需配置表
+  // （首版 lanRemoteControlPartners「presence 即分管」随二轮裁决作废）；owner 恒不注入
+  // （直连 master 底线）。现读成员注册表校验启停并取显示名；用户层提示词指针的配置源随
+  // 二轮修订暂缺（指针链路保留，恢复时在此补一条读数）。settingService 缺席（测试形态）=
+  // 无路由。
+  const settingServiceForPartnerRoute = services.getOptional(ISettingService);
+  // 成员用户代理目录（specs/partner-agents.md §5）：复用查询 / 参与台账 / 激活的数据面。
+  const partnerSessionDirectory = services.getOptional(IPartnerSessionDirectoryService);
+  // 成员受管环境（2026-12-15 批 4，specs/multi-user.md §8）：ensure 数据面 + worktreeCwd
+  // 能力探测（per attachment 缓存；探测一轮 RPC，host 生命周期内能力恒定，跨 attachment
+  // 重复探测代价可忽略）。
+  const worktreeEnvService = services.getOptional(IWorktreeEnvService);
+  const worktreeCwdCapabilityByWorkspace = new Map<string, boolean>();
   const connectionScope = agentService
-    ? createStepvokeAgentConnectionScope(agentService, connectionContext)
+    ? createStepvokeAgentConnectionScope(agentService, connectionContext, {
+        resolvePartnerSessionIdentity: async (principal, workspacePath) => {
+          if (!settingServiceForPartnerRoute || principal.role !== "member") return undefined;
+          const settings = await settingServiceForPartnerRoute.get();
+          const person = settings.lanRemoteControlPersons?.find(
+            (candidate) => candidate.personId === principal.personId,
+          );
+          if (person?.disabled === true) return undefined;
+          // 显示名数据面（2026-12-17 起复用查询退役：UA 新建对话恒新建，不再按既有会话
+          // 重定向；existingSessionId 字段保留仅为旧宿主兼容，连接门面已不消费）。
+          return {
+            personId: principal.personId,
+            ...(person?.displayName ? { partnerName: person.displayName } : {}),
+          };
+        },
+        // 成员用户代理会话恒新建（2026-12-17 用户裁决「成员行为与主用户完全一致，新建
+        // 会话就是新建会话」，specs/multi-user.md §8.2 裁决 4）：UA 组新建对话经目录
+        // 服务恒新建（cwd=成员环境 + partner 身份 + 四章同盖），不再路由复用。
+        ...(partnerSessionDirectory
+          ? {
+              createMemberPartnerSession: async (params: {
+                workspacePath: string;
+                personId: string;
+                partnerName?: string;
+              }) => {
+                const created = await partnerSessionDirectory.createMemberPartnerSession(params);
+                return { sessionId: created.sessionId };
+              },
+            }
+          : {}),
+        ...(partnerSessionDirectory
+          ? {
+              recordSessionActivity: async (params) => {
+                await partnerSessionDirectory.recordParticipation(params);
+              },
+              // 发送目标路由（2026-12-15 批 4，specs/multi-user.md §3.3/§12.17）：
+              // 会话按用户隔离执法（非本人创建的会话一律拒绝，无改投——2026-12-15
+              // 用户裁决终态），数据面在成员用户代理目录（现查 meta）。
+              resolveSendTextTarget: async (
+                principal: { personId: string; role: "owner" | "member" },
+                workspacePath: string,
+                sessionId: string,
+              ) =>
+                partnerSessionDirectory.resolveSendTarget({
+                  workspacePath,
+                  principal: { personId: principal.personId, role: principal.role },
+                  sessionId,
+                }),
+              // 成员私有 worker 会话开/复用（specs/multi-user.md §8.2 路径 B 新建入口）：
+              // 成员在 worker 分组「新建对话」（草稿 createSession 携带 targetWorkerId）
+              // 时消费——可见性勾选集执法 + cwd=成员环境 + 创建即归属章。
+              ensureMemberWorkerSession: async (params) =>
+                partnerSessionDirectory.ensureMemberWorkerSession(params),
+            }
+          : {}),
+        // 成员环境隔离（2026-12-15 批 4，specs/multi-user.md §8.2）：ensureEnvironment
+        // 幂等（同人同项目复用）+ CLI worktreeCwd 能力探测。失败一律抛错——成员会话
+        // 拒建（fail-closed，绝不回落主目录执行）；服务缺席（测试形态）不装本选项，
+        // 成员会话保持批 3 前行为（主目录），真机宿主恒注册。
+        ...(worktreeEnvService
+          ? {
+              resolveMemberWorktreeCwd: async (
+                principal: { personId: string },
+                workspacePath: string,
+              ): Promise<MemberWorktreeResolution> => {
+                let capability = worktreeCwdCapabilityByWorkspace.get(workspacePath);
+                if (capability === undefined) {
+                  try {
+                    const envelope = createHostCommandEnvelope({
+                      type: "runtimeCapabilities",
+                      payload: {},
+                      sessionId: null,
+                    });
+                    const ack = await agentService.sendConversationCommandV4({
+                      workspacePath,
+                      envelope,
+                    });
+                    capability =
+                      (ack.status === "accepted" || ack.status === "duplicate") &&
+                      ack.result?.type === "runtimeCapabilities" &&
+                      ack.result.worktreeCwd === true;
+                  } catch (error: unknown) {
+                    logger.warn("worktreeCwd capability probe failed", {
+                      workspacePath,
+                      error: error instanceof Error ? error.message : String(error),
+                    });
+                    capability = false;
+                  }
+                  worktreeCwdCapabilityByWorkspace.set(workspacePath, capability);
+                }
+                if (!capability) {
+                  // 旧 CLI 无 cwd/能力命令：成员会话拒建而非静默回落主目录（隔离语义优先）。
+                  throw new Error("fault.command.worktreeEnvCliCapabilityMissing");
+                }
+                const ensured = await worktreeEnvService.ensureEnvironment({
+                  personId: principal.personId,
+                  projectPath: workspacePath,
+                });
+                return { cwd: ensured.cwd, worktreeRoot: ensured.worktreeRoot };
+              },
+            }
+          : {}),
+      })
     : undefined;
   services.register(IWindowControllerService, windowHostControllerRuntime.service);
   // 未读自动写入只归窗口 base renderer；手机和 remote facade 不能重复消费同一完成信号。
@@ -3177,15 +3318,124 @@ function exposeServicesOnMessagePort(
   }
   if (scopedTerminal) overrides.set(ITerminalService.channelName, scopedTerminal);
   const isWebRemoteAttachment = clientMode === "web-remote-replayable";
+  // 成员连接激活 + 存量收敛（2026-12-13 三定，specs/partner-agents.md §5「首次连接激活」）：
+  // ①幂等 ensure——存量成员（注册表先于预建功能存在的升级路径）与预建失败的缺行在此补齐
+  // （ensure 查重，已有即跳过；正常路径设置页建档/编辑时已预建，此处只是幂等兜底，代价
+  // 是一次列表查询）；②激活——对其全部未激活用户代理翻标志 + 物化确定性组（幂等）。
+  // fire-and-forget——失败不阻断 attachment 装配（下次连接重试）。注意首连收敛含 CLI
+  // 运行时拉起（每白名单项目一次），用户代理组在该轮收敛完成后可见（侧栏刷新即得）。
+  if (attachmentPrincipal?.role === "member" && partnerSessionDirectory) {
+    const activationPersonId = attachmentPrincipal.personId;
+    const activationPaths = attachmentPrincipal.allowedProjectPaths ?? [];
+    void (async () => {
+      let partnerName: string | undefined;
+      try {
+        if (settingServiceForPartnerRoute) {
+          const settings = await settingServiceForPartnerRoute.get();
+          partnerName = settings.lanRemoteControlPersons?.find(
+            (candidate) => candidate.personId === activationPersonId,
+          )?.displayName;
+        }
+      } catch {
+        // 注册表读取失败不阻断收敛（partnerName 仅显示名）。
+      }
+      for (const workspacePath of activationPaths) {
+        try {
+          await partnerSessionDirectory.ensurePartnerSession({
+            workspacePath,
+            personId: activationPersonId,
+            ...(partnerName ? { partnerName } : {}),
+          });
+        } catch (error: unknown) {
+          logger.warn("partner session ensure failed", {
+            personId: activationPersonId,
+            workspacePath,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+      await partnerSessionDirectory.activateMemberPartners({ personId: activationPersonId });
+    })().catch((error: unknown) =>
+      logger.warn("partner session activation failed", {
+        personId: activationPersonId,
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  }
   const baseProjectService = isWebRemoteAttachment
     ? ((overrides.get(IProjectService.channelName) as IProjectService | undefined) ??
       services.getOptional(IProjectService))
     : undefined;
   if (baseProjectService) {
+    // 成员项目访问控制（2026-12-12，specs/multi-user.md §5.6）：成员 attachment 的项目面
+    // 按白名单收敛（读过滤 + 越权写拒绝），组投影同批过滤；机主/本机 attachment 不触碰。
+    // 白名单值 = 项目主目录 path（principal.allowedProjectPaths，连接时固化，改配置成员
+    // 重连后生效）；path → 项目库 id 反查在包装内现查（两套 id 体系，path 是跨层共享键）。
+    const memberAllowedPaths =
+      attachmentPrincipal?.role === "member" ? (attachmentPrincipal.allowedProjectPaths ?? []) : undefined;
+    const resolveAllowedProjectIds = memberAllowedPaths
+      ? createMemberAllowedProjectIdsResolver(baseProjectService, memberAllowedPaths)
+      : undefined;
+    const memberScopedProjectService = memberAllowedPaths
+      ? scopeProjectServiceForMemberAccess(baseProjectService, memberAllowedPaths, {
+          // 未激活用户代理（specs/partner-agents.md §5）对成员不可见（预建窗口收口）。
+          dropInactivePartnerTasks: true,
+        })
+      : baseProjectService;
     overrides.set(
       IProjectService.channelName,
-      webRemoteProjectTreeActivity.decorate(baseProjectService),
+      webRemoteProjectTreeActivity.decorate(memberScopedProjectService),
     );
+    if (resolveAllowedProjectIds) {
+      const baseTaskGroupService =
+        (overrides.get(ITaskGroupService.channelName) as ITaskGroupService | undefined) ??
+        services.getOptional(ITaskGroupService);
+      if (baseTaskGroupService) {
+        const memberPersonId = attachmentPrincipal?.personId ?? "";
+        // 成员可见组装载（specs/partner-agents.md §5 可见树）：已激活用户代理组 + 可见
+        // 智能体勾选展开（master 组哨兵 + 可见 worker 组）；其余组（用户自建/系统组）
+        // 对成员不可见。settings/project 现查——勾选改动随成员重连生效（白名单同语义）。
+        const loadMemberVisibleAgentGroupIds = async (): Promise<ReadonlySet<string>> => {
+          const ids = new Set<string>();
+          if (!settingServiceForPartnerRoute || !baseProjectService || !memberPersonId) return ids;
+          const [settings, projects] = await Promise.all([
+            settingServiceForPartnerRoute.get(),
+            baseProjectService.readProjects(),
+          ]);
+          const byProject =
+            settings.lanRemoteControlMemberVisibleAgents?.[memberPersonId] ?? {};
+          const allowed = new Set(memberAllowedPaths!.map(normalizeProjectPathForAccess));
+          for (const project of projects) {
+            if (!project.roots.some((root) => allowed.has(normalizeProjectPathForAccess(root.rootPath))))
+              continue;
+            const primary = project.roots.find((root) => root.isPrimary) ?? project.roots[0];
+            if (!primary) continue;
+            for (const agentId of byProject[primary.rootPath] ?? []) {
+              if (agentId === LAN_MEMBER_VISIBLE_AGENT_MASTER) {
+                ids.add(mainAgentGroupId(project.id));
+              } else {
+                ids.add(workerGroupId(agentId));
+              }
+            }
+          }
+          return ids;
+        };
+        overrides.set(
+          ITaskGroupService.channelName,
+          scopeTaskGroupServiceForMemberAccess(baseTaskGroupService, resolveAllowedProjectIds, {
+            ownPartnerGroupIds: async () => {
+              if (!partnerSessionDirectory || !memberPersonId) return new Set<string>();
+              return new Set(
+                await partnerSessionDirectory.listActivatedPartnerGroupIds({
+                  personId: memberPersonId,
+                }),
+              );
+            },
+            visibleAgentGroupIds: loadMemberVisibleAgentGroupIds,
+          }),
+        );
+      }
+    }
   }
   const webRemoteProjectTreeRetention = isWebRemoteAttachment
     ? webRemoteProjectTreeActivity.retain()
@@ -3286,7 +3536,7 @@ const windowHostAttachmentRegistry = createWindowHostAttachmentRegistry<
       capabilities: windowRemoteConnectionRegistry.resolveScopedCapabilities(scope),
     };
   },
-  expose: ({ port, services, clientMode, scope, capabilities, terminalOwnerId }) =>
+  expose: ({ port, services, clientMode, scope, capabilities, terminalOwnerId, principal }) =>
     exposeServicesOnMessagePort(
       port,
       services,
@@ -3295,6 +3545,7 @@ const windowHostAttachmentRegistry = createWindowHostAttachmentRegistry<
       scope,
       capabilities,
       terminalOwnerId,
+      principal,
     ),
 });
 
@@ -4227,6 +4478,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
         attachmentId: msg.attachmentId,
         clientMode: msg.clientMode,
         terminalOwnerId: msg.terminalOwnerId,
+        ...(msg.principal ? { principal: msg.principal } : {}),
         scope: msg.scope,
         port,
       });

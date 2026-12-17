@@ -36,7 +36,10 @@ export type {
   PersistedWorkspaceSessionEntry,
   StepvokeProjectEntry,
   LanRemoteControlStatus,
+  LanRemoteControlPerson,
+  LanRemoteControlMemberVisibleAgents,
 } from "./protocol.js";
+export { LAN_MEMBER_VISIBLE_AGENT_MASTER } from "./protocol.js";
 export type { WorkspacePurpose } from "./workspacePurpose.js";
 export { DEFAULT_LOCALE } from "./protocol.js";
 export {
@@ -379,9 +382,25 @@ export * from "./ops-panel/index.js";
 // 消息来源区块协议（P2.6）：schema/渲染/解析单一收口，CLI 注入端与 UI 共享。
 export * from "./message-origin/index.js";
 
+// 人类主体（2026-12-11，specs/multi-user.md §3.1）：owner/member 角色、机主确定性
+// personId、连接携带的 PersonPrincipal。host 注入 + systemStatus/看板/审计共用。
+export * from "./principal/index.js";
+
+// 共享面文件登记表协议（2026-12-13，specs/partner-agents.md §6）：rel_path 校验/类别
+// 归类/条目与修改人 schema/可见性并集口径。登记服务（host）、ManageAgentFiles 工具面
+// 与对账轮共用。
+export * from "./agent-files/index.js";
+
 // 消息流看板流事件（2026-12-09，specs/message-flow-board.md）：CLI 聚合查询与 UI 看板
 // 共享的派生事件 schema（读视图，无独立持久化）。
 export * from "./message-flow/index.js";
+
+// 受管 worktree 环境（2026-12-15，specs/multi-user.md §8）：目录布局/resolver/服务词表。
+// host worktree 服务与 CLI 状态归属解析点（批 4）共用；归属判定禁止绕过 resolver 自行猜路径。
+// **刻意不进根入口**：layout.ts 顶层 import node:crypto（bucket hash），根入口被渲染进程
+// 模块图大量消费——进根入口即在浏览器炸「node:crypto externalized」（vite 桩，2026-12-15
+// 真机首验实测）。一律走子路径 "@stepvoke/shared/worktree-env"（node 侧专用，同
+// partnerSessionDirectoryContract 的 renderer 可达纪律）。
 
 // 模型方案（2026-12-03，正身 specs/model-presets.md）：角色槽位模板 schema 与纯解析，
 // 设置页/composer（UI）与任务门面缺省解析（services）共用。

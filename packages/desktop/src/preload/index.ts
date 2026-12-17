@@ -304,6 +304,29 @@ contextBridge.exposeInMainWorld("stepvoke", {
     ipcRenderer.invoke(PlatformChannels.GetLanRemoteControlStatus),
   rotateLanRemoteControlPairingCode: (): Promise<import("@stepvoke/shared").LanRemoteControlStatus> =>
     ipcRenderer.invoke(PlatformChannels.RotateLanRemoteControlPairingCode),
+  // LAN 多用户成员 CRUD（2026-12-11 批 2，specs/multi-user.md §4）：token 只在创建应答出现一次。
+  listLanRemoteControlPersons: (): Promise<
+    (import("@stepvoke/shared").LanRemoteControlPerson & { connectUrl?: string })[]
+  > => ipcRenderer.invoke(PlatformChannels.ListLanRemoteControlPersons),
+  createLanRemoteControlPerson: (
+    displayName: string,
+  ): Promise<{ person: import("@stepvoke/shared").LanRemoteControlPerson; connectUrl?: string }> =>
+    ipcRenderer.invoke(PlatformChannels.CreateLanRemoteControlPerson, displayName),
+  setLanRemoteControlPersonDisabled: (personId: string, disabled: boolean): Promise<void> =>
+    ipcRenderer.invoke(PlatformChannels.SetLanRemoteControlPersonDisabled, personId, disabled),
+  // 成员项目访问白名单写面（2026-12-12，specs/multi-user.md §5.6）。
+  setLanRemoteControlPersonProjectAccess: (
+    personId: string,
+    projectPaths: string[],
+  ): Promise<void> =>
+    ipcRenderer.invoke(
+      PlatformChannels.SetLanRemoteControlPersonProjectAccess,
+      personId,
+      projectPaths,
+    ),
+  // 编辑成员改名写面（2026-12-12，specs/multi-user.md §5.6）。
+  setLanRemoteControlPersonDisplayName: (personId: string, displayName: string): Promise<void> =>
+    ipcRenderer.invoke(PlatformChannels.SetLanRemoteControlPersonDisplayName, personId, displayName),
   onWebRemoteControlStatusChanged: (
     callback: (status: WebRemoteControlStatus) => void,
   ): (() => void) => {

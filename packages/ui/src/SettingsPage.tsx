@@ -26,6 +26,8 @@ import type {
   UsageEntitlementSnapshot,
   UserInfo,
   StepvokeInteractionBehavior,
+  AgentReconcileSchedule,
+  LanRemoteControlMemberVisibleAgents,
 } from "@stepvoke/shared";
 import { BUILTIN_MODEL_PROVIDER_IDS } from "@stepvoke/shared";
 import {
@@ -40,6 +42,7 @@ import { toast } from "@/components/ui/toast.js";
 import { DesktopWindowFrame } from "@/DesktopWindowFrame.js";
 import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import { logger } from "@/logger.js";
 import { getPathLeaf } from "@/lib/path.js";
 import { useProviderSettingsView } from "@/hooks/useProviderSettingsView.js";
@@ -330,14 +333,17 @@ export function SettingsPage({
   user?: UserInfo | null;
 }) {
   const { intl, localePreference, setLocalePreference } = useStepvokeIntl();
+  // 多用户按角色区分（specs/multi-user.md §9）：member 隐藏主机级分区；owner/缺省全量。
+  const principalRole = usePrincipal().role;
   const { settingsSectionGroups, settingsSections } = useMemo(
     () =>
       createSettingsPageConfig({
         isDesktop: Boolean(isDesktop),
         isMacDesktop: Boolean(isMacDesktop),
         isWindowsDesktop: Boolean(isWindowsDesktop),
+        principalRole,
       }),
-    [isDesktop, isMacDesktop, isWindowsDesktop],
+    [isDesktop, isMacDesktop, isWindowsDesktop, principalRole],
   );
   const isLinuxDesktop = Boolean(isDesktop && !isMacDesktop && !isWindowsDesktop);
   const usesInlineWindowControls = Boolean(isWindowsDesktop || isLinuxDesktop);
@@ -805,9 +811,9 @@ export function SettingsPage({
   // 常驻脚本并发配额（schema 默认 20/60；?? 兜底仅为 sharedSettings 尚未加载时的首帧渲染）。
   const triggerResidentPerWorkspace = sharedSettings?.triggerScriptResidentPerWorkspace ?? 20;
   const triggerResidentGlobalMax = sharedSettings?.triggerScriptResidentGlobalMax ?? 60;
-  // LAN 局域网远控（正身 docs/web-remote-control/lan-remote-control.md §1.1）：开关默认关、端口默认 43112。
+  // LAN 局域网远控（正身 docs/web-remote-control/lan-remote-control.md §1.1）：开关默认关、端口默认 29901（43112 落部分 Windows 保留段，2026-12-12 改默认）。
   const lanRemoteControlEnabled = sharedSettings?.lanRemoteControlEnabled === true;
-  const lanRemoteControlPort = sharedSettings?.lanRemoteControlPort ?? 43112;
+  const lanRemoteControlPort = sharedSettings?.lanRemoteControlPort ?? 29901;
   // 模型方案（specs/model-presets.md §6）：注册表与当前生效 id；activeModelPresetId 悬空
   // 由消费方按未启用处理，这里原样透传。
   const modelPresets = sharedSettings?.modelPresets ?? [];
@@ -1316,6 +1322,33 @@ export function SettingsPage({
         completed: {
           resultSource: "shared_settings",
         },
+      });
+    },
+    [updateSharedSettings],
+  );
+  // 成员可见智能体（2026-12-13 二轮修订，specs/partner-agents.md §5）：独立顶层键
+  // （person 条目 .strict()，批 2 同款裁决）；分管 = 成员天然身份，本键只承载可见性勾选。
+  const handleLanRemoteControlMemberVisibleAgentsChange = useCallback(
+    async (next: LanRemoteControlMemberVisibleAgents) => {
+      await runSettingsActionAsync({
+        featureId: "settings.lanRemoteControl",
+        action: "change_lan_remote_control_member_visible_agents",
+        trigger: "keyboard",
+        operation: () => updateSharedSettings({ lanRemoteControlMemberVisibleAgents: next }),
+        completed: { resultSource: "shared_settings" },
+      });
+    },
+    [updateSharedSettings],
+  );
+  // 项目对账周期（specs/partner-agents.md §7）：仅合伙制项目生效；缺席 = 默认每日 04:00。
+  const handleAgentReconcileSchedulesChange = useCallback(
+    async (next: Record<string, AgentReconcileSchedule>) => {
+      await runSettingsActionAsync({
+        featureId: "settings.lanRemoteControl",
+        action: "change_agent_reconcile_schedules",
+        trigger: "keyboard",
+        operation: () => updateSharedSettings({ agentReconcileSchedules: next }),
+        completed: { resultSource: "shared_settings" },
       });
     },
     [updateSharedSettings],
@@ -2363,6 +2396,10 @@ export function SettingsPage({
                               port={lanRemoteControlPort}
                               onEnabledChange={handleLanRemoteControlEnabledChange}
                               onPortChange={handleLanRemoteControlPortChange}
+                              memberVisibleAgents={sharedSettings?.lanRemoteControlMemberVisibleAgents}
+                              agentReconcileSchedules={sharedSettings?.agentReconcileSchedules}
+                              onMemberVisibleAgentsChange={handleLanRemoteControlMemberVisibleAgentsChange}
+                              onReconcileSchedulesChange={handleAgentReconcileSchedulesChange}
                             />
                           ) : activeSection === "modelPresets" ? (
                             <ModelPresetsSection

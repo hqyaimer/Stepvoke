@@ -160,7 +160,13 @@ export type {
   StepvokeAgentConnectionScope,
   StepvokeAgentV4ClientMode,
   StepvokeAgentV4ConnectionContext,
+  MemberWorktreeResolution,
+  PartnerIdentityResolution,
 } from "./stepvoke-agent/stepvokeAgentConnectionScope.js";
+// host 侧 v4 命令信封构造**刻意不在根入口导出**：stepvokeV4HostCommand.ts 顶层
+// import node:crypto（randomBytes/uuidv7），根入口被渲染进程消费——进根即 vite
+// externalize 崩（2026-12-15 真机首验实测，同 worktree-env 教训）。node 侧一律经
+// "@stepvoke/services/node"（node.ts 再导出）。
 export type {
   StepvokeAgentAttachmentBeginParams,
   StepvokeAgentAttachmentChunkParams,
@@ -429,3 +435,30 @@ export { IOpsPanelService } from "#src/ops-panel/contract.js";
 // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：服务描述符（同款 renderer
 // 可达纪律；repo/service/migration 是 node 侧，经深路径消费）。
 export { IProjectEnvService } from "#src/project-env/contract.js";
+// 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：服务描述符（同款纪律）。
+export { IAgentFilesService } from "#src/agent-files/contract.js";
+export type {
+  BuildReconcileReportParams,
+  ReconcileDiffItem,
+  ReconcileReport,
+  RegisterWriteParams,
+  SelfHealReport,
+  SetAllowedUsersParams,
+  SetStatusParams,
+} from "#src/agent-files/contract.js";
+// 成员用户代理目录（2026-12-13 二轮修订，specs/partner-agents.md §5）：服务描述符（同款
+// renderer 可达纪律；工厂/仓储在实现文件里是 node 侧，经深路径消费——白屏回归教训：
+// 实现文件 import task-groups 仓储，进公开导出会把 node:crypto 吸进渲染进程模块图）。
+export { IPartnerSessionDirectoryService } from "./session/partnerSessionDirectoryContract.js";
+export type {
+  EnsurePartnerSessionParams,
+  PartnerSessionEntry,
+} from "./session/partnerSessionDirectoryContract.js";
+// 受管 worktree 环境服务（2026-12-15 批 4，specs/multi-user.md §8）：同款 renderer 可达
+// 纪律——只出契约描述符，实现（git/fs 链）经深路径消费。
+export { IWorktreeEnvService } from "./worktree-env/serviceContract.js";
+export type {
+  EnsureWorktreeEnvironmentParams,
+  EnsuredWorktreeEnvironment,
+  RemoveWorktreeEnvironmentParams,
+} from "./worktree-env/serviceContract.js";

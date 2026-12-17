@@ -18,6 +18,7 @@ import {
   type StepvokeEndpointUrls,
   type HostPreparedProjectWorkspace,
   type HostProjectWorkspaceNavigationInput,
+  type PersonPrincipal,
   resolveUnrecognizedWebRemoteControlRequest,
   resolveWebRemoteControlWorkspaceKey,
   type WebRemoteControlAppPayload,
@@ -120,6 +121,12 @@ export interface WebRemoteControlStartAuthorization {
   remoteSessionId?: string;
 }
 
+/** LAN 成员 device 会话对账规格：deviceSid 与成员专属链接里的 sid 一致（`lan-u-<personId>`）。 */
+export interface WebRemoteControlLanMemberSessionSpec {
+  deviceSid: string;
+  displayName?: string;
+}
+
 const WEB_REMOTE_CONTROL_START_AUTHORIZATION_TTL_MS = 30_000;
 
 interface WindowControlLifecycle {
@@ -140,6 +147,10 @@ interface WindowControlRuntime {
   failure?: WebRemoteControlFailure;
   deviceSid: string;
   deviceMid: string;
+  /** LAN 成员会话的宿主窗口：host 面调用按它路由；缺省 = windowId（owner 自身窗口会话）。 */
+  hostWindowId?: number;
+  /** LAN 成员会话标记：状态不上报弹窗、不认领终端 owner、手机日志拉取不选中。 */
+  isLanMemberSession?: boolean;
   connectUrl: string;
   qrUrl: string;
   transport: WebRemoteControlDeviceTransportLike;
@@ -212,7 +223,12 @@ interface WebRemoteControlManagerDependencies {
   onStatusChanged?: (windowId: number, status: WebRemoteControlStatus) => void;
   attachWorkspaceHost: (
     windowId: number,
-    context: WebRemoteControlContext & { kind: "local" | "remote"; terminalOwnerId?: string },
+    context: WebRemoteControlContext & {
+      kind: "local" | "remote";
+      terminalOwnerId?: string;
+      /** 释放隔离键：LAN 成员会话按自身 runtime id 回收 attachment，不误伤宿主窗口的机主 attachment。 */
+      disposalKey?: number;
+    },
   ) => Promise<WebRemoteControlHostAttachmentHandle>;
   setTerminalOwner: (windowId: number, ownerId: string | null) => void;
   releaseWorkspaceHostAttachment: (attachmentId: string) => void;
@@ -224,6 +240,22 @@ interface WebRemoteControlManagerDependencies {
   createDeviceTransport?: (
     options: WebRemoteControlDeviceTransportOptions,
   ) => WebRemoteControlDeviceTransportLike;
+  /**
+   * terminal 连接的人类主体反查（2026-12-11 批 2，specs/multi-user.md §5）：LAN 服务器
+   * 按 token 绑定（auth_init 的 device_sid → principal），main 注入。bridge-open 建
+   * attachment 时带进 context、bootstrap-response 回给页面（「我是谁」）；缺席/未注入
+   * = 旧口径（host 侧按 owner 兜底）。
+   */
+  getTerminalPrincipal?: (deviceSid: string) => PersonPrincipal | undefined;
+  /** 成员项目白名单现查加载器（specs/multi-user.md §5.6 即时生效）：按人读当前 AppSettings；
+   *  加载器存在但该人无条目 = fail-closed 空；缺席（未接线）回落 principal 固化值。 */
+  loadLanMemberAllowedProjectPaths?: (personId: string) => Promise<string[] | undefined>;
+  /**
+   * LAN 成员会话宿主窗口（2026-12-11 真机修复）：成员 device 连接没有真实窗口，
+   * host 面调用（attachment/项目准备/renderer 动作/终端）统一落到这个窗口。
+   * 返回 undefined 时成员会话延迟启动（宿主窗口就绪后的 sync 会再次尝试）。
+   */
+  getLanMemberHostWindowId?: () => number | undefined;
   /** 手机实时日志（mobile-log）落盘；未注入时直接丢弃。 */
   mobileLogSink?: Pick<MobileLogSink, "append">;
   /** 手机日志拉取单片超时（单测注入）。 */
@@ -287,6 +319,11 @@ function wrapElectronPort(port: MessagePortMain): MessagePortLike {
       port.close();
     },
   };
+}
+
+/** host 面调用按宿主窗口路由：LAN 成员会话没有自己的窗口，其余会话 = 自身 windowId。 */
+function hostWindowIdOf(runtime: WindowControlRuntime): number {
+  return runtime.hostWindowId ?? runtime.windowId;
 }
 
 function getPathLabel(workspacePath: string): string {
@@ -627,11 +664,22 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
       };
     }
     disposeRuntimeBridgeResources(runtime);
-    if (hadOwner) dependencies.setTerminalOwner(runtime.windowId, null);
+    // 成员会话未占用 host 终端 owner 槽位，结束时不向 host 发清空（否则会误清机主的槽位）。
+    if (hadOwner && !runtime.isLanMemberSession)
+      dependencies.setTerminalOwner(hostWindowIdOf(runtime), null);
     sendPendingBridgeInvalidation(runtime);
   }
 
   function ensureTerminalOwner(runtime: WindowControlRuntime, clientSessionId?: string): void {
+    // LAN 成员会话不认领 host 终端 owner（2026-12-11 真机修复）：host 终端 owner 是单槽位，
+    // 成员认领会回收机主页面的终端 scope。成员只做本地 claim（bridge 身份守卫需要），
+    // attachment 不带 terminalOwnerId → host 按 attachment 生命周期自建/回收终端 scope。
+    if (runtime.isLanMemberSession) {
+      if (!clientSessionId) return;
+      if (runtime.terminalOwner?.clientSessionId === clientSessionId) return;
+      runtime.terminalOwner = { clientSessionId, id: randomUUID() };
+      return;
+    }
     if (!clientSessionId) {
       // 旧页面没有认领协议，不能继承上一页面的 owner；回退到 attachment 回收。
       // bootstrap 是认领/读取，不是断线事件；旧客户端重复 bootstrap 不应销毁其活跃 bridge。
@@ -642,7 +690,7 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     endTerminalOwner(runtime);
     const id = randomUUID();
     runtime.terminalOwner = { clientSessionId, id };
-    dependencies.setTerminalOwner(runtime.windowId, id);
+    dependencies.setTerminalOwner(hostWindowIdOf(runtime), id);
   }
 
   function isCurrentBridgeRuntime(
@@ -722,6 +770,8 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
   }
 
   function emitRuntimeStatus(runtime: WindowControlRuntime): void {
+    // LAN 成员会话没有自己的窗口弹层：状态不上报（成员侧感知来自页面自身连接状态）。
+    if (runtime.isLanMemberSession) return;
     dependencies.onStatusChanged?.(runtime.windowId, buildRuntimeStatus(runtime));
   }
 
@@ -931,7 +981,7 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     dependencies.logger.info(
       `[web-remote-control] stopped window=${windowId} session=${runtime.deviceSid} reason=${reason}`,
     );
-    emitIdleStatus(windowId);
+    if (!runtime.isLanMemberSession) emitIdleStatus(windowId);
   }
 
   function requireAuthentication(windowId: number): void {
@@ -978,19 +1028,51 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     };
   }
 
+  function normalizeWorkspacePathForAccess(path: string): string {
+    // 项目目录 ↔ workspacePath 匹配归一（Windows 大小写不敏感 + 反斜杠统一为正斜杠）。
+    const unified = path.replace(/\\/g, "/");
+    return process.platform === "win32" ? unified.toLowerCase() : unified;
+  }
+
+  function isWorkspacePathWithinAllowed(workspacePath: string, allowedPaths: readonly string[]): boolean {
+    const candidate = normalizeWorkspacePathForAccess(workspacePath);
+    return allowedPaths.some((allowed) => {
+      const path = normalizeWorkspacePathForAccess(allowed);
+      if (path.length === 0) return false;
+      return candidate === path || candidate.startsWith(`${path}/`);
+    });
+  }
+
   function getAvailableWorkspaces(
     runtime: WindowControlRuntime,
   ): WebRemoteControlWorkspaceTarget[] {
     const workspaceByKey = new Map<string, WebRemoteControlWorkspaceTarget>();
 
-    for (const workspace of availableWorkspacesByWindowId.get(runtime.windowId) ?? []) {
+    // LAN 成员会话共享宿主窗口的工作区快照（specs/multi-user.md §5.2）。
+    for (const workspace of availableWorkspacesByWindowId.get(hostWindowIdOf(runtime)) ?? []) {
       // Bugfix: 手机端 workspace 列表需要和桌面端一致展示已断开的 SSH 项目。
       // 这里仅保留列表项；真正创建 bridge 时仍会校验 remoteSessionId，避免未连接项目被直接打开聊天。
       workspaceByKey.set(resolveWebRemoteControlWorkspaceKey(workspace), workspace);
     }
 
+    // 成员项目访问控制（2026-12-12，specs/multi-user.md §5.6）：成员页首页工作区列表
+    // 按白名单过滤（workspacePath 落在白名单项目主目录或其子树内才算该项目）。白名单
+    // 走现查缓存（memberAllowedPathsLive）——机主收回即时生效，不再等重连。fail-closed：
+    // 白名单缺席/空 = 列表为空；owner 不触碰（返回 undefined）。
+    const allowedPaths = memberAllowedPathsLive(runtime);
+    if (allowedPaths !== undefined) {
+      // Map 迭代中删除当前项是安全的（被删条目不再访问），无需先拷贝数组。
+      for (const [key, workspace] of workspaceByKey) {
+        if (!isWorkspacePathWithinAllowed(workspace.workspacePath, allowedPaths)) {
+          workspaceByKey.delete(key);
+        }
+      }
+    }
+
     const currentTarget = getRuntimeWorkspaceTarget(runtime);
-    if (isBridgeableRemoteTarget(currentTarget)) {
+    // LAN 成员会话无启动 workspace（workspacePath 为空）：没有 bridge 时不能把空路径
+    // 当成「当前工作区」混进列表；owner runtime 的启动 workspace 恒非空，行为不变。
+    if (currentTarget.workspacePath && isBridgeableRemoteTarget(currentTarget)) {
       const currentKey = resolveWebRemoteControlWorkspaceKey(currentTarget);
       if (!workspaceByKey.has(currentKey)) {
         workspaceByKey.set(currentKey, currentTarget);
@@ -1025,6 +1107,11 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
       initialViewState: getRuntimeInitialViewState(runtime),
       mobileViewState: runtime.mobileViewState,
       mobileTaskViewEpoch: runtime.mobileTaskViewEpoch,
+      // 连接主体回给页面（specs/multi-user.md §5）：Root 据此区分机主/成员（UI 裁剪 +
+      // 「我是谁」）；缺席 = 旧桌面，页面按 owner 口径处理。
+      ...(dependencies.getTerminalPrincipal
+        ? { principal: dependencies.getTerminalPrincipal(runtime.deviceSid) }
+        : {}),
     };
   }
 
@@ -1118,7 +1205,7 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     const pending = runtime.bridgeOpen;
     runtime.bridgeOpen = undefined;
     if (pending?.preparingProject)
-      dependencies.cancelProjectPreparation?.(runtime.windowId, pending.hostRequestId);
+      dependencies.cancelProjectPreparation?.(hostWindowIdOf(runtime), pending.hostRequestId);
   }
 
   function createWorkspaceBridge(
@@ -1194,7 +1281,7 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
         throw new Error("Project navigation is unavailable.");
       try {
         const prepared = await dependencies.prepareProjectWorkspace(
-          runtime.windowId,
+          hostWindowIdOf(runtime),
           intent,
           pending.hostRequestId,
         );
@@ -1222,6 +1309,17 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     if (!isBridgeableRemoteTarget(target)) {
       throw new Error("目标远程工作区尚未连接，无法创建 bridge，请先重连。");
     }
+    // 成员项目访问控制（§5.6 即时生效）：bridge-open 现查白名单——列表缓存未刷新的
+    // 窗口期里，固化 principal 仍可能让 find() 命中已收回项目，这里显式拒绝并给出原因。
+    if (runtime.isLanMemberSession) {
+      const openAllowedPaths = memberAllowedPathsLive(runtime);
+      if (
+        openAllowedPaths !== undefined &&
+        !isWorkspacePathWithinAllowed(target.workspacePath, openAllowedPaths)
+      ) {
+        throw new Error("项目访问已被机主收回，无法打开该项目。");
+      }
+    }
     const targetWorkspaceKey = resolveWebRemoteControlWorkspaceKey(target);
 
     const invalidation = runtime.pendingBridgeInvalidation;
@@ -1242,7 +1340,12 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     emitRuntimeStatus(runtime);
 
     const bridgeRuntime: WorkspaceBridgeRuntime = {
-      terminalOwnerId: request.terminalClientSessionId ? runtime.terminalOwner?.id : undefined,
+      // 成员 attachment 不带 terminalOwnerId（host 按 attachment 生命周期回收成员终端，
+      // 见 ensureTerminalOwner 成员分支注释）。
+      terminalOwnerId:
+        request.terminalClientSessionId && !runtime.isLanMemberSession
+          ? runtime.terminalOwner?.id
+          : undefined,
       bridgeSessionId: request.bridgeSessionId,
       bridgeGeneration: request.bridgeGeneration,
       recoveryId: request.recoveryId,
@@ -1265,15 +1368,22 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
 
     let acquired: WebRemoteControlHostAttachmentHandle | undefined;
     try {
-      acquired = await dependencies.attachWorkspaceHost(runtime.windowId, {
+      // 连接主体随 bridge 进 attachment 链（specs/multi-user.md §5）：host 据此盖印
+      // 「谁发的消息」；反查缺席（旧桌面/未注入）缺省，host 按 owner 兜底。
+      const connectionPrincipal = dependencies.getTerminalPrincipal?.(runtime.deviceSid);
+      acquired = await dependencies.attachWorkspaceHost(hostWindowIdOf(runtime), {
         workspacePath: target.workspacePath,
         workspaceIdentity: target.workspaceIdentity,
         remoteSessionId: target.remoteSessionId,
         initialTaskId: request.taskId,
         kind: target.kind,
+        // LAN 成员会话的 attachment 挂在宿主窗口 host 上，但释放按成员会话自身回收，
+        // 不与宿主窗口的机主 attachment 混淆（disposalKey 语义见 shared attachments）。
+        ...(runtime.isLanMemberSession ? { disposalKey: runtime.windowId } : {}),
         ...(bridgeRuntime.terminalOwnerId
           ? { terminalOwnerId: bridgeRuntime.terminalOwnerId }
           : {}),
+        ...(connectionPrincipal ? { principal: connectionPrincipal } : {}),
       });
       if (!isCurrentBridgeRuntime(runtime, bridgeRuntime) || runtime.bridgeOpen !== pending) {
         dependencies.releaseWorkspaceHostAttachment(acquired.attachmentId);
@@ -1419,7 +1529,7 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     request: Extract<WebRemoteControlAppPayload, { stepvoke_type: "workspace-reconnect-request" }>,
   ): Promise<void> {
     try {
-      await dependencies.reconnectWorkspace(runtime.windowId, request.workspaceKey);
+      await dependencies.reconnectWorkspace(hostWindowIdOf(runtime), request.workspaceKey);
       sendAppPayload(runtime, {
         stepvoke_type: "workspace-reconnect-response",
         requestId: request.requestId,
@@ -1442,7 +1552,7 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     request: WebRemoteControlActionRequestPayload,
   ): Promise<void> {
     const response = await respondToWebRemoteControlActionRequest(
-      runtime.windowId,
+      hostWindowIdOf(runtime),
       request,
       dependencies.runRendererAction,
     );
@@ -1526,6 +1636,19 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
   function routeRawTransportCandidate(runtime: WindowControlRuntime, payload: unknown): boolean {
     const bridge = runtime.currentBridge;
     if (!bridge || bridge.degraded) return false;
+    // 成员项目访问控制（§5.6 即时生效）：rpc-frame 是成员页全部业务流量的收口，这里
+    // 每帧现查白名单——bridge 建立后项目被收回时，窗口期的帧也进不去（防误触非安全
+    // 边界，单点拦截在 main）；收回的 bridge 由 refreshLanMemberProjectAccess 主动降级。
+    if (runtime.isLanMemberSession) {
+      const frameAllowedPaths = memberAllowedPathsLive(runtime);
+      if (
+        frameAllowedPaths !== undefined &&
+        !isWorkspacePathWithinAllowed(bridge.workspacePath, frameAllowedPaths)
+      ) {
+        degradeBridgeAfterRawFault(runtime, bridge, "member-project-access-revoked");
+        return false;
+      }
+    }
     return bridge.relayProtocol?.acceptPayload(payload) ?? false;
   }
 
@@ -1661,7 +1784,10 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
       runtime?.transportState === "paired" && runtime.mobileConnected;
     const preferred = windowId === undefined ? undefined : runtimes.get(windowId);
     if (isPaired(preferred)) return preferred;
-    return [...runtimes.values()].find((runtime) => isPaired(runtime));
+    // LAN 成员连接不是机主的手机：日志拉取（owner 操作）不能选中成员会话。
+    return [...runtimes.values()].find(
+      (runtime) => !runtime.isLanMemberSession && isPaired(runtime),
+    );
   }
 
   function mapTransportState(
@@ -1786,6 +1912,204 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     });
   }
 
+  // ---- LAN 成员会话（specs/multi-user.md §5.2，2026-12-11 真机修复） --------------------
+  //
+  // 成员专属链接携带按人派生的 sid（`lan-u-<personId>`），LAN relay 按 device_sid 配对
+  // terminal↔device：此前只有机主 runtime 一条 device 连接（sid = lan-<hash>），成员页面
+  // auth_init 后永远 waiting，最终报「桌面端离线」。修复 = 每个启用成员一条 device 连接，
+  // 各自与自己的成员页面配对（互不踢线，机主手机会话不受影响）。
+  //
+  // 成员 runtime 用负数 synthetic windowId 做 map key；所有 host 面调用按 hostWindowId
+  // 落到宿主窗口。成员不认领终端 owner、状态不上报弹窗、attachment 按 disposalKey 隔离释放。
+
+  let nextLanMemberWindowId = 0;
+  // 成员项目白名单现查缓存（specs/multi-user.md §5.6 即时生效）：白名单在 principal 上
+  // 随连接固化，已连接成员感知不到机主的新配置——manager 侧按人维护一份「当前配置」
+  // 同步缓存，加载器由 main 注入（读 AppSettings）。列表过滤 / bridge-open / rpc-frame
+  // 三处执法面统一走 memberAllowedPathsLive；写路径（main 的白名单 IPC）调用
+  // refreshLanMemberProjectAccess 立即刷新缓存并作用到已连接成员。
+  const memberAllowedPathsCacheByPersonId = new Map<string, string[]>();
+  function memberAllowedPathsLive(runtime: WindowControlRuntime): string[] | undefined {
+    if (!runtime.isLanMemberSession) return undefined;
+    const principal = dependencies.getTerminalPrincipal?.(runtime.deviceSid);
+    if (principal?.role !== "member") return undefined;
+    return (
+      memberAllowedPathsCacheByPersonId.get(principal.personId) ??
+      principal.allowedProjectPaths ??
+      []
+    );
+  }
+  async function loadMemberAllowedPathsIntoCache(personId: string): Promise<void> {
+    if (!dependencies.loadLanMemberAllowedProjectPaths) return;
+    let paths: string[] = [];
+    try {
+      // 加载器存在但该人无条目 = fail-closed 空（与 principal 缺席语义一致）。
+      paths = (await dependencies.loadLanMemberAllowedProjectPaths(personId)) ?? [];
+    } catch (error) {
+      dependencies.logger.warn("[web-remote-control] load member project access failed", {
+        personId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+    memberAllowedPathsCacheByPersonId.set(personId, paths);
+  }
+  // 白名单写路径回调（main 在保存后按人调用）：现查缓存刷新 → 已收回的进行中 bridge
+  // 立即降级踢出（复用 raw-fault：bridge-degraded 通知页面 + 释放成员 attachment），
+  // 工作区列表强制重推（项目立刻从成员侧栏消失）。
+  async function refreshLanMemberProjectAccess(personId: string): Promise<void> {
+    await loadMemberAllowedPathsIntoCache(personId);
+    for (const runtime of runtimes.values()) {
+      if (!runtime.isLanMemberSession) continue;
+      const principal = dependencies.getTerminalPrincipal?.(runtime.deviceSid);
+      if (principal?.personId !== personId) continue;
+      const bridge = runtime.currentBridge;
+      const allowedPaths = memberAllowedPathsLive(runtime);
+      if (
+        bridge &&
+        !bridge.degraded &&
+        allowedPaths !== undefined &&
+        !isWorkspacePathWithinAllowed(bridge.workspacePath, allowedPaths)
+      ) {
+        degradeBridgeAfterRawFault(runtime, bridge, "member-project-access-revoked");
+      }
+      pushWorkspaceListUpdated(runtime, true);
+    }
+  }
+
+  const startingLanMemberSids = new Set<string>();
+
+  function findLanMemberRuntimeByDeviceSid(deviceSid: string): WindowControlRuntime | undefined {
+    for (const runtime of runtimes.values()) {
+      if (runtime.isLanMemberSession && runtime.deviceSid === deviceSid) return runtime;
+    }
+    return undefined;
+  }
+
+  async function startLanMemberSession(spec: WebRemoteControlLanMemberSessionSpec): Promise<void> {
+    if (findLanMemberRuntimeByDeviceSid(spec.deviceSid)) return;
+    if (startingLanMemberSids.has(spec.deviceSid)) return;
+    startingLanMemberSids.add(spec.deviceSid);
+    try {
+      const hostWindowId = dependencies.getLanMemberHostWindowId?.();
+      if (hostWindowId === undefined) {
+        // 应用刚启动窗口未就绪：延迟到宿主窗口就绪后的下一次 sync（syncWebRemoteControlWorkspaces）。
+        dependencies.logger.info(
+          "[web-remote-control] LAN member session deferred: host window not ready",
+          { deviceSid: spec.deviceSid },
+        );
+        return;
+      }
+      const endpointUrls = await dependencies.getEndpointUrls?.();
+      const relayWsUrl = endpointUrls?.relayWsUrl ?? dependencies.relayWsUrl;
+      const endpointOrigin = new URL(
+        endpointUrls?.origin ?? dependencies.mobileRemoteControlUrl,
+      ).origin;
+      const http = createWebRemoteControlV2Http(endpointOrigin);
+      const windowId = --nextLanMemberWindowId;
+      let runtime: WindowControlRuntime;
+      const transport = createTransport({
+        relayWsUrl,
+        deviceMid: dependencies.deviceMid,
+        meta: {
+          platform: process.platform,
+          version: dependencies.appVersion,
+          name: dependencies.deviceName,
+        },
+        // LAN device 角色仅要求 loopback（spec docs/web-remote-control/lan-remote-control.md §3）；
+        // getLogin 在 LAN 模式返回配对码合成身份，换码后按连接尝试重取 token 自愈。
+        getToken: async (transportSignal) => {
+          const login = await dependencies.getLogin();
+          if (!login?.jwt) {
+            throw new WebRemoteControlV2ConnectionError("auth-required", true);
+          }
+          return http.token(login.jwt, transportSignal);
+        },
+        // 成员 sid 固定按人派生，跳过 device 注册（LAN ws2 auth_init 不回查注册表）。
+        resolveDeviceSid: async () => spec.deviceSid,
+        logger: dependencies.logger,
+        onStateChange: (state) => {
+          if (runtimes.get(runtime.windowId) !== runtime) return;
+          mapTransportState(runtime, state);
+        },
+        onPayload: (payload) => routePayload(runtime, payload),
+        onUnrecognizedPayload: (value) => respondToUnrecognizedPayload(runtime, value),
+        onRawTransportPayload: (payload) => routeRawTransportCandidate(runtime, payload),
+        onRawTransportFault: (reasonCode) =>
+          runtime.currentBridge?.relayProtocol?.markDegraded(reasonCode),
+        onSendReady: (event) => {
+          flushPendingOutboundPayloads(runtime);
+          sendPendingBridgeInvalidation(runtime);
+          const isFirstSendReadyForPairing = !runtime.hasObservedSendReadyForPairing;
+          runtime.hasObservedSendReadyForPairing = true;
+          if (event.kind === "reconnected-socket" || isFirstSendReadyForPairing) {
+            requestMobileTaskView(runtime);
+          }
+          const relayProtocol = runtime.currentBridge?.relayProtocol;
+          if (relayProtocol && !relayProtocol.isDegraded()) relayProtocol.replayUnacknowledged();
+        },
+        onError: (error) => {
+          dependencies.logger.warn("[web-remote-control] LAN member session fatal error", {
+            deviceSid: spec.deviceSid,
+            message: error.message,
+          });
+          // 非重试错误时 transport 已停：摘掉 runtime 让下一次 sync 重建（如端口变化后）。
+          void stopWindowRuntime(runtime.windowId, "lan-member-session-error");
+        },
+      });
+      runtime = {
+        windowId,
+        hostWindowId,
+        isLanMemberSession: true,
+        workspacePath: "",
+        status: "starting",
+        deviceSid: spec.deviceSid,
+        deviceMid: dependencies.deviceMid,
+        connectUrl: "",
+        qrUrl: "",
+        transport,
+        mobileConnected: false,
+        hasEverPaired: false,
+        hasObservedSendReadyForPairing: false,
+        pendingOutboundPayloads: [],
+      };
+      runtimes.set(windowId, runtime);
+      transport.start();
+      // 白名单现查缓存预热（§5.6 即时生效）：principal 固化值在加载完成前兜底，加载后
+      // 按当前配置重推一次列表（机主在成员连接前刚改过配置的场景）。
+      const memberPrincipal = dependencies.getTerminalPrincipal?.(runtime.deviceSid);
+      if (memberPrincipal?.role === "member") {
+        void loadMemberAllowedPathsIntoCache(memberPrincipal.personId).then(() => {
+          if (runtimes.get(runtime.windowId) === runtime) {
+            pushWorkspaceListUpdated(runtime, true);
+          }
+        });
+      }
+      dependencies.logger.info(
+        `[web-remote-control] LAN member session started deviceSid=${spec.deviceSid} hostWindow=${hostWindowId}`,
+      );
+    } finally {
+      startingLanMemberSids.delete(spec.deviceSid);
+    }
+  }
+
+  function syncLanMemberSessions(sessions: WebRemoteControlLanMemberSessionSpec[]): void {
+    const wanted = new Set(sessions.map((session) => session.deviceSid));
+    // 吊销/停用/关开关：对应成员 device 连接即停（成员页面立刻离线，链接换取 token 也已失效）。
+    // 先收集再停止：stopWindowRuntime 会同步改 runtimes，不能边遍历边删。
+    const staleWindowIds: number[] = [];
+    for (const [windowId, runtime] of runtimes) {
+      if (runtime.isLanMemberSession && !wanted.has(runtime.deviceSid)) {
+        staleWindowIds.push(windowId);
+      }
+    }
+    for (const windowId of staleWindowIds) {
+      void stopWindowRuntime(windowId, "lan-member-session-revoked");
+    }
+    for (const spec of sessions) {
+      void startLanMemberSession(spec);
+    }
+  }
+
   return {
     startNotifications: () => notificationConnection.start(),
     refreshNotifications: () => notificationConnection.refresh(),
@@ -1795,6 +2119,8 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
       resolveLocale: Parameters<MobilePushConnection["send"]>[1],
     ) => notificationConnection.send(event, resolveLocale),
     disposeNotifications: () => notificationConnection.dispose(),
+    syncLanMemberSessions,
+    refreshLanMemberProjectAccess,
     authorizeStart,
     async startAuthorized(
       windowId: number,
@@ -2217,10 +2543,16 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
     syncAvailableWorkspaces(windowId: number, workspaces: WebRemoteControlWorkspaceTarget[]): void {
       availableWorkspacesByWindowId.set(windowId, workspaces);
       const runtime = runtimes.get(windowId);
-      if (!runtime) {
-        return;
+      if (runtime) {
+        pushWorkspaceListUpdated(runtime);
       }
-      pushWorkspaceListUpdated(runtime);
+      // LAN 成员会话共享宿主窗口的工作区快照：列表变化同步推给已配对成员页
+      // （按成员各自签名去重，未配对时走 50 项缓冲，重连后 flush）。
+      for (const memberRuntime of runtimes.values()) {
+        if (memberRuntime.isLanMemberSession && hostWindowIdOf(memberRuntime) === windowId) {
+          pushWorkspaceListUpdated(memberRuntime);
+        }
+      }
     },
 
     async replaceRemoteSession(event: {
@@ -2281,6 +2613,17 @@ export function createWebRemoteControlManager(dependencies: WebRemoteControlMana
       await stopWindowRuntime(windowId, "window-disposed");
       availableWorkspacesByWindowId.delete(windowId);
       pushedWorkspaceListSignaturesByWindowId.delete(windowId);
+      // 宿主窗口关闭：挂在它上面的 LAN 成员会话一并停止（attachment 已随窗口 host 消亡）。
+      // 先收集再停止：stopWindowRuntime 会同步改 runtimes，不能边遍历边删。
+      const memberWindowIds: number[] = [];
+      for (const [memberWindowId, runtime] of runtimes) {
+        if (runtime.isLanMemberSession && hostWindowIdOf(runtime) === windowId) {
+          memberWindowIds.push(memberWindowId);
+        }
+      }
+      for (const memberWindowId of memberWindowIds) {
+        await stopWindowRuntime(memberWindowId, "host-window-disposed");
+      }
     },
 
     failRemoteSession(

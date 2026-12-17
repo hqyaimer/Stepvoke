@@ -87,6 +87,13 @@ export interface RegularTurnLoopState {
   automationId?: string;
   /** Host admission 显式传入的本轮闲时任务身份；与 automationId 互斥，不从持久 meta 推断。 */
   offPeakTaskId?: string;
+  /**
+   * 本轮发起人的人类身份（2026-12-11 多用户批 1，specs/multi-user.md §7）：从本轮消费
+   * 输入的 systemStatus.userId 取（host 盖印/ContactAgent 派发链携带），随 executeTools
+   * options 进 ToolExecutionContext 供审计（结构化日志/OTel）——机制层事实，不来自
+   * 模型输入，不进模型上下文、不进工具入参。匿名输入（未盖印）缺席。
+   */
+  requesterUserId?: string;
   /** CronCreate 命中全局上限后，本用户 turn 永久切为纯文本回复，禁止模型自行恢复。 */
   automationCreateLimitReached?: boolean;
   anomalyWarningsInjected: number;

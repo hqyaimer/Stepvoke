@@ -13,6 +13,7 @@ import { STEPVOKE_ENABLED_AGENT_PROVIDERS } from "./stepvoke-agent-policy.js";
 import { DYNAMIC_WORKFLOW_MODES } from "./dynamic-workflow-feature.js";
 import { normalizeStepvokeEndpointOrigin } from "./stepvokeEndpoint.js";
 import { modelPresetSchema } from "./model-presets.js";
+import { agentReconcileScheduleSchema } from "./agent-files/agent-files.js";
 import {
   DEFAULT_EMBEDDED_BROWSER_VIEWPORT_PREFERENCE,
   embeddedBrowserViewportPreferenceSchema,
@@ -172,6 +173,33 @@ const webRemoteControlLastEnabledContextSchema = z.object({
 });
 // LAN 远控端口：合法 TCP 端口范围；非法值在解析时丢弃，运行时回退默认端口。
 const lanRemoteControlPortSchema = z.number().int().min(1).max(65535);
+
+/** LAN 多用户成员条目（2026-12-11 批 2，specs/multi-user.md §4）；token 不在此（存 credential）。 */
+export const lanRemoteControlPersonSchema = z
+  .object({
+    personId: z.string().regex(/^m-[0-9a-f]{8}$/),
+    displayName: z.string().trim().min(1).max(80),
+    createdAt: z.number().int().nonnegative(),
+    disabled: z.boolean().optional(),
+  })
+  .strict();
+export type LanRemoteControlPersonEntry = z.infer<typeof lanRemoteControlPersonSchema>;
+
+/**
+ * 成员可见智能体（2026-12-13 二轮修订，specs/partner-agents.md §5）：personId → 项目
+ * 主目录 path → 可见智能体 id 数组（"master" 哨兵 + worker id）。数组去重收口；
+ * 缺席/空 = 只见自己的用户代理（缺省语义）。
+ */
+export const lanRemoteControlMemberVisibleAgentsSchema = z.record(
+  z.string().regex(/^m-[0-9a-f]{8}$/),
+  z.record(
+    z.string().min(1),
+    z
+      .array(z.string().min(1).max(128))
+      .max(200)
+      .transform((values) => Array.from(new Set(values))),
+  ),
+);
 const stepvokeEndpointOriginSchema = z.preprocess((value) => {
   if (typeof value !== "string") {
     return undefined;
@@ -660,6 +688,18 @@ const appSettingsObjectSchema = z.object({
   // 端口必须同时出现在 objectSchema 与 patchSchema，否则合并重解析时被剥离、重启后回退。
   lanRemoteControlEnabled: z.boolean().default(false),
   lanRemoteControlPort: lanRemoteControlPortSchema.optional(),
+  // LAN 多用户成员注册表（2026-12-11 批 2，specs/multi-user.md §4）：与 patch schema 双声明。
+  lanRemoteControlPersons: z.array(lanRemoteControlPersonSchema).default([]),
+  // 成员项目访问白名单（2026-12-12，specs/multi-user.md §5.6）：personId → 项目 id 列表，
+  // 独立顶层键（不嵌 person 条目：.strict() 会让旧实例把整条人拒掉）。双 schema 同步声明。
+  lanRemoteControlPersonProjectAccess: z
+    .record(z.string().regex(/^m-[0-9a-f]{8}$/), z.array(nonEmptyStringSchema))
+    .optional(),
+  // 成员可见智能体（2026-12-13 二轮修订，specs/partner-agents.md §5）：personId → 项目
+  // 主目录 path → 可见智能体 id 数组；缺席/空 = 只见自己的用户代理。独立顶层键（§5.6 同款理由）。
+  lanRemoteControlMemberVisibleAgents: lanRemoteControlMemberVisibleAgentsSchema.optional(),
+  // 项目对账周期（2026-12-13，specs/partner-agents.md §7）：项目主目录 path → cron/interval/manual。
+  agentReconcileSchedules: z.record(z.string().min(1), agentReconcileScheduleSchema).optional(),
   stepvokeEndpointOrigin: stepvokeEndpointOriginSchema.optional(),
   stepvokeProjects: z.array(stepvokeProjectEntrySchema).default([]),
   globalComposerMode: globalComposerModeSchema.optional(),
@@ -801,6 +841,15 @@ export const appSettingsPatchSchema = z.preprocess(
     // LAN 局域网远控：与 objectSchema 同步声明（缺一处会在合并重解析时被剥离）。
     lanRemoteControlEnabled: z.boolean().optional(),
     lanRemoteControlPort: lanRemoteControlPortSchema.optional(),
+    lanRemoteControlPersons: z.array(lanRemoteControlPersonSchema).optional(),
+    // 成员项目访问白名单（specs/multi-user.md §5.6）：与 objectSchema 双声明。
+    lanRemoteControlPersonProjectAccess: z
+      .record(z.string().regex(/^m-[0-9a-f]{8}$/), z.array(nonEmptyStringSchema))
+      .optional(),
+    // 成员可见智能体（specs/partner-agents.md §5）：与 objectSchema 双声明。
+    lanRemoteControlMemberVisibleAgents: lanRemoteControlMemberVisibleAgentsSchema.optional(),
+    // 项目对账周期（specs/partner-agents.md §7）：与 objectSchema 双声明。
+    agentReconcileSchedules: z.record(z.string().min(1), agentReconcileScheduleSchema).optional(),
     stepvokeEndpointOrigin: stepvokeEndpointOriginSchema.optional(),
     globalComposerMode: globalComposerModeSchema.optional(),
     // 常驻脚本触发器并发配额：完整 schema 与 patch schema 必须同步声明（见上方 597-599 行

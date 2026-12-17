@@ -38,7 +38,6 @@ export const TASK_PROJECT_COLUMNS: Readonly<Record<string, string>> = {
   cli_last_outcome: "TEXT",
   cli_deleted: "INTEGER",
 };
-
 export const PROJECT_MIGRATION_TABLES = [
   "tasks",
   "task_groups",

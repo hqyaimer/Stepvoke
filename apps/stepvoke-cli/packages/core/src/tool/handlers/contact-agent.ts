@@ -76,6 +76,9 @@ const contactAgentHandler: ToolHandler = async (input, context) => {
     target: parsed.target,
     message: parsed.message,
     ...(parsed.sessionId ? { sessionId: parsed.sessionId } : {}),
+    // 人类发起人（2026-12-11 specs/multi-user.md §7）：从本轮执行上下文透传，
+    // 随投递进接收方 systemStatus.userId（回路由/参与者数据面）。
+    ...(context.requesterUserId ? { userId: context.requesterUserId } : {}),
     needReply,
     trace: resolveToolTraceContext(context),
   });
@@ -277,6 +280,8 @@ const workerContactAgentHandler: ToolHandler = async (input, context) => {
     target: parsed.target,
     message: parsed.message,
     ...(parsed.sessionId ? { sessionId: parsed.sessionId } : {}),
+    // 人类发起人（2026-12-11 specs/multi-user.md §7）：同 master 入口。
+    ...(context.requesterUserId ? { userId: context.requesterUserId } : {}),
     needReply: false,
     trace: resolveToolTraceContext(context),
   });

@@ -53,11 +53,18 @@ async function createSession(
       ? { additionalDirectories: payload.additionalDirectories }
       : {}),
     workspaceId: payload.workspaceId,
+    // 受管 worktree 环境会话执行 cwd（specs/multi-user.md §8.2）：host 编排层把成员会话的
+    // workspaceId 恒传项目主目录、cwd 传成员环境——CLI 侧透传给 createSessionRecord。
+    ...(payload.cwd ? { cwd: payload.cwd } : {}),
     ...(payload.permissionScope ? { permissionScope: payload.permissionScope } : {}),
     mcpServers: payload.mcpServers,
     offPeakToolEnabled: payload.offPeakToolEnabled,
     dynamicWorkflowEnabled: payload.dynamicWorkflowEnabled,
     dynamicWorkflowMode: payload.dynamicWorkflowMode,
+    // 分管合伙人路由（specs/partner-agents.md §5）：host 连接门面按 principal 注入；
+    // CLI 侧只透传给 createRecord（workerIdentity 名册校验对 partner 分支不适用——
+    // 配置事实源在 host 的分管配置，门面已校验）。
+    ...(payload.agentIdentity ? { agentIdentity: payload.agentIdentity } : {}),
   });
   // createSession.config 消费——草稿态 UI 的先行选择（模型/思考深度/
   // 模式）在首发之前应用并补发事件，首条 turn 即用所选配置。必须在 firstInput 之前。
@@ -80,6 +87,29 @@ async function createSession(
         error: error instanceof Error ? error.message : String(error),
         sessionId,
       });
+    }
+  }
+  // 分管用户代理创建即持久化（2026-12-14 回归十一，用户裁决「跟其他 agent 完全同步，
+  // 不需要连接时检测」）：CLI 缺省空会话不落库（首条输入才落），CLI 重启即失——成员
+  // 连接时探测扑空就得现场重建（秒级延迟，agent 出现明显晚于其他组）。partner 会话
+  // 在创建时刻立即落空会话行（占位空标题、不发 first_input 标题事件），此后与其他
+  // agent 同口径：行持久 + 冷恢复即用，连接收敛退化为毫秒级命中；真实首条消息因
+  // sessionPersisted 短路首发落库，标题此后由后台 LLM title 生成接管。占位落库失败
+  // 不阻断创建——连接时探测链仍兜底重建（自愈降级）。
+  {
+    const record = requireRecord(host, sessionId);
+    if (!payload.firstInput && record.partnerIdentity) {
+      await record.app.runtime
+        .ensureSessionPersistedForExternalActivity("", {
+          traceContext: record.traceContext,
+          placeholderTitle: "",
+        })
+        .catch((error) => {
+          host.logger?.warn?.("v4 partner session creation persistence failed", {
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
     }
   }
   let firstInput:
@@ -110,6 +140,10 @@ async function createSession(
         content: payload.firstInput.text,
         inputId: envelope.commandId,
         intent,
+        // 多用户人类身份（2026-12-11 批 1，specs/multi-user.md §5.4）：host 盖印的
+        // 首输入 systemStatus 与后续 sendText 同链透传（prompt-turn → sendInput →
+        // metadata.systemStatus 落库）；缺席 = 旧行为，归属按 owner 处理。
+        ...(payload.firstInput.systemStatus ? { systemStatus: payload.firstInput.systemStatus } : {}),
         ...(attachments ? { attachments } : {}),
       });
       firstInput = {

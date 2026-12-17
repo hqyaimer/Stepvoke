@@ -1,3 +1,4 @@
+import { resolveProductStateAnchor } from "../helpers/state-anchor.js";
 import type { ModelToolContract } from "@stepvoke/contracts";
 import { buildToolSearchAnnouncement } from "../../tool/search/exposure.js";
 import {
@@ -543,7 +544,7 @@ async function compactActiveConversationImpl(
               fileSystemPort: this.fileSystemPort,
               sessionId: this.sessionId,
               traceContext: modelTraceContext,
-              workspaceRoot: this.workspaceRoot,
+              workspaceRoot: resolveProductStateAnchor(this, this.workspaceRoot),
             })
           : undefined,
         restorePostCompactFiles(this, {
@@ -571,7 +572,7 @@ async function compactActiveConversationImpl(
         },
         preCompactDiscoveredTools,
       );
-      const agentListingEntry = collectRuntimeAgentListing(
+      const agentListingEntry = await collectRuntimeAgentListing(
         this,
         preservedEntries,
         options.agentListingTools ?? this.getTools(options.model ?? compactModel),

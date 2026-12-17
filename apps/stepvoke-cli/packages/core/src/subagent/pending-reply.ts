@@ -39,7 +39,9 @@ export type PendingReplySettledVia =
 export type PendingReplyOrigin = AgentContactSyntheticReason | "restart";
 
 export interface PendingReplyRequesterSnapshot {
-  kind: "master" | "worker";
+  // partner = 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）——登记表
+  // AgentContactSide.kind 加宽后随行；提醒文案按 displayName 自含寻址，kind 不参与措辞。
+  kind: "master" | "worker" | "partner";
   agentId: string;
   sessionId: string;
   displayName: string;

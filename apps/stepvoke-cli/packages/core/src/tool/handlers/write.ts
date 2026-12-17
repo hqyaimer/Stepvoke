@@ -19,6 +19,7 @@ import {
 import { createStructuredPatch } from "../diff.js";
 import { stampMemoryOriginSessionId } from "../../memory/origin-session.js";
 import { resolveWorkspacePath } from "../path-policy.js";
+import { registerAgentFileWriteAfterTool } from "./agent-files-hook.js";
 import {
   findLatestReadFileState,
   normalizeReadFileStateMtimeMs,
@@ -137,6 +138,10 @@ export const writeHandler: ToolHandler = async (input, context) => {
     { signal: context.abortSignal },
   );
   const fsWriteMs = elapsedMsSince(writeStartedAt);
+
+  // 共享面文件自动登记（2026-12-13，specs/partner-agents.md §6 三层覆盖之①层主路径）：
+  // Write 落盘成功即 fire-and-forget 登记（范围过滤在 hook 内；失败由对账自愈兜底）。
+  registerAgentFileWriteAfterTool(context, filePath);
 
   const readFileStateEntry = updateReadFileStateAfterWrite(
     context.readFileState,

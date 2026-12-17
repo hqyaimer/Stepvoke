@@ -100,6 +100,14 @@ export function createTaskFacts(options: {
         ...(summary.worker
           ? { workerId: summary.worker.workerId, workerName: summary.worker.workerName }
           : {}),
+        // 分管合伙人（用户代理）身份（2026-12-13，specs/partner-agents.md §5）：同款
+        // meta_json 镜像；applyCliFacts 合并时保留 host 管理侧字段（激活/参与台账）。
+        ...(summary.partner
+          ? {
+              partnerPersonId: summary.partner.personId,
+              ...(summary.partner.partnerName ? { partnerName: summary.partner.partnerName } : {}),
+            }
+          : {}),
         // 创建来源（P2.5）：CLI session 表是唯一事实源；这里镜像到 meta_json 供未来
         // 来源判断使用（内部机制，UI 不展示）。缺席 = 旧数据按 user 处理，不回填。
         ...(summary.creationOrigin ? { creationOrigin: summary.creationOrigin } : {}),

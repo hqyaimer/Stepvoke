@@ -48,6 +48,13 @@ export const workerEntrySchema = z
      * general；不升 WORKER_REGISTRY_VERSION（升版会让旧读取方 fail-safe 清空名册）。
      */
     modelCategory: modelPresetCategorySchema.optional(),
+    /**
+     * 域归属（2026-12-13 合伙人制，specs/partner-agents.md §2/§4「创建即归属」）：创建者
+     * 管理节点——缺席 = master 域；分管 personId = 该分管的域成员。分管提示词域清单、
+     * ManageWorkers 写面校验（分管只写自己域条目）与登记表域盖章据此过滤；存量 worker
+     * 由机主在用户管理中划归。不升 WORKER_REGISTRY_VERSION（同 modelCategory 理由）。
+     */
+    ownerId: z.string().min(1).max(64).optional(),
     status: workerStatusSchema,
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),
@@ -125,6 +132,8 @@ export function buildWorkerProfile(input: WorkerProfileBuildInput): AgentProfile
       workerId: entry.id,
       workerName: entry.name,
       ...(defineMd ? { defineMd } : {}),
+      // 域归属随身份透传（specs/partner-agents.md §5）：分管提示词域清单与写面校验消费。
+      ...(entry.ownerId ? { ownerId: entry.ownerId } : {}),
     },
   };
 }

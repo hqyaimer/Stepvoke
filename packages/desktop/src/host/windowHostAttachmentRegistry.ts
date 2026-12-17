@@ -1,4 +1,4 @@
-import type { WindowHostAttachmentScope } from "@stepvoke/shared";
+import type { PersonPrincipal, WindowHostAttachmentScope } from "@stepvoke/shared";
 import type { StepvokeAgentV4ClientMode } from "@stepvoke/services";
 
 export interface WindowHostAttachmentPort {
@@ -20,6 +20,8 @@ export interface WindowHostExposeAttachmentParams<TServices, TPort, TCapabilitie
   attachmentId: string;
   clientMode: StepvokeAgentV4ClientMode;
   terminalOwnerId?: string;
+  /** 连接的人类主体（specs/multi-user.md §5）：main 注入，透传给 expose。 */
+  principal?: PersonPrincipal;
   scope: WindowHostAttachmentScope;
   services: TServices;
   generation: number;
@@ -60,6 +62,8 @@ export function createWindowHostAttachmentRegistry<
     attachmentId: string;
     clientMode: StepvokeAgentV4ClientMode;
     terminalOwnerId?: string;
+    /** 连接的人类主体（specs/multi-user.md §5）：main 按连接鉴权结果注入，透传给 expose。 */
+    principal?: PersonPrincipal;
     scope: WindowHostAttachmentScope;
     port: TPort;
   }): void {

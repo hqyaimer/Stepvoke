@@ -6,6 +6,7 @@ import type {
   ToolExecutionResult,
   TraceContext,
 } from "../deps.js";
+import { resolveProductStateAnchor } from "./state-anchor.js";
 import type { AgentTelemetryCausation, ModelApiOperation } from "@stepvoke/contracts";
 import {
   PermissionService,
@@ -86,7 +87,7 @@ export function captureProjectMemoryAgentContext(
       .map((tool) => ({ ...tool })),
     traceContext: input.traceContext,
     workingDirectory: runtime.workingDirectory,
-    workspaceRoot: runtime.workspaceRoot,
+    workspaceRoot: resolveProductStateAnchor(runtime, runtime.workspaceRoot),
   };
 }
 

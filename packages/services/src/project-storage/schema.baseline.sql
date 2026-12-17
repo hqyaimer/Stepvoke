@@ -1,3 +1,29 @@
+CREATE TABLE agent_file_modifiers (
+    file_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    writer TEXT NOT NULL DEFAULT 'user',
+    written_at INTEGER NOT NULL,
+    PRIMARY KEY (file_id, person_id, writer)
+  );
+
+CREATE TABLE agent_files (
+    file_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    rel_path TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'other',
+    domain TEXT,
+    creator TEXT NOT NULL,
+    creator_writer TEXT NOT NULL DEFAULT 'user',
+    allowed_users TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    content_hash TEXT,
+    size INTEGER,
+    mtime INTEGER,
+    status TEXT NOT NULL DEFAULT 'active',
+    PRIMARY KEY (file_id)
+  );
+
 CREATE TABLE automation_runs (
         run_id TEXT PRIMARY KEY,
         automation_id TEXT NOT NULL,
@@ -249,11 +275,20 @@ CREATE TABLE tasks (
         archived INTEGER NOT NULL DEFAULT 0,
         deleted INTEGER NOT NULL DEFAULT 0,
         title_overridden INTEGER NOT NULL DEFAULT 0,
-        meta_json TEXT NOT NULL DEFAULT '{}', searchable_text TEXT NOT NULL DEFAULT '', cron_automation_id TEXT, off_peak_task_id TEXT, host_id TEXT, root_path TEXT, project_id TEXT, execution_directories TEXT, sort_order INTEGER, cli_title TEXT, handoff_pending INTEGER NOT NULL DEFAULT 0, cli_title_source TEXT, cli_created_at INTEGER, cli_updated_at INTEGER, cli_last_outcome TEXT, cli_deleted INTEGER,
+        meta_json TEXT NOT NULL DEFAULT '{}', searchable_text TEXT NOT NULL DEFAULT '', cron_automation_id TEXT, off_peak_task_id TEXT, worktree_root TEXT, host_id TEXT, root_path TEXT, project_id TEXT, execution_directories TEXT, sort_order INTEGER, cli_title TEXT, handoff_pending INTEGER NOT NULL DEFAULT 0, cli_title_source TEXT, cli_created_at INTEGER, cli_updated_at INTEGER, cli_last_outcome TEXT, cli_deleted INTEGER,
         PRIMARY KEY (workspace_key, task_id)
       );
 
 CREATE TABLE "tasks_schema_migration" (id text primary key, checksum text not null,  "time_applied" integer not null);
+
+CREATE INDEX idx_agent_file_modifiers_person
+    ON agent_file_modifiers(person_id);
+
+CREATE UNIQUE INDEX idx_agent_files_active_path
+    ON agent_files(project_id, rel_path) WHERE status = 'active';
+
+CREATE INDEX idx_agent_files_diff
+    ON agent_files(project_id, updated_at);
 
 CREATE INDEX idx_automation_runs_by_automation
       ON automation_runs (automation_id, created_at DESC);
@@ -311,3 +346,5 @@ CREATE INDEX idx_tasks_workspace_archived_updated
 CREATE INDEX idx_tasks_workspace_pinned_updated
       ON tasks (workspace_key, pinned, updated_at DESC)
       WHERE deleted = 0;
+
+CREATE INDEX idx_tasks_worktree ON tasks(worktree_root) WHERE worktree_root IS NOT NULL;

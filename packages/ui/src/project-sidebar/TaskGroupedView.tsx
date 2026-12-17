@@ -29,6 +29,8 @@ import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { TaskRenameDialog } from "@/TaskRenameDialog.js";
 import { useProjectDirectory } from "@/project-sidebar/ProjectDirectoryProvider.js";
 import { ProjectTaskListContext } from "@/project-sidebar/ProjectTaskListContext.js";
+import { useMemberSessionFilterStore } from "@/project-sidebar/sessionFilterStore.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import type {
   ProjectTask,
   ProjectSidebarProps,
@@ -69,6 +71,11 @@ import {
   resolveStickyGroupedTaskGroupId,
 } from "@/project-sidebar/grouped/drag.js";
 import { taskKey } from "@/project-sidebar/grouped/ids.js";
+import {
+  filterMemberRelatedTasks,
+  filterMemberScopedTasks,
+} from "@/project-sidebar/grouped/member-task-filter.js";
+import { useWorkerGroupMaterialization } from "@/project-sidebar/grouped/useWorkerGroupMaterialization.js";
 import { projectKey } from "@/project-sidebar/view.js";
 import {
   findTaskInGroupedView,
@@ -195,6 +202,30 @@ export function TaskGroupedView({
         task.projectId === enteredProject.id || (!task.projectId && roots.has(task.workspacePath)),
     );
   }, [tasks, enteredProject]);
+  // 成员会话过滤（2026-12-13 二轮裁决，specs/multi-user.md §6.1）：项目行切换按钮的
+  // 「与我相关」态在本页收敛。机主不受影响（零回归）；过滤规则见 grouped/member-task-filter.ts。
+  const principal = usePrincipal();
+  const relatedOnly = useMemberSessionFilterStore(
+    (state) => (enteredProject ? (state.relatedOnlyByProjectId[enteredProject.id] ?? false) : false),
+  );
+  const memberScopedTasks = useMemo(() => {
+    if (principal.role !== "member") return scopedTasks;
+    return filterMemberScopedTasks({
+      tasks: scopedTasks,
+      structure: organization.structure,
+      personId: principal.personId,
+    });
+  }, [scopedTasks, organization.structure, principal]);
+  const relatedScopedTasks = useMemo(() => {
+    if (principal.role !== "member" || !relatedOnly) return memberScopedTasks;
+    return filterMemberRelatedTasks({
+      tasks: memberScopedTasks,
+      personId: principal.personId,
+    });
+  }, [memberScopedTasks, principal, relatedOnly]);
+  // 用户代理组本人视图标题覆盖（2026-12-14 用户裁决）：成员看自己的组 = 「用户代理」，
+  // 机主保持 DB 标题「用户代理-<成员名>」。观看者身份下传给三个组标题渲染面。
+  const viewerPersonId = principal.role === "member" ? principal.personId : undefined;
   // 触发器运行时快照（2026-11-19 UI 裁决）：整页共享一份（广播 + 30s 轮询刷新），
   // 按订阅者归组后投影到各智能体节点的"触发器"文件夹。引擎服务缺席时为空快照，
   // 所有文件夹自动隐藏（后端装配里程碑接通后点亮）。提前声明（2026-11-25 分发器
@@ -208,8 +239,8 @@ export function TaskGroupedView({
     [triggers.snapshot.sessionBindings],
   );
   const authoritativeView = useMemo(
-    () => buildGroupedTaskView(scopedTasks, organization.structure, triggerBoundTaskIds),
-    [scopedTasks, organization.structure, triggerBoundTaskIds],
+    () => buildGroupedTaskView(relatedScopedTasks, organization.structure, triggerBoundTaskIds),
+    [relatedScopedTasks, organization.structure, triggerBoundTaskIds],
   );
   const report = (error: unknown, messageId = "taskGroup.updateFailed") => {
     logger.error("[task-groups] 分组操作失败", error);
@@ -487,24 +518,9 @@ export function TaskGroupedView({
   // 身份事实源，标题随名册同步（注册表赢），颜色/顺序存组行（用户可改，禁止改名/解散）。
   // structure 已有同 id 且标题一致的组时跳过写，防止 ensure→广播→refresh 的写放大回环。
   // （workersRootPath/workers 声明已上移到 layout 计算之前，见 2026-11-17 停用即隐藏裁决。）
-  useEffect(() => {
-    if (!enteredProject || workers.length === 0) return;
-    const existing = new Map(organization.structure.groups.map((group) => [group.id, group.title]));
-    for (const worker of workers) {
-      if (existing.get(workerGroupId(worker.id)) === worker.name) continue;
-      organization
-        .ensureWorkerGroup({
-          projectId: enteredProject.id,
-          workerId: worker.id,
-          title: worker.name,
-        })
-        // Error 对象直接序列化是 {}，转成字符串才能在日志里看到（如 host 未重启时的
-        // "Method not found: ensureWorkerGroup"）。
-        .catch((cause) =>
-          logger.warn("[workers] worker 会话组织组同步失败", { error: String(cause) }),
-        );
-    }
-  }, [enteredProject, workers, organization]);
+  // worker 名册 → 会话组织组物化（2026-11-16 裁决；机主侧职责，成员跳过——
+  // 未响应环路根因与守卫语义见 grouped/useWorkerGroupMaterialization.ts 文档）。
+  useWorkerGroupMaterialization({ enteredProject, workers, organization });
   // 项目行拖拽（type=grouped-project，ProjectNode 的 sortable data）路由到项目排序；
   // 其余（智能体/会话）交回既有手势收口，提交单节点移动命令。
   const handleDragEnd = (event: DragEndEvent) => {
@@ -535,6 +551,7 @@ export function TaskGroupedView({
           activeTaskId={activeTaskId}
           mobileActiveTaskKey={presentation.mobileActiveTaskKey}
           node={agent}
+          viewerPersonId={viewerPersonId}
           getTaskRemoteSessionId={getTaskRemoteSessionId}
           getTaskWorkspaceLabel={getWorkspaceLabel}
           onCreateTask={() => createTask(agent.group.id)}
@@ -658,6 +675,7 @@ export function TaskGroupedView({
               sticky?.type === "group" ? (
                 <StickyGroupHeader
                   node={sticky}
+                  viewerPersonId={viewerPersonId}
                   collapsed={collapsed.has(sticky.group.id)}
                   tooltipsDisabled={drag.dragging}
                   onCreateTask={() => createTask(sticky.group.id)}
@@ -751,6 +769,7 @@ export function TaskGroupedView({
             ) : activeGroup?.type === "group" ? (
               <GroupDragOverlay
                 node={activeGroup}
+                viewerPersonId={viewerPersonId}
                 style={overlayStyle}
                 className="transition-[width,max-width] duration-150 ease-out motion-reduce:transition-none"
               />

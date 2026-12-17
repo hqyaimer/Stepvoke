@@ -2233,10 +2233,13 @@ export class ProductProjection {
         // 2026-11-21 实测修复：可见输入行此前只带 sender 泛称枚举，senderId/senderLabel/
         // senderSessionId 只在 modelOnly 通知分支携带——ContactAgent 投递的可见消息徽章
         // 回退成泛称「工作者」，看不出具体是哪个工作者。与通知分支同字段补齐。
-        ...(fact.inputSender
+        // 多用户人类身份（2026-12-11 specs/multi-user.md §5.4）：senderUserId/senderUserRole
+        // 与 agent 来源字段统一合入同一 originMeta 构造——ContactAgent 派发轮 sender 与
+        // userId 并存，两分支分开写会互相覆盖（后者整体替换前者）。
+        ...(fact.inputSender || fact.inputUserId
           ? {
               originMeta: {
-                sender: fact.inputSender,
+                ...(fact.inputSender ? { sender: fact.inputSender } : {}),
                 ...(fact.inputSenderId ? { senderId: fact.inputSenderId } : {}),
                 ...(fact.inputSenderLabel ? { senderLabel: fact.inputSenderLabel } : {}),
                 ...(fact.inputSenderSessionId
@@ -2246,6 +2249,8 @@ export class ProductProjection {
                 ...(fact.inputReplyToRequestId
                   ? { replyToRequestId: fact.inputReplyToRequestId }
                   : {}),
+                ...(fact.inputUserId ? { senderUserId: fact.inputUserId } : {}),
+                ...(fact.inputUserRole ? { senderUserRole: fact.inputUserRole } : {}),
               },
             }
           : {}),
@@ -2346,6 +2351,10 @@ export class ProductProjection {
               ...(fact.inputReplyToRequestId
                 ? { replyToRequestId: fact.inputReplyToRequestId }
                 : {}),
+              // 人类发起人（2026-12-11 specs/multi-user.md §5.4）：派发轮随行（master 的
+              // ContactAgent 投递轮 sender=master + userId 并存，同对象合入）。
+              ...(fact.inputUserId ? { senderUserId: fact.inputUserId } : {}),
+              ...(fact.inputUserRole ? { senderUserRole: fact.inputUserRole } : {}),
             },
           },
         });
@@ -4082,8 +4091,12 @@ export class ProductProjection {
             ? normalizeGenUiInput(item.intent.text ?? item.text, item.intent.genUiContext).text
             : normalizedInput.text,
         origin: drainOrigin,
-      ...(drainOrigin === "mailbox" &&
-      (item.systemStatus?.fromSessionId || item.systemStatus?.sender)
+      // 多用户（2026-12-12 真机修复，specs/multi-user.md §5.4）：drain 行此前只在 mailbox
+      // 分支携带来源字段，且漏并 senderUserId/senderUserRole——忙时排队消息的可见行丢失
+      // 人类身份，成员视角把机主/他人消息误判成「自己发的」（右侧气泡无归属块）。
+      // 与 TurnStarted/通知分支同字段同形；带身份的真实用户行（origin=realUser）也要
+      // 携带 originMeta，UI 据此区分本人/他人气泡。
+      ...(drainOrigin === "mailbox" || item.systemStatus?.userId
         ? {
             originMeta: {
               ...(item.systemStatus?.fromSessionId
@@ -4097,6 +4110,12 @@ export class ProductProjection {
               ...(item.systemStatus?.senderId ? { senderId: item.systemStatus.senderId } : {}),
               ...(item.systemStatus?.senderName
                 ? { senderLabel: item.systemStatus.senderName }
+                : {}),
+              // 人类发送者身份（2026-12-11 多用户批 1）：与 TurnStarted 分支同形并入，
+              // 排队消息的 drain 行不再丢「谁发的」。
+              ...(item.systemStatus?.userId ? { senderUserId: item.systemStatus.userId } : {}),
+              ...(item.systemStatus?.userRole
+                ? { senderUserRole: item.systemStatus.userRole }
                 : {}),
             },
           }

@@ -23,6 +23,7 @@ import {
   type MaterializeWorkflowArtifactFileRequest,
   type UpdateStatePayload,
   type WebRemoteControlWorkspaceTarget,
+  type LanRemoteControlPerson,
   type LanRemoteControlStatus,
   type WindowControlsOverlayReadyPayload,
 } from "@stepvoke/shared";
@@ -98,6 +99,22 @@ export function registerPlatformIpcHandlers(options: {
   getLanRemoteControlStatus: () => Promise<LanRemoteControlStatus>;
   /** 轮换 LAN 远控配对码，返回刷新后的状态（新 connectUrl）。 */
   rotateLanRemoteControlPairingCode: () => Promise<LanRemoteControlStatus>;
+  /** LAN 多用户成员 CRUD（2026-12-11 批 2，specs/multi-user.md §4）。 */
+  listLanRemoteControlPersons: () => Promise<
+    (LanRemoteControlPerson & { connectUrl?: string; allowedProjectPaths?: string[] })[]
+  >;
+  createLanRemoteControlPerson: (displayName: string) => Promise<{
+    person: LanRemoteControlPerson;
+    connectUrl?: string;
+  }>;
+  setLanRemoteControlPersonDisabled: (personId: string, disabled: boolean) => Promise<void>;
+  /** 成员项目访问白名单写面（2026-12-12，specs/multi-user.md §5.6）；勾选列表由设置页直读 projectService。 */
+  setLanRemoteControlPersonProjectAccess: (
+    personId: string,
+    projectPaths: string[],
+  ) => Promise<void>;
+  /** 编辑成员改名写面（2026-12-12「编辑成员」弹窗）。 */
+  setLanRemoteControlPersonDisplayName: (personId: string, displayName: string) => Promise<void>;
   getDesktopSessionActivity: () => {
     runningAgentSessionCount: number;
   };
@@ -221,6 +238,51 @@ export function registerPlatformIpcHandlers(options: {
   );
   ipcMain.handle(PlatformChannels.RotateLanRemoteControlPairingCode, async () =>
     options.rotateLanRemoteControlPairingCode(),
+  );
+  // LAN 多用户成员 CRUD（2026-12-11 批 2）：token 只在创建应答出现一次。
+  ipcMain.handle(PlatformChannels.ListLanRemoteControlPersons, async () =>
+    options.listLanRemoteControlPersons(),
+  );
+  ipcMain.handle(PlatformChannels.CreateLanRemoteControlPerson, async (_event, displayName: unknown) =>
+    options.createLanRemoteControlPerson(
+      typeof displayName === "string" ? displayName : "",
+    ),
+  );
+  ipcMain.handle(
+    PlatformChannels.SetLanRemoteControlPersonDisabled,
+    async (_event, personId: unknown, disabled: unknown) => {
+      if (typeof personId !== "string" || typeof disabled !== "boolean") {
+        throw new Error("invalid person disable request");
+      }
+      await options.setLanRemoteControlPersonDisabled(personId, disabled);
+    },
+  );
+  // 成员项目访问白名单写面（2026-12-12，specs/multi-user.md §5.6）：入参校验 fail-closed。
+  ipcMain.handle(
+    PlatformChannels.SetLanRemoteControlPersonProjectAccess,
+    async (_event, personId: unknown, projectPaths: unknown) => {
+      if (
+        typeof personId !== "string" ||
+        !Array.isArray(projectPaths) ||
+        projectPaths.some((id) => typeof id !== "string")
+      ) {
+        throw new Error("invalid person project access request");
+      }
+      await options.setLanRemoteControlPersonProjectAccess(
+        personId,
+        projectPaths as string[],
+      );
+    },
+  );
+  // 编辑成员改名写面（2026-12-12）：入参校验同成员写面惯例。
+  ipcMain.handle(
+    PlatformChannels.SetLanRemoteControlPersonDisplayName,
+    async (_event, personId: unknown, displayName: unknown) => {
+      if (typeof personId !== "string" || typeof displayName !== "string") {
+        throw new Error("invalid person rename request");
+      }
+      await options.setLanRemoteControlPersonDisplayName(personId, displayName);
+    },
   );
   ipcMain.on(PlatformChannels.SetResourceUsageSamplingActive, (event, active: unknown) => {
     if (typeof active === "boolean") setResourceUsageSamplingActive(event.sender.id, active);

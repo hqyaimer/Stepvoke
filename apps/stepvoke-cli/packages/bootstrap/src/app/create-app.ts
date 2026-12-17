@@ -66,6 +66,7 @@ import {
   resolveEffectiveConfigResult,
 } from "./app-config-options.js";
 import { getCliStorageRoot, getModelIoDir, projectIdFromDirectory } from "./paths.js";
+import { resolveWorktreeStateDirectory } from "./worktree-state.js";
 import {
   asInputHistoryStore,
   asLocalSettingStore,
@@ -210,6 +211,10 @@ export async function createStepvokeApp(options: StepvokeAppOptions): Promise<St
   const sessionId = options.sessionId ?? createSessionId();
   const traceContext = options.traceContext ?? createRootTraceContext({ sessionId });
   const workingDirectory = resolve(options.runtimeConfig?.workingDirectory ?? process.cwd());
+  // 受管 worktree 会话的产品状态目录（2026-12-15 批 4，specs/multi-user.md §8.3）：执行
+  // cwd 在成员环境内，权限 projectID 与记忆 hash 锚定源仓库主目录（shared resolver 严格
+  // 映射；失败退回 cwd——非受管目录零变化）。配置发现链仍按 cwd（配置跟随分支版本）。
+  const stateDirectory = await resolveWorktreeStateDirectory(workingDirectory);
   const configResult = resolveEffectiveConfigResult(
     createConfig({
       env: options.env,
@@ -322,7 +327,7 @@ export async function createStepvokeApp(options: StepvokeAppOptions): Promise<St
     const sessionStore =
       options.sessionStore ?? (await openStartupSessionStore(configResult, startupTimer));
     const localSettingStore = asLocalSettingStore(sessionStore);
-    const projectID = projectIdFromDirectory(workingDirectory);
+    const projectID = projectIdFromDirectory(stateDirectory);
     const persistedMode = options.runtimeConfig?.mode
       ? undefined
       : readProjectPermissionMode(localSettingStore, projectID);
@@ -343,9 +348,14 @@ export async function createStepvokeApp(options: StepvokeAppOptions): Promise<St
         subagentOutputRootDir: join(cliStorageRoot, "agents"),
         subagentProfiles,
         workerIdentity,
+        // 分管合伙人身份显式透传（specs/partner-agents.md §5）：host 校验分管配置后随
+        // options.runtimeConfig 传入，不经名册解析（配置事实源在 AppSettings 分管表）。
+        partnerIdentity: options.runtimeConfig?.partnerIdentity,
         storageRoot,
         workingDirectory,
         workspaceIdentity: options.runtimeConfig?.memory?.workspaceIdentity,
+        // 受管 worktree 会话的产品状态目录（specs/multi-user.md §8.3）→ core stateRoot。
+        stateDirectory: stateDirectory !== workingDirectory ? stateDirectory : undefined,
       });
     const browserControlPort = options.browserControlPort;
     if (
@@ -1019,6 +1029,14 @@ export async function createStepvokeApp(options: StepvokeAppOptions): Promise<St
       // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求
       // 端口由协议宿主注入。
       projectEnvRuntimePort: options.projectEnvRuntimePort,
+      // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向请求
+      // 端口由协议宿主注入。修复（2026-12-17）：此前漏抄本清单——「端口死在抄写清单」的
+      // 2026-12-10 ManageProjectEnv 同款故障，ManageAgentFiles 在主会话恒走缺席报错分支。
+      agentFilesRuntimePort: options.agentFilesRuntimePort,
+      // 成员名册可见集（2026-12-16 名单裁剪，specs/partner-agents.md §5）：partnerRosterScope
+      // 反向请求端口由协议宿主注入（Agent 工具名册投影 + partner 域清单的枚举面裁剪；
+      // 2026-12-17 真机复验发现同样漏抄，枚举面裁剪不生效）。
+      partnerRosterScopePort: options.partnerRosterScopePort,
       appVersion,
       traceContext,
     });
@@ -1035,6 +1053,10 @@ export async function createStepvokeApp(options: StepvokeAppOptions): Promise<St
       // 项目环境变量表端口（2026-12-03）：同一探针补记（2026-12-10 ManageProjectEnv
       // 漏抄清单排障时无此记录，只能逐段翻源码定位注入断点）。
       projectEnvRuntimePortInjected: options.projectEnvRuntimePort !== undefined,
+      // 登记表端口（2026-12-17 漏抄修复）+ 成员名册可见集端口（2026-12-17 漏抄修复）：
+      // 同一探针补记，注入断点离线可查。
+      agentFilesRuntimePortInjected: options.agentFilesRuntimePort !== undefined,
+      partnerRosterScopePortInjected: options.partnerRosterScopePort !== undefined,
     });
     completeAppStartup({
       sessionId,

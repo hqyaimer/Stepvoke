@@ -7,6 +7,7 @@ import {
   Ellipsis,
   FolderMinus,
   Folders,
+  ListFilter,
   ListTree,
   Pin,
   PinOff,
@@ -16,6 +17,8 @@ import {
   MessageCirclePlus,
 } from "lucide-react";
 import { ProjectFolderIcon } from "@/project-sidebar/ProjectFolderIcon.js";
+import { useMemberSessionFilterStore } from "@/project-sidebar/sessionFilterStore.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import { sourceServerConnectionStateSchema } from "@stepvoke/shared";
 import type {
   ProjectTask,
@@ -255,6 +258,40 @@ export function ProjectRowActionButtons({
         </>
       ) : null}
     </>
+  );
+}
+
+/**
+ * 成员会话过滤切换（2026-12-13 二轮裁决，specs/multi-user.md §6.1）：项目名称行右侧的
+ * 「全部 / 与我相关」切换按钮——成员角色可见（机主全量视图零回归），激活态高亮；状态
+ * 存 sessionFilterStore（按项目），TaskGroupedView 消费同一 store 过滤会话行。
+ */
+export function MemberSessionFilterToggle({ projectId }: { projectId: string }) {
+  const principal = usePrincipal();
+  const relatedOnly = useMemberSessionFilterStore(
+    (state) => state.relatedOnlyByProjectId[projectId] ?? false,
+  );
+  const toggle = useMemberSessionFilterStore((state) => state.toggle);
+  const { intl } = useStepvokeIntl();
+  if (principal.role !== "member") return null;
+  const label = intl.formatMessage({
+    id: relatedOnly ? "project.sessionFilterRelated" : "project.sessionFilterAll",
+  });
+  return (
+    <TaskRowActionButton
+      testId="virtual-project-session-filter"
+      label={label}
+      showTooltip
+      ariaPressed={relatedOnly}
+      className={
+        relatedOnly
+          ? "text-foreground"
+          : "text-foreground-subtle hover:text-foreground"
+      }
+      onClick={() => toggle(projectId)}
+    >
+      <ListFilter className="size-3.5" />
+    </TaskRowActionButton>
   );
 }
 
@@ -510,6 +547,8 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
                 data-testid="virtual-project-actions"
                 className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project-row:opacity-100 group-focus-within/project-row:opacity-100 [&:has([data-state=open])]:opacity-100 [@media(hover:none)]:opacity-100"
               >
+                {/* 成员会话过滤切换（specs/multi-user.md §6.1，项目名称行右侧；成员角色可见）。 */}
+                <MemberSessionFilterToggle projectId={project.id} />
                 <ProjectRowActionButtons
                   management={management}
                   files={files}

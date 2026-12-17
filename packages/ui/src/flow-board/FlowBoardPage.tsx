@@ -9,6 +9,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { FlowBoardEvent, FlowLane, ProgressEntry } from "@stepvoke/shared";
+import { LOCAL_OWNER_PERSON_ID } from "@stepvoke/shared";
 import { useStepvokeIntl } from "@/i18n/index.js";
 import { logger } from "@/logger.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
@@ -404,8 +405,16 @@ export function FlowBoardPage({
 
   // 泳道列头显示名（2026-12-10 用户裁决：master 显示「主智能体」、user 显示「用户」）。
   // worker 列沿用其名；模型层 laneLabel 保持键语义，展示层做本地化替换。
+  // 多用户（2026-12-11 specs/multi-user.md §6.3）：user 泳道按人分裂——owner 列显示
+  // 「机主」，成员列显示其名快照（缺名回退 personId）。
   const laneDisplayName = (lane: FlowBoardLane): string => {
-    if (lane.lane.kind === "user") return intl.formatMessage({ id: "flowBoard.laneUser" });
+    if (lane.lane.kind === "user") {
+      if (!lane.lane.id) return intl.formatMessage({ id: "flowBoard.laneUser" });
+      if (lane.lane.id === LOCAL_OWNER_PERSON_ID) {
+        return intl.formatMessage({ id: "flowBoard.laneOwner" });
+      }
+      return lane.lane.name ?? lane.lane.id;
+    }
     if (lane.lane.kind === "master") return intl.formatMessage({ id: "flowBoard.laneMaster" });
     if (lane.lane.kind === "system") return intl.formatMessage({ id: "flowBoard.laneSystem" });
     return lane.label;

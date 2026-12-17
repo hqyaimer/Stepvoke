@@ -1,4 +1,4 @@
-import type { FlowBoardEvent, FlowBoardQueryResult, FlowLane } from "@stepvoke/shared";
+import { LOCAL_OWNER_PERSON_ID, type FlowBoardEvent, type FlowBoardQueryResult, type FlowLane } from "@stepvoke/shared";
 import { TASK_GROUP_COLOR_CLASS, type StepvokeTaskGroupColor } from "@/project-sidebar/grouped/types.js";
 
 /**
@@ -55,13 +55,15 @@ export interface FlowBoardLayout {
   rowCount: number;
 }
 
-/** 泳道键（spec §3.1：sender 类型 + sender id）。 */
+/** 泳道键（spec §3.1：sender 类型 + sender id；多用户后 user 泳道按 personId 分裂）。 */
 export function flowLaneKey(lane: FlowLane): string {
-  return lane.kind === "worker" && lane.id ? `worker:${lane.id}` : lane.kind;
+  if (lane.kind === "worker" && lane.id) return `worker:${lane.id}`;
+  if (lane.kind === "user" && lane.id) return `user:${lane.id}`;
+  return lane.kind;
 }
 
 function laneLabel(lane: FlowLane): string {
-  if (lane.kind === "user") return "user";
+  if (lane.kind === "user") return lane.name ?? lane.id ?? "user";
   if (lane.kind === "master") return "master";
   if (lane.kind === "worker") return lane.name ?? lane.id ?? "worker";
   if (lane.kind === "system") return "system";
@@ -141,7 +143,12 @@ export function buildFlowBoardLayout(
         break;
       }
       case "user_message": {
-        const laneKey = ensureLane({ kind: "user" });
+        // 多用户泳道分裂（2026-12-11 specs/multi-user.md §6.3）：按事件携带的发送人
+        // 身份建列（v6 派生恒带 userId，owner 兜底）；旧记录（v5 之前）缺 userId 时
+        // 退回单一 user 列（读宽容，不伪造归属）。
+        const laneKey = ensureLane(
+          event.userId ? { kind: "user", id: event.userId, ...(event.userName ? { name: event.userName } : {}) } : { kind: "user" },
+        );
         nodes.push({
           id: `usr:${event.sessionId}:${event.at}:${nodes.length}`,
           laneKey,
@@ -398,11 +405,16 @@ export function buildFlowBoardLayout(
   for (const node of sorted) {
     if (!firstAppearance.has(node.laneKey)) firstAppearance.set(node.laneKey, node.at);
   }
+  // 列序（2026-12-11 用户裁决，specs/message-flow-board.md §3.1 修订）：主用户（机主）
+  // → 其他用户（按首现）→ 主智能体 → workers（按首现）→ system → unknown。
+  // 批 1 起 user 泳道键带身份（user:<personId>），裸 "user" 只剩旧记录无身份兜底列。
   const orderRank = (key: string): number => {
-    if (key === "user") return 0;
-    if (key === "master") return 1;
-    if (key === "system") return 3;
-    return 2;
+    if (key === "user" || key === `user:${LOCAL_OWNER_PERSON_ID}`) return 0;
+    if (key.startsWith("user:")) return 1;
+    if (key === "master") return 2;
+    if (key === "system") return 4;
+    if (key === "unknown" || key === "?") return 5;
+    return 3;
   };
   const lanes = [...laneByKey.values()].sort((a, b) => {
     const rankDiff = orderRank(a.key) - orderRank(b.key);

@@ -95,6 +95,13 @@ export interface ProjectRepositoryContract {
           creationCommand?: { clientId: string; commandId: string };
           /** Host 已固化的执行目录；首次预留持久化，重试不改。undefined 为普通新建。 */
           additionalDirectories?: string[];
+          /**
+           * 受管 worktree 环境根（2026-12-15 批 4，specs/multi-user.md §8.2）：任务运行
+           * 所在的成员环境目录。在库（非空）即豁免 cwd-not-in-roots 校验（root_path =
+           * 环境 cwd，workspace key 恒归项目），落 tasks.worktree_root 列供删除守卫与
+           * 用户管理环境列表精确匹配。创建时一次写入、之后不变。
+           */
+          worktreeRoot?: string;
         }
       | { task: ProjectTaskRef; parentTaskId: string },
   ): ProjectDirectories & { taskId: string };

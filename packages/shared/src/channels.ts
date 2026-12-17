@@ -126,6 +126,12 @@ export const ServiceChannels = {
   TriggerEngine: "trigger-engine",
   /** 项目环境变量表（2026-12-03，specs/project-env-vars.md：读写/依赖解析，specs 正身） */
   ProjectEnv: "project-env",
+  /** 共享面文件登记表（2026-12-13，specs/partner-agents.md §6：登记/可见性/对账机械步骤） */
+  AgentFiles: "agent-files",
+  /** 成员用户代理目录（2026-12-13，specs/partner-agents.md §5：预建/激活/复用查询/参与台账） */
+  PartnerSessionDirectory: "partner-session-directory",
+  /** 受管 worktree 环境服务（2026-12-15 批 4，specs/multi-user.md §8：ensure/list/remove/resolve） */
+  WorktreeEnv: "worktree-env",
   RemoteProjects: "remote-projects",
   /** 手机远端 attachment 的窗口目录；原 project 继续属于工作区。 */
   WindowProject: "window-project",
@@ -268,6 +274,13 @@ export const PlatformChannels = {
   GetLanRemoteControlStatus: "stepvoke:get-lan-remote-control-status",
   /** Renderer → Main：轮换 LAN 远控配对码（旧收藏链接立即失效） */
   RotateLanRemoteControlPairingCode: "stepvoke:rotate-lan-remote-control-pairing-code",
+  /** Renderer → Main：LAN 多用户成员 CRUD（2026-12-11 批 2，specs/multi-user.md §4；桌面专用） */
+  ListLanRemoteControlPersons: "stepvoke:list-lan-remote-control-persons",
+  CreateLanRemoteControlPerson: "stepvoke:create-lan-remote-control-person",
+  SetLanRemoteControlPersonDisabled: "stepvoke:set-lan-remote-control-person-disabled",
+  /** Renderer → Main：成员项目访问白名单写面（2026-12-12，specs/multi-user.md §5.6；桌面专用） */
+  SetLanRemoteControlPersonProjectAccess: "stepvoke:set-lan-remote-control-person-project-access",
+  SetLanRemoteControlPersonDisplayName: "stepvoke:set-lan-remote-control-person-display-name",
   /** 释放当前窗口里的远程 session */
   DisposeRemoteSession: "stepvoke:dispose-remote-session",
   /** Renderer → Main：检查本机 Docker daemon 是否可用 */

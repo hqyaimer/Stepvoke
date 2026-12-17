@@ -11,6 +11,8 @@ export async function runToolCallWithTelemetry(
   const scope = deps.agentTelemetry?.startTool({
     registeredToolName: toolCall.name,
     toolCallId: toolCall.id,
+    // 多用户审计（specs/multi-user.md §7）：发起人人类身份随 span 落盘；匿名输入缺席。
+    ...(options?.requesterUserId ? { requesterUserId: options.requesterUserId } : {}),
   });
   if (!scope) return execute(undefined);
   return scope.run(async () => {

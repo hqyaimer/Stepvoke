@@ -468,6 +468,9 @@ async function executeToolCallImpl(
       status: "started",
       toolCallId: canonicalToolCall.id,
       toolName: canonicalToolCall.name,
+      // 多用户审计（specs/multi-user.md §7）：发起人人类身份随执行记录落日志；
+      // 旧口径（匿名输入/未盖印）缺席，消费方按 owner 处理。
+      ...(options?.requesterUserId ? { requesterUserId: options.requesterUserId } : {}),
     });
 
     const timeoutMs = resolveTimeoutMs(entry, executionInput, deps.defaultTimeoutMs, {
@@ -501,6 +504,9 @@ async function executeToolCallImpl(
         automationTurn: options?.automationTurn,
         automationId: options?.automationId,
         offPeakTurn: options?.offPeakTurn,
+        // 本轮发起人的人类身份（specs/multi-user.md §7）：只进审计，不进模型上下文
+        // 与工具入参；漏转发就是审计缺发起人的静默失真（与 automationId 同纪律）。
+        requesterUserId: options?.requesterUserId,
         traceContext,
         traceId,
         spanId: traceContext.spanId,
@@ -543,6 +549,10 @@ async function executeToolCallImpl(
         // 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：ManageProjectEnv
         // 依赖，漏转发同上（2026-12-10 修复：类型加了字段但三处转发全漏）。
         projectEnvRuntimePort: deps.projectEnvRuntimePort,
+        // 共享面文件登记表端口（2026-12-13，specs/partner-agents.md §6）：ManageAgentFiles
+        // 依赖，漏转发同上。
+        agentFilesRuntimePort: deps.agentFilesRuntimePort,
+        partnerRosterScopePort: deps.partnerRosterScopePort,
         workflowSubmitPort: deps.workflowSubmitPort,
         workflowEscalatePort: deps.workflowEscalatePort,
         artifactStore: deps.artifactStore,
@@ -573,6 +583,7 @@ async function executeToolCallImpl(
         setWorkingDirectory: deps.setWorkingDirectory,
         workingDirectory: guardedWorkingDirectory ?? deps.getWorkingDirectory(),
         workspaceRoot: deps.getWorkspaceRoot(),
+        stateRoot: deps.getStateRoot?.(),
         workspaceIdentity: deps.workspaceIdentity,
         remoteSessionId: deps.remoteSessionId,
         clientMode: deps.clientMode,
@@ -582,6 +593,8 @@ async function executeToolCallImpl(
         // worker 身份透传（订阅者=创建者的机制层依据，ManageTriggers 消费）；与 runtimeScope
         // 同源同待遇——漏转发就是「工具注册了却拿不到调用者身份」的静默失真。
         workerIdentity: deps.workerIdentity,
+        // 分管身份透传（登记域盖章 / ManageWorkers 域写面的机制层依据）；漏转发同上。
+        partnerIdentity: deps.partnerIdentity,
         providerVisibleToolNames: deps.registry
           .list()
           .filter((name) => deps.registry.getMetadata(name)?.providerVisible !== false),

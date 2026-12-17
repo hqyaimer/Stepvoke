@@ -46,9 +46,12 @@ import type {
   SubagentRunOptions,
   OpsPanelRuntimePort,
   ProjectEnvRuntimePort,
+  AgentFilesRuntimePort,
+  PartnerRosterScopeRuntimePort,
   TriggerRuntimePort,
   ToolArtifactStorePort,
   ToolCancellationPolicy,
+  PartnerSessionIdentity,
   WorkerSessionIdentity,
   ToolContractDeclaration,
   ToolExecutionMode,
@@ -158,6 +161,13 @@ export interface ToolExecutionContext {
   automationId?: string;
   /** 当前工具调用是否属于闲时任务派发轮；OffPeakCreate handler 用它做最终拒绝。 */
   offPeakTurn?: boolean;
+  /**
+   * 本轮发起人的人类身份（2026-12-11 多用户批 1，specs/multi-user.md §7）：host 盖印的
+   * systemStatus.userId 经 loop state → executeTools options 传入。只落审计
+   * （结构化日志 + OTel span），不进模型上下文、不进工具入参；未来权限管理以此为锚。
+   * 与 automationId 同族——机制层事实，不来自模型输入。匿名输入（未盖印）缺席。
+   */
+  requesterUserId?: string;
   traceContext?: TraceContext;
   traceId: TraceId;
   spanId?: string;
@@ -192,6 +202,10 @@ export interface ToolExecutionContext {
   opsPanelRuntimePort?: OpsPanelRuntimePort;
   /** 项目环境变量表端口（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求；缺席报错引导。 */
   projectEnvRuntimePort?: ProjectEnvRuntimePort;
+  /** 共享面文件登记表端口（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向请求；缺席报错引导。 */
+  agentFilesRuntimePort?: AgentFilesRuntimePort;
+  /** 成员名册可见集端口（2026-12-16 名单裁剪）：partnerRosterScope 反向请求；ManageWorkers list 的分管裁剪数据面；缺席回落 ownerId 过滤。 */
+  partnerRosterScopePort?: PartnerRosterScopeRuntimePort;
   /** 工作流 actor 提交终态结果并等待引擎裁决的端口；仅在 workflow actor 会话注入。 */
   workflowSubmitPort?: WorkflowSubmitPort;
   /** 工作流 actor 升级阻塞问题并等待主代理作答的端口；仅在 workflow actor 会话注入。 */
@@ -219,6 +233,12 @@ export interface ToolExecutionContext {
   setWorkingDirectory?: (cwd: string) => Promise<void> | void;
   workingDirectory: string;
   workspaceRoot: string;
+  /**
+   * 产品状态锚（2026-12-15 批 4，specs/multi-user.md §8.3）：受管 worktree 会话的源仓库
+   * 主目录（runtime.stateRoot 透传）；ManageWorkers / ManageTriggers 等状态写面经
+   * resolveProductStateAnchor 消费。缺席 = workingDirectory（非 worktree 会话零变化）。
+   */
+  stateRoot?: string;
   workspaceIdentity?: string;
   remoteSessionId?: string;
   clientMode?: "desktop-continuous" | "web-remote-replayable";
@@ -231,6 +251,13 @@ export interface ToolExecutionContext {
    * 钉死（worker 会话的模型不知道自己的 wkr-id，归属不能依赖模型传值）。
    */
   workerIdentity?: WorkerSessionIdentity;
+  /**
+   * 调用会话的分管合伙人身份（2026-12-13，specs/partner-agents.md §5；runtime.config.
+   * partnerIdentity 透传）。机制层事实，不来自模型输入——ManageAgentFiles 域盖章、
+   * ManageWorkers 域写面校验、登记 actor 派生都从本字段判定（分管会话的模型不知道
+   * 自己的 personId 语义，归属不能依赖模型传值）。
+   */
+  partnerIdentity?: PartnerSessionIdentity;
   providerVisibleToolNames?: readonly string[];
   sessionId: SessionId;
   turnId?: TurnId;

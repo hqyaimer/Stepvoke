@@ -23,6 +23,12 @@ export interface AgentContactSubmitRequest {
    * 上次投递回填的 sessionId）。
    */
   sessionId?: string;
+  /**
+   * 发起轮的人类发起人（2026-12-11 多用户批 1，specs/multi-user.md §7）：handler 从
+   * ToolExecutionContext.requesterUserId 透传，随投递进接收方 systemStatus.userId；
+   * 匿名发起（未盖印）缺席。
+   */
+  userId?: string;
   needReply: boolean;
   trace: TraceContext;
 }
@@ -76,9 +82,12 @@ export interface AgentSessionDispatchRequest {
   targetSessionId?: string;
   /** 发起方会话 id（<system-status> fromSessionId，接收端回复的语义寻址）。 */
   fromSessionId: string;
-  /** 发起方身份（<system-status> sender）。 */
-  senderKind: "master" | "worker";
-  /** 发起方身份 id（worker = wkr-id，<system-status> senderId）；master 缺省。 */
+  /**
+   * 发起方身份（<system-status> sender）。partner = 分管用户代理（2026-12-14 回归九，
+   * specs/partner-agents.md §5）：用户代理会话经本端口派发时携带——此前误标 master。
+   */
+  senderKind: "master" | "worker" | "partner";
+  /** 发起方身份 id（worker = wkr-id，partner = 成员 personId，<system-status> senderId）；master 缺省。 */
   senderId?: string;
   /** 发起方显示名（<system-status> senderName）。 */
   senderDisplayName: string;
@@ -97,6 +106,13 @@ export interface AgentSessionDispatchRequest {
    * 正常请求投递与通知投递不携带。
    */
   replyToRequestId?: string;
+  /**
+   * 发起轮的人类发起人（2026-12-11 多用户批 1，specs/multi-user.md §7）：ContactAgent
+   * 工具 handler 从 ToolExecutionContext.requesterUserId 透传——Host 投递时并入接收方
+   * 输入的 <system-status>.userId（回路由/参与者数据面；worker 会话服务所有联系者，
+   * 会话本身不属于某个人）。匿名发起（未盖印）缺席。
+   */
+  userId?: string;
   /**
    * 裸消息正文（2026-11-21 裸投递裁决：原文原样进接收方会话，零包装零转义）；
    * 来源与回复语义由 systemStatus 承载。

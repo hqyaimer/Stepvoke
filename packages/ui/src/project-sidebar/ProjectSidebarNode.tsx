@@ -12,6 +12,7 @@ import type {
 import { buildRemoteHostWorkspaceIdentity } from "@/project-sidebar/contract.js";
 import { ProjectNode } from "@/project-sidebar/ProjectNode.js";
 import {
+  MemberSessionFilterToggle,
   ProjectRowActionButtons,
   useProjectRowActionLists,
 } from "@/project-sidebar/ProjectNodeContent.js";
@@ -317,6 +318,9 @@ export function ProjectHeaderActions({
   });
   return (
     <div className="flex items-center gap-1">
+      {/* 成员会话过滤切换（specs/multi-user.md §6.1）：智能体页头部同款入口——列表页
+          项目行内已有，进入项目后的头部此前缺失（2026-12-14 真机实测两处只有一处）。 */}
+      <MemberSessionFilterToggle projectId={project.id} />
       <ProjectRowActionButtons
         management={lists.management}
         files={lists.files}

@@ -248,16 +248,24 @@ export interface SettingsPageConfigOptions {
   isDesktop?: boolean;
   isMacDesktop?: boolean;
   isWindowsDesktop?: boolean;
+  /** 连接主体角色（specs/multi-user.md §9）：member 隐藏主机级分区；缺省/owner 全量。 */
+  principalRole?: "owner" | "member";
 }
 
 export function createSettingsPageConfig({
   isDesktop = false,
   isMacDesktop = false,
   isWindowsDesktop = false,
+  principalRole,
 }: SettingsPageConfigOptions = {}) {
   const showComputerUse = isDesktop || isMacDesktop || isWindowsDesktop;
   const settingsSections = BASE_SETTINGS_SECTIONS.filter((section) => {
     if (section.id === "computerUse" && !showComputerUse) return false;
+    if (principalRole === "member" && MEMBER_HIDDEN_SETTINGS_SECTIONS.has(section.id)) {
+      // 多用户按角色区分（specs/multi-user.md §9）：member 不显示主机级管理分区——
+      // 服务层拒绝是兜底，这里保证入口根本不出现（用户裁决「直接不显示+拒绝」）。
+      return false;
+    }
     return isSettingsSectionEnabled(section.id);
   });
   const settingsSectionGroups = BASE_SETTINGS_SECTION_GROUPS.map((group) => ({
@@ -301,3 +309,25 @@ export function isSettingsSectionAvailable(
 ): boolean {
   return isDesktop || !DESKTOP_ONLY_SETTINGS_SECTIONS.has(section);
 }
+
+/**
+ * member 隐藏的主机级设置分区（2026-12-11 批 2，specs/multi-user.md §9）：配置/管理主机
+ * 本身的面——模型与 Provider、方案、远程设备、数据同步、局域网访问、电脑使用、内置浏览器、
+ * 插件商店、MCP、hooks、触发器、个性化、记忆。保留：项目/会话/看板/运营面板/环境变量、
+ * 外观/快捷键/通用。机主任何形态全量（裁决：只对除机主的其他人屏蔽）。
+ */
+export const MEMBER_HIDDEN_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
+  "modelProvider",
+  "modelPresets",
+  "remoteDevices",
+  "dataSync",
+  "lanRemoteControl",
+  "computerUse",
+  "browser",
+  "plugin",
+  "mcp",
+  "hooks",
+  "triggers",
+  "personalization",
+  "memory",
+]);

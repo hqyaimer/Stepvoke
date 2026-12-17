@@ -12,9 +12,10 @@ import {
   CRON_DEFAULT_GROUP_ID,
   OFF_PEAK_DEFAULT_GROUP_ID,
   isMainAgentGroupId,
+  isPartnerGroupId,
   isWorkerGroupId,
 } from "@stepvoke/shared";
-import { Bot, ChevronDownIcon, ChevronRightIcon, ListTree, MessageCirclePlus } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, ListTree, MessageCirclePlus } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
 import { UNGROUPED_AGENT_ID } from "@/project-sidebar/grouped/ids.js";
@@ -51,11 +52,13 @@ import {
   TASK_GROUP_TITLE_CLASS,
   TaskGroupColorDot,
   TaskGroupColorMark,
+  groupAvatarIcon,
 } from "@/project-sidebar/grouped/shared.js";
 import type { TaskGroupMenuItem } from "@/project-sidebar/grouped/shared.js";
 
 export function GroupItem({
   node,
+  viewerPersonId,
   groups,
   activeWorkspacePath,
   activeWorkspaceIdentity,
@@ -83,6 +86,8 @@ export function GroupItem({
   triggerSection,
 }: {
   node: Extract<StepvokeGroupedTaskViewNode, { type: "group" }>;
+  /** 当前观看者 personId（成员角色才传）：本人用户代理组标题覆盖为「用户代理」。 */
+  viewerPersonId?: string;
   groups: TaskGroupMenuItem[];
   activeWorkspacePath: string;
   activeWorkspaceIdentity?: string;
@@ -140,13 +145,23 @@ export function GroupItem({
   // worker 组（2026-11-16 物化裁决）：编制投影，名称归 workers.json（ManageWorkers 维护），
   // UI 隐藏重命名与解散（仓储兜底拒绝）；颜色/新建会话照常——与主智能体完全平级。
   const isWorkerGroup = isWorkerGroupId(node.group.id);
-  const isProtectedGroup = isSystemGroup || isMainAgentGroup || isUngroupedGroup || isWorkerGroup;
+  // 用户代理组（2026-12-14 用户裁决）：身份锚定投影——重命名/改色/解散入口同 worker 组
+  // 一样收起（ensurePartnerGroup 幂等同步会回写标题与紫色，暴露入口只会制造静默回退）。
+  const isPartnerGroup = isPartnerGroupId(node.group.id);
+  const isProtectedGroup =
+    isSystemGroup || isMainAgentGroup || isUngroupedGroup || isWorkerGroup || isPartnerGroup;
   // 系统分组的标题按语言环境本地化展示，忽略 DB 里存的固定占位标题（'cron' / 'off-peak'）。
   const displayTitle = getTaskGroupDisplayTitle(node.group, {
     cron: intl.formatMessage({ id: "taskGroup.cronGroupName" }),
     offPeak: intl.formatMessage({ id: "offPeak.sidebar.groupTitle" }),
     ...(isMainAgentGroup ? { mainAgent: intl.formatMessage({ id: "taskGroup.mainAgent" }) } : {}),
     ...(isUngroupedGroup ? { ungrouped: intl.formatMessage({ id: "taskGroup.ungrouped" }) } : {}),
+    ...(isPartnerGroup && viewerPersonId
+      ? {
+          partnerSelfTitle: intl.formatMessage({ id: "taskGroup.partnerAgent" }),
+          viewerPersonId,
+        }
+      : {}),
   });
   const dragging = activeDragGroupId === node.group.id;
   const groupDraggable = useDraggable({
@@ -505,8 +520,14 @@ export function GroupItem({
             onClick={handleHeaderClick}
             onKeyDown={handleHeaderKeyDown}
           >
-            {/* 未分组伪组没有真实颜色语义，头部不提供改色入口。 */}
-            {isUngroupedGroup ? null : (
+            {/* 未分组伪组没有真实颜色语义，头部不渲染标记；用户代理组颜色固定紫色——
+                只渲染静态身份标记（人形头像，不可点），不提供改色菜单（2026-12-14
+                回归五：收起改色入口时不能把头像标记一起藏掉）。 */}
+            {isUngroupedGroup ? null : isPartnerGroup ? (
+              <span className="flex size-5 shrink-0 items-center justify-center">
+                <TaskGroupColorMark color={node.group.color} icon={groupAvatarIcon(node.group.id)} />
+              </span>
+            ) : (
               <DropdownMenu
                 open={colorMenuOpen}
                 onOpenChange={handleColorMenuOpenChange}
@@ -523,10 +544,7 @@ export function GroupItem({
                     onPointerDown={(event) => event.stopPropagation()}
                     onTouchStart={(event) => event.stopPropagation()}
                   >
-                    <TaskGroupColorMark
-                      color={node.group.color}
-                      icon={isMainAgentGroup || isWorkerGroup ? Bot : undefined}
-                    />
+                    <TaskGroupColorMark color={node.group.color} icon={groupAvatarIcon(node.group.id)} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -616,7 +634,7 @@ export function GroupItem({
               {intl.formatMessage({ id: "taskGroup.newTask" })}
             </ContextMenuItem>
           )}
-          {isSystemGroup || isWorkerGroup || isUngroupedGroup ? null : (
+          {isSystemGroup || isWorkerGroup || isPartnerGroup || isUngroupedGroup ? null : (
             <>
               <ContextMenuSeparator />
               <ContextMenuItem data-testid="task-group-rename" onSelect={startRenameFromMenu}>
@@ -624,7 +642,7 @@ export function GroupItem({
               </ContextMenuItem>
             </>
           )}
-          {isUngroupedGroup ? null : (
+          {isUngroupedGroup || isPartnerGroup ? null : (
             <ContextMenuSub>
               <ContextMenuSubTrigger>
                 {intl.formatMessage({ id: "taskGroup.changeColor" })}

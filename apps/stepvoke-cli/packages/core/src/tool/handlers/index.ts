@@ -56,6 +56,7 @@ import {
 // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：项目级配置（密钥/URL/开关）
 // 的唯一工具面；任意智能体可用（manage-triggers 同门），端口缺席时 handler 诚实报错。
 import { manageProjectEnvToolEntry } from "./manage-project-env.js";
+import { manageAgentFilesToolEntry } from "./manage-agent-files.js";
 import { skillToolEntry } from "./skill.js";
 import { todoReadToolEntry, todoWriteToolEntry } from "./todo.js";
 import {
@@ -176,6 +177,9 @@ export const builtInTools: ToolEntry[] = [
   // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：任意智能体可用
   // （manage-triggers 同门：不设 includeAgent、不进子 runtime 强制禁用名单）。
   manageProjectEnvToolEntry,
+  // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：任意智能体可用
+  // （登记契约人人有义务；对账三动作与可访问人设置在 host 服务层仅放行 master/owner）。
+  manageAgentFilesToolEntry,
   skillToolEntry,
   jsToolEntry,
   createWorkflowToolEntry,

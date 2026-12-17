@@ -5,6 +5,7 @@ import { OPS_PANEL_RECORDED_BY_SQL } from "#src/ops-panel/migration-v9.js";
 import { PROGRESS_SCHEMA_SQL } from "#src/ops-panel/migration-v10.js";
 import { OPS_PANEL_WORK_ITEMS_SCHEMA_SQL } from "#src/ops-panel/migration-v12.js";
 import { PROJECT_ENV_SCHEMA_SQL } from "#src/project-env/migration-v13.js";
+import { AGENT_FILES_SCHEMA_SQL } from "#src/agent-files/migration-v15.js";
 import {
   BRAND_GROUP_PREFIX_RENAME_V2_CHECKSUM_INPUT,
   renameBrandGroupPrefixesV2,
@@ -208,6 +209,40 @@ const definitions = [
     ],
     checksumInput: [BRAND_GROUP_PREFIX_RENAME_V2_CHECKSUM_INPUT],
     apply: renameBrandGroupPrefixesV2,
+  },
+  {
+    // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：agent_files 目录 +
+    // modifiers 修改人子表。只存相对路径与元数据不存内容；对账轮 diff（§7）与未来
+    // 隔离环境分发投影的计算面。启用面随合伙制项目（首个分管配置时回填扫描），
+    // 单 master 项目零写入零变化。
+    id: "0015_agent_files",
+    touchedTables: ["agent_files", "agent_file_modifiers"],
+    checksumInput: [AGENT_FILES_SCHEMA_SQL],
+    apply: (db: DatabaseSync) => db.exec(AGENT_FILES_SCHEMA_SQL),
+  },
+  {
+    // 成员环境根列（2026-12-15 批 4，specs/multi-user.md §8.1）：tasks.worktree_root 记录
+    // 会话 cwd 指向的受管 worktree 环境根（写入面 = reserveCreatedTask 建会话时一次性落库；
+    // NULL = 批 4 前主目录会话），删除守卫与用户环境列表按本列精确匹配。
+    // 加列必须走本链运行时迁移且 PRAGMA 守卫幂等（同 0004 先例）：project-storage 的
+    // addProjectSchema 只在 0005_projects apply（migrateProjects）时执行，存量库不会重跑，
+    // 首刀把 ensure 放在那里对存量库永远不生效（真机实测成员侧 SELECT 报 no such column）；
+    // TASK_PROJECT_COLUMNS 则是 0005_projects checksum 输入冻结面，同样不得加列。
+    id: "0016_task_worktree_root",
+    touchedTables: ["tasks"],
+    checksumInput: ["task-worktree-root-v1"],
+    apply: (db: DatabaseSync) => {
+      if (
+        !db
+          .prepare("PRAGMA table_info(tasks)")
+          .all()
+          .some((entry) => entry.name === "worktree_root")
+      )
+        db.exec("ALTER TABLE tasks ADD COLUMN worktree_root TEXT");
+      db.exec(
+        "CREATE INDEX IF NOT EXISTS idx_tasks_worktree ON tasks(worktree_root) WHERE worktree_root IS NOT NULL",
+      );
+    },
   },
 ] as const;
 

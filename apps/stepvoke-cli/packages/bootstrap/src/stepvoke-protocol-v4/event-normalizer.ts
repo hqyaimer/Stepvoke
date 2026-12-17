@@ -77,6 +77,15 @@ export interface CanonicalUserIntentFact extends CanonicalConversationFactBase {
   inputSenderLabel?: string;
   inputSenderSessionId?: string;
   /**
+   * 人类发送者身份（2026-12-11 多用户批 1，specs/multi-user.md §5.4）：TurnStarted
+   * inputUserId/inputUserRole（盖印过的真实用户输入轮随行）——投影写进 userInput 行
+   * originMeta.senderUserId/senderUserRole（live 与冷恢复同形）；与 inputSender 门互斥
+   * （user 来源不下发 inputSender，真实用户行 origin 保持 realUser，左右侧由 UI 按
+   * principal 判定）。
+   */
+  inputUserId?: string;
+  inputUserRole?: "owner" | "member";
+  /**
    * 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
    * TurnStarted.inputReplyToRequestId 随 fact 走，投影写进 mailbox 行
    * originMeta.replyToRequestId（live 与冷恢复同形）。
@@ -297,6 +306,15 @@ function normalizeTurnStarted(
           ...(payload.inputReplyToRequestId
             ? { inputReplyToRequestId: payload.inputReplyToRequestId }
             : {}),
+        }
+      : {}),
+    // 人类发送者身份（2026-12-11 specs/multi-user.md §5.4）：盖印用户轮随 fact 走；
+    // ContactAgent 派发轮（sender=master/worker + userId）与上方 agent 门并存不互斥。
+    ...(payload.inputUserId
+      ? {
+          inputUserId: payload.inputUserId,
+          ...(payload.inputUserRole ? { inputUserRole: payload.inputUserRole } : {}),
+          ...(payload.inputSenderLabel ? { inputSenderLabel: payload.inputSenderLabel } : {}),
         }
       : {}),
     ...(payload.originMeta ? { originMeta: payload.originMeta } : {}),

@@ -20,6 +20,7 @@ import {
   resolveRuntimeDynamicWorkflowToolsIncluded,
 } from "./tool-allowlist.js";
 import { isStaleBranchRuntimeTaskEvent } from "../methods/runtime-command-generation.js";
+import { resolveProductStateAnchor } from "./state-anchor.js";
 import { resolveEnabledProjectMemoryRoot } from "./project-memory.js";
 import { sessionHasLoadedSkill } from "../../agent/loaded-skills.js";
 
@@ -51,8 +52,10 @@ function registerRuntimeBuiltInTools(runtime: AgentRuntimeInternal, deps: AgentR
     bashTimeoutPolicy: runtime.config.bashTimeoutPolicy,
     includeSkill: Boolean(runtime.skillPort),
     includeAgent: Boolean(runtime.subagentPort),
-    // 编制管理独占于 master 会话（docs/worker-session-model.md §5）：worker 会话
+    // 编制管理不对 worker 会话开放（docs/worker-session-model.md §5）：worker 会话
     // （workerIdentity 在场）不可 ManageWorkers——编制不可被下级篡改（既有裁决不变）。
+    // 2026-12-17 用户裁决「可见≠独占」起，分管会话（无 workerIdentity）同样注册本工具，
+    // 写面由 handler 按可访问集（勾选集 ∪ 自建）执法；注释原「独占于 master 会话」退役。
     includeManageWorkers: runtime.config.workerIdentity === undefined,
     includeSendMessage: runtime.subagentPort?.sendMessage !== undefined,
     includeRespondToCoordinator:
@@ -229,6 +232,10 @@ function createRuntimeToolExecutor(
     // （bootstrap 注入 AgentRuntimeDeps；独立 CLI 缺席 → handler 报错引导）。2026-12-10
     // 修复：类型里有字段但本清单三处转发全漏，端口死在抄写清单（opsPanel 2026-11-24 同款）。
     projectEnvRuntimePort: deps.projectEnvRuntimePort,
+    // 共享面文件登记表端口（2026-12-13，specs/partner-agents.md §6）：ManageAgentFiles 依赖
+    // （bootstrap 注入 AgentRuntimeDeps；独立 CLI 缺席 → handler 报错引导）。
+    agentFilesRuntimePort: deps.agentFilesRuntimePort,
+    partnerRosterScopePort: deps.partnerRosterScopePort,
     workflowSubmitPort: deps.workflowSubmitPort,
     workflowEscalatePort: deps.workflowEscalatePort,
     artifactStore: deps.artifactStore,
@@ -264,16 +271,21 @@ function createRuntimeToolExecutor(
     getWorkingDirectory: () => runtime.workingDirectory,
     setWorkingDirectory: runtime.setWorkingDirectory.bind(runtime),
     getWorkspaceRoot: () => runtime.workspaceRoot,
+    getStateRoot: () => runtime.stateRoot,
     workspaceIdentity: runtime.config.workspaceIdentity?.toString(),
     remoteSessionId: runtime.config.remoteSessionId,
     clientMode: runtime.config.clientMode,
     deliveryKind: runtime.config.deliveryKind,
     getMemoryRoot: () =>
-      deps.memoryRoot ?? resolveEnabledProjectMemoryRoot(runtime.config, runtime.workspaceRoot),
+      deps.memoryRoot ??
+        resolveEnabledProjectMemoryRoot(runtime.config, resolveProductStateAnchor(runtime, runtime.workspaceRoot)),
     runtimeScope: runtime.config.taskType === "subagent_child" ? "subagent" : "main",
     // worker 身份透传（与 includeManageWorkers 的门同一事实源）：ManageTriggers 据此把
     // 「订阅者=创建者」钉在机制层——worker 会话创建的触发器归属该 worker，不依赖模型传值。
     workerIdentity: runtime.config.workerIdentity,
+    // 分管身份透传（specs/partner-agents.md §5）：ManageAgentFiles 域盖章与 ManageWorkers
+    // 域写面校验的机制层事实源，不依赖模型传值。
+    partnerIdentity: runtime.config.partnerIdentity,
     permissionTimeoutMs: runtime.config.permissionTimeoutMs,
     sessionId: runtime.sessionId,
     traceContext: runtime.rootTraceContext,

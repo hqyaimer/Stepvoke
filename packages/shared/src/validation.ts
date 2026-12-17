@@ -205,6 +205,17 @@ export const webRemoteControlWindowBootstrapResultSchema = z.object({
   initialViewState: webRemoteControlMobileViewStateSchema.optional(),
   mobileViewState: webRemoteControlMobileViewStateSchema.optional(),
   mobileTaskViewEpoch: webRemoteControlTransportIdSchema.optional(),
+  // 连接人类主体（2026-12-12 多用户真机修复，specs/multi-user.md §5）：批 2 只在
+  // AttachServicePort additive 了 principal，漏了 bootstrap-result 的 wire schema——
+  // relay payload 过校验时把 manager 回填的 principal 剥掉，成员页 Root 走缺省 owner，
+  // 机主消息被当成「本人」渲染成右气泡。与 AttachServicePort 同形 additive（缺席 = 旧桌面）。
+  principal: z
+    .object({
+      personId: nonEmptyStringSchema,
+      role: z.enum(["owner", "member"]),
+      displayName: nonEmptyStringSchema.optional(),
+    })
+    .optional(),
 });
 
 export const webRemoteControlWorkspaceListResultSchema = z.object({
@@ -802,6 +813,24 @@ export const hostAttachServicePortMessageSchema = z
     attachmentId: nonEmptyStringSchema,
     clientMode: z.enum(["desktop-continuous", "web-remote-replayable"]),
     scope: windowHostAttachmentScopeSchema,
+    /**
+     * 连接的人类主体（2026-12-11 批 2，specs/multi-user.md §5）：main 按连接鉴权结果
+     * 注入（LAN terminal 凭 token 反解；本机窗口缺省 = host 侧按 owner 兜底）。host
+     * 写进 connectionContext.principal 供盖印链消费；strict schema 防伪造。
+     */
+    principal: z
+      .object({
+        personId: nonEmptyStringSchema,
+        role: z.enum(["owner", "member"]),
+        displayName: nonEmptyStringSchema.optional(),
+        // 成员项目访问白名单（2026-12-12，specs/multi-user.md §5.6）：项目主目录 path
+        // 列表（不用项目 id——两套 id 体系，path 是跨层共享键）；与 principal 类型同形
+        // additive（缺席/空 = 无任何项目，owner 不消费）。host 装配点按 path 反查项目库
+        // id 过滤 Project/TaskGroups 通道，manager 据此过滤工作区列表。
+        allowedProjectPaths: z.array(nonEmptyStringSchema).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -1985,6 +2014,16 @@ export const stepvokeTaskMetaSchema = z.object({
   // SessionSummary.worker 回填。UI 据此判定 worker 会话只读（跨重启有效）。
   workerId: nonEmptyStringSchema.optional(),
   workerName: nonEmptyStringSchema.optional(),
+  // 分管合伙人（用户代理）会话身份（2026-12-13，specs/partner-agents.md §5）：meta_json
+  // 单一来源；syncer 从 SessionSummary.partner 回填 / 伙伴目录服务预建时盖章。
+  // partnerActivated/relatedUserIds 是 host 管理侧字段（CLI facts 永不携带）。
+  partnerPersonId: nonEmptyStringSchema.optional(),
+  partnerName: nonEmptyStringSchema.optional(),
+  partnerActivated: z.boolean().optional(),
+  // 只读归档（2026-12-15 批 4，specs/multi-user.md §8.2 裁决 2「存量一律重建」）：
+  // 环境落地时旧 cwd 用户代理会话换新重建，旧行盖本章——只读归档、不再路由复用。
+  partnerArchived: z.boolean().optional(),
+  relatedUserIds: z.array(nonEmptyStringSchema).optional(),
   // 会话创建来源（P2.5）：CLI session 表为唯一事实源；syncer 从 SessionSummary.creationOrigin
   // 镜像到 meta_json。内部处理机制（未来来源判断），UI 不展示。
   creationOrigin: stepvokeSessionCreationOriginSchema.optional(),

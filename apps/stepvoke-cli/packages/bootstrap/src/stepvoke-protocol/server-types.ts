@@ -117,6 +117,13 @@ export interface StepvokeProtocolSessionRecord {
    * 回填；sessions-index live 投影随行（侧栏 worker 组归属）。
    */
   workerIdentity?: { workerId: string; workerName: string };
+  /**
+   * 分管合伙人身份（2026-12-13，specs/partner-agents.md §5）：createRecord 传入、resume
+   * 从持久化行按 shape 判别回填（worker_identity 列复用，personId 形状 = partner）；
+   * sessions-index live 投影随行（host syncer 用户代理组准入依据）。与 workerIdentity
+   * 互斥（管理节点二选一，都缺席 = master 会话）。
+   */
+  partnerIdentity?: { personId: string; partnerName?: string };
   persistence: StepvokeSessionPersistence;
   protocolEventSequences: Map<string, StepvokeProtocolEventSequenceState>;
   protocolToolInputTransmissions: Map<string, StepvokeProtocolToolInputTransmissionState>;

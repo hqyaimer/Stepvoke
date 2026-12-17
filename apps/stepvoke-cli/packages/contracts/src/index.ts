@@ -24,6 +24,8 @@ export * from "./interfaces/agent-contact.port.js";
 export * from "./interfaces/trigger-runtime.port.js";
 export * from "./interfaces/ops-panel.port.js";
 export * from "./interfaces/project-env.port.js";
+export * from "./interfaces/agent-files.port.js";
+export * from "./interfaces/partner-roster-scope.port.js";
 export * from "./interfaces/workflow.port.js";
 export * from "./interfaces/workflow-submit.port.js";
 export * from "./interfaces/workflow-escalate.port.js";

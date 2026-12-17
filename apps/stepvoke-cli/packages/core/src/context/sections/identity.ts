@@ -37,6 +37,10 @@ export function buildHarnessBlock(midConversationSystem = true): string {
     ` - ${deliveryNotice} Hooks may intercept tool calls; treat hook output as user feedback.`,
     " - Prefer the dedicated file/search tools over shell commands when one fits. Independent tool calls can run in parallel in one response.",
     " - Reference code as `file_path:line_number` \u2014 it's clickable.",
+    // Stepvoke(2026-12-14 用户裁决，specs/multi-user.md §5.4)：人类身份稳定锚 = userId
+    // （system-status 区块盖章，owner / m-<8hex>），显示名可变只作展示；所有 agent
+    // （master/worker/subagent/用户代理共用本块）识别与落文档一律用 id。
+    " - Human users are identified by their stable `userId` from the `<system-status>` source block, never by display names \u2014 names are mutable labels for display only. When recording or referencing a user in any file or document, always use their `userId`.",
   ].join("\n");
 }
 

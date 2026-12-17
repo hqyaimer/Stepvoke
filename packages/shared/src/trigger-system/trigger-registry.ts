@@ -187,10 +187,16 @@ export const triggerConfigSchema = z.discriminatedUnion("kind", [
        * （如 ops-panel）经引擎 ensureSystemSubscription 播种的事件订阅；不经 cron/
        * webhook/script 任何调度路径 fire，事件由播种方服务直接驱动投递。事件名由播种方
        * 定义语义，触发器系统不解释内容。
+       * 2026-12-13 合伙人制增补（specs/partner-agents.md §7）：system 型可带 schedule
+       * （cron/interval，triggerScheduleSchema 同形）——到点由引擎调度器 fire（scheduled
+       * 系统订阅，master 对账轮挂点）；无 schedule 的 system 条目维持事件驱动语义不变。
+       * events 随之放宽为可选（schedule 型条目无订阅事件，events 缺省空数组）。
        */
       kind: z.literal("system"),
-      /** 订阅的事件名（如 review.decided / feedback.created；面板 v2 前为 approval.decided）。 */
-      events: z.array(z.string().min(1).max(64)).min(1).max(16),
+      /** 订阅的事件名（如 review.decided / feedback.created；面板 v2 前为 approval.decided）；schedule 型条目缺省空。 */
+      events: z.array(z.string().min(1).max(64)).max(16).default([]),
+      /** 到点投递计划（2026-12-13 对账轮挂点）；缺席 = 纯事件驱动（既有语义不变）。 */
+      schedule: triggerScheduleSchema.optional(),
       /**
        * 每事件唤醒豁免规则（2026-11-24 用户裁决的通用机制，规则随订阅配置播种而非系统
        * 写死）：键 = 事件名，exemptRecordedBy = 录入者词表（user|master|worker:<id>）——

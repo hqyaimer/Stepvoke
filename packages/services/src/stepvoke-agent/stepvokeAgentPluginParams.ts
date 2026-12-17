@@ -14,6 +14,18 @@ export interface StepvokeAgentWorkspaceTarget {
   workspaceIdentity?: string;
   /** 远程 workspace 的运行时会话身份；只用于隔离/路由，不能替代 workspacePath。 */
   remoteSessionId?: string;
+  /**
+   * 受管 worktree 环境根（2026-12-15 批 4，specs/multi-user.md §8.2）：在库（非空）=
+   * workspacePath 是成员环境 cwd、workspace key 恒为项目主目录；host 预留行落
+   * tasks.worktree_root、删除守卫按本列精确匹配。undefined = 普通工作区（零变化）。
+   */
+  worktreeRoot?: string;
+  /**
+   * 受管 worktree 会话执行 cwd（2026-12-15 批 4）：host 服务侧 createSession（路径 B
+   * 成员私有 worker 会话 / 用户代理重建）经 legacy session/create 的 cwd 覆盖下发；
+   * workspace key 恒项目主目录。仅 createSession 消费（v4 通道走 payload.cwd）。
+   */
+  cwd?: string;
 }
 
 export interface StepvokeAgentPluginMutationTarget extends StepvokeAgentWorkspaceTarget {

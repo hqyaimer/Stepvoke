@@ -8,6 +8,7 @@ import type { DynamicWorkflowMode } from "./dynamic-workflow-feature.js";
 import type { EmbeddedBrowserViewportPreference } from "./browser-use/command-metadata.js";
 import type { AppToolSearchMode } from "./app-runtime-preferences.js";
 import type { ModelPreset } from "./model-presets.js";
+import type { AgentReconcileSchedule } from "./agent-files/agent-files.js";
 
 // ── Domain types ──
 
@@ -499,6 +500,43 @@ export interface AppSettings {
   lanRemoteControlEnabled?: boolean;
   /** LAN 远控监听端口；0/缺省用默认端口，被占用时自动回退临时端口。 */
   lanRemoteControlPort?: number;
+  /**
+   * LAN 多用户成员注册表（2026-12-11 批 2，specs/multi-user.md §4/§5.1）：机主建的人，
+   * 每人一条专属链接（成员 token 存 credentialService `lan-remote-control:person:<id>`，
+   * 不入 AppSettings）。机主不在本列表（恒 LOCAL_OWNER_PERSON_ID + 现有配对码）。
+   */
+  lanRemoteControlPersons?: LanRemoteControlPerson[];
+  /**
+   * 成员项目访问白名单（2026-12-12，specs/multi-user.md §5.6）：personId → 可访问项目的
+   * **主目录 path 列表**（项目库 primaryRoot；勾选 UI 数据源 = projectService.readProjects）。
+   * **刻意不用项目 id**——id 有两套体系（本键旁的 launcher 注册表 stepvokeProjects 与
+   * 项目库 projects 表同名不同 id），path 是勾选 UI/项目库/workspace 快照三层共享的键。
+   * **刻意独立顶层键而非嵌进 person 条目**（person schema .strict()，旧实例遇到未知子键会
+   * 把整条人拒掉；顶层键旧实例只静默剥离，剥掉后回落 fail-closed）。缺席条目/空数组 =
+   * 该成员看不到任何项目（用户裁决「只有配置了的项目才看得到且可操作」）；机主不受本表
+   * 约束。运行时校验 schema 见 validationAppSettings.ts（objectSchema 与 patchSchema
+   * 双声明，缺一处合并重解析被剥离）。
+   */
+  lanRemoteControlPersonProjectAccess?: Record<string, string[]>;
+  /**
+   * 成员可见智能体（2026-12-13 二轮修订，正身 specs/partner-agents.md §5）：personId →
+   * 项目主目录 path → 可见智能体 id 数组（"master" 哨兵〔LAN_MEMBER_VISIBLE_AGENT_MASTER〕
+   * + worker id `wkr-*`）。分管 = 成员天然身份（凡非机主成员在其白名单项目内恒为分管，
+   * 无需配置——首版 lanRemoteControlPartners「presence 即分管」随二轮裁决作废）；本表只
+   * 承载机主人事权的可见性勾选：**缺席/空数组 = 该成员在该项目只见自己的用户代理**；
+   * 勾了 "master" 则同时见 master 与用户代理。作用于成员侧栏树与会话列表投影（host
+   * 包装通道过滤，specs/multi-user.md §5.6 同一装配点）。**刻意独立顶层键而非嵌进
+   * person 条目**——person schema `.strict()`，旧实例遇到未知子键会把整条人拒掉（§5.6
+   * 同款裁决）；顶层键旧实例只静默剥离，剥掉后回落「只见用户代理」，恰是缺省语义。
+   * 运行时校验 schema 见 validationAppSettings.ts（objectSchema 与 patchSchema 双声明）。
+   */
+  lanRemoteControlMemberVisibleAgents?: Record<string, Record<string, string[]>>;
+  /**
+   * 项目对账周期设置（2026-12-13，specs/partner-agents.md §7）：项目主目录 path → 周期。
+   * 仅合伙制项目生效（≥1 非机主成员可访问；单 master 项目不挂定时、零变化）；缺席 =
+   * 默认每日 04:00（AGENT_RECONCILE_DEFAULT_CRON）；mode=manual 关掉定时只留 /sync 手动同步。
+   */
+  agentReconcileSchedules?: Record<string, AgentReconcileSchedule>;
   /** 设置页里的临时 endpoint override；正式/测试默认 base url 由 STEPVOKE_BASE_URL env 管理。 */
   stepvokeEndpointOrigin?: string;
   /**
@@ -534,3 +572,31 @@ export interface LanRemoteControlStatus {
   /** 启动失败等信息性提示；成功态缺省。 */
   error?: string;
 }
+
+/**
+ * LAN 多用户成员（2026-12-11 批 2，specs/multi-user.md §4）：主机建的人，浏览器凭专属
+ * 链接（`http://<LAN-IP>:<port>/remote/v4?sid=<per-person>&pair=<成员 token>`）以该人
+ * 身份访问。吊销 = disabled 置位（token 立即失效）；历史会话归属与数据保留。
+ */
+export interface LanRemoteControlPerson {
+  /** 成员确定性 id："m-<8hex>"；机主恒为 LOCAL_OWNER_PERSON_ID（不在注册表内）。 */
+  personId: string;
+  /** 显示名（进 <system-status>.senderName 前经 sanitizeSystemStatusName 清洗）。 */
+  displayName: string;
+  /** 创建时间戳（毫秒）。 */
+  createdAt: number;
+  /** 停用（吊销）：已签发链接立即失效；重新启用后原 token 恢复有效（码未轮换时）。 */
+  disabled?: boolean;
+}
+
+/**
+ * 成员可见智能体数组里的 master 哨兵值（2026-12-13，specs/partner-agents.md §5）：
+ * 勾选含此值 = 成员同时可见 master 与自己的用户代理（通常不勾——勾了即总管级视野）。
+ */
+export const LAN_MEMBER_VISIBLE_AGENT_MASTER = "master";
+
+/**
+ * 成员可见智能体表（2026-12-13 二轮修订）：personId → 项目主目录 path → 可见智能体 id。
+ * 类型别名供设置页/host 投影共用；语义见 AppSettings.lanRemoteControlMemberVisibleAgents。
+ */
+export type LanRemoteControlMemberVisibleAgents = Record<string, Record<string, string[]>>;

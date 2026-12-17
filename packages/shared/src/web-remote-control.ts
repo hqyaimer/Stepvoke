@@ -1,5 +1,6 @@
 import type { MobilePluginDiscoveryTelemetry } from "./telemetry.js";
 import { z } from "zod";
+import type { PersonPrincipal } from "./principal/index.js";
 import type { MobileSessionCreateTelemetry } from "./sessionCreateTelemetry.js";
 /* eslint-disable max-lines -- Web 远程控制共享 App payload 与 workspace bridge 契约。 */
 import type { WebRemoteControlRelayV2PairStatus } from "#src/web-remote-relay/index.js";
@@ -36,6 +37,12 @@ export interface WebRemoteControlContext {
   remoteSessionId?: string;
   initialTaskId?: string;
   theme?: WebRemoteControlThemeSeed;
+  /**
+   * 连接的人类主体（2026-12-11 批 2，specs/multi-user.md §5）：LAN terminal 凭 token
+   * 反解，随 workspace-bridge-open 传进 attachment 链（host 盖印链的源头）；本机窗口
+   * 与旧桌面缺省 = host 侧按 owner 兜底。
+   */
+  principal?: PersonPrincipal;
 }
 
 /** Renderer 只通知会话变化；main 必须重新读取本地凭据。 */
@@ -752,6 +759,12 @@ export interface WebRemoteControlWindowBootstrapResult {
   mobileViewState?: WebRemoteControlMobileViewState;
   /** 仅新端提供；用 bootstrap 补足配对瞬间的重申请求，不能用来恢复可见任务。 */
   mobileTaskViewEpoch?: string;
+  /**
+   * 连接的人类主体（2026-12-11 批 2，specs/multi-user.md §5）：LAN 服务器按 token 绑定，
+   * main 桥接时反查回填——页面据此把「我是谁」传进 Root（消息归属/UI 按角色裁剪）。
+   * 旧桌面缺省 = 机主口径（页面按 owner 处理，不阻塞连接）。
+   */
+  principal?: PersonPrincipal;
 }
 
 export interface WebRemoteControlWindowControlReadyEvent {

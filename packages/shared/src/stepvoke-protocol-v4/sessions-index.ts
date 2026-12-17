@@ -37,6 +37,18 @@ export const sessionWorkerIdentitySchema = z
   .strict();
 export type SessionWorkerIdentity = z.infer<typeof sessionWorkerIdentitySchema>;
 
+// 分管合伙人会话身份（2026-12-13，specs/partner-agents.md §5）：用户代理会话携带
+// （live 投影按 record.partnerIdentity 填充）；缺席 = 非分管会话。host syncer 据此
+// 幂等准入确定性用户代理组（stepvoke-partner-<projectId>-<personId>）。additive
+// optional——旧 frame/旧持久化摘要无此字段照常解析。
+export const sessionPartnerIdentitySchema = z
+  .object({
+    personId: z.string().min(1),
+    partnerName: z.string().min(1).optional(),
+  })
+  .strict();
+export type SessionPartnerIdentity = z.infer<typeof sessionPartnerIdentitySchema>;
+
 // 会话创建来源（P2.5，2026-11-16）：内部处理机制，UI 不消费。kind 取值与
 // StepvokeSessionCreationOrigin 一致；ref = 来源会话 id / automationId / offPeakTaskId。
 export const sessionCreationOriginSchema = z
@@ -73,6 +85,8 @@ export const sessionSummarySchema = z.object({
   goalStatus: goalStateSchema.shape.status.optional(),
   // worker 会话身份：worker_child 会话携带（live 投影填充）；缺席 = 非 worker 会话。
   worker: sessionWorkerIdentitySchema.optional(),
+  // 分管合伙人会话身份（specs/partner-agents.md §5）：用户代理会话携带；缺席 = 非分管会话。
+  partner: sessionPartnerIdentitySchema.optional(),
   // worker_child 类型标记（kind 事实）：live 与冷种子都能推导（taskType），跨 CLI 重启
   // 有效。UI 只读判定以本标记为准；worker 身份（上）只在 live 期存在，供 host 准入。
   workerChild: z.literal(true).optional(),

@@ -459,6 +459,9 @@ export function createProtocolAgentContactDispatchPort(
           // 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）：
           // 回复注入投递透传给 Host，随 <system-status>.replyToRequestId 进发起方输入。
           ...(request.replyToRequestId ? { replyToRequestId: request.replyToRequestId } : {}),
+          // 人类发起人（2026-12-11 specs/multi-user.md §7）：透传给 Host，随
+          // <system-status>.userId 进接收方输入（回路由/参与者数据面）。
+          ...(request.userId ? { userId: request.userId } : {}),
           message: request.message,
           needReply: request.needReply,
         }),

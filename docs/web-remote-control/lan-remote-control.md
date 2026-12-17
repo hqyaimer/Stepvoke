@@ -8,7 +8,7 @@ Stepvoke 的局域网手机远控：复用上游 Web 远程控制（Relay V2）�
 
 ### 1.1 开关形态（用户裁决 2026-11-29）
 
-- 设置项 `lanRemoteControlEnabled`（默认 **false**）+ `lanRemoteControlPort`（默认 **43112**）。
+- 设置项 `lanRemoteControlEnabled`（默认 **false**）+ `lanRemoteControlPort`（默认 **29901**；43112 在部分 Windows 上落系统保留端口段，绑定 EACCES 后回退随机端口）。
 - **常驻模型**：开关打开后，LAN 服务器随应用常驻（生命周期 = 应用进程 × 设置开关）；manager 的远控 runtime **自动激活**——任一项目打开后随 workspace 同步以首个可用项目拉起（含"上次启用目标"恢复路径），无需在弹窗点"开启"。
   - **auto-start 触发面**（2026-11-29 真机实测修复）：renderer 的 workspace 同步 IPC 只在 tab 变化时才发；设置中途开启不会再有同步。main 缓存每窗口最近一次同步快照，OFF→ON 边沿立即用它尝试拉起；启动期已开启时同样在首个同步触发。一次性消费边沿标记，失败不重试（不与用户"停止"打架）。
   - **快照发布面**（2026-11-29 二次真机修复，真因）：renderer 的 workspace 快照发布**不受** `[hide-upstream-account]` 入口门禁约束——桌面端恒发布完整列表（`useRootPlatformEffects` 传 `featureEnabled: webRemoteControlFeatureEnabled || isDesktop`）。门禁把快照退化成"仅远端会话"（Stepvoke 恒为空列表）后，main 侧 auto-start/restore 永远等不到项目且无任何日志（tryAutoStart 空快照静默 return），手机只能卡"等待桌面配对"30 秒后报离线。快照是数据面，弹窗入口可见性仍由 feature 标志独立控制；空快照已加跳过日志。

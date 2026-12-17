@@ -39,8 +39,8 @@
 | 主智能体 | `master` | 主智能体组色（`stepvoke-main-agent-<projectId>`） |
 | 工作者 | `wkr-*` | 该 worker 任务组色（`stepvoke-worker-<workerId>`）+ 注册表显示名 |
 
-- **只给时间窗内实际出现的参与者建列**（避免空列占宽）；列序：用户 → master → workers（按首现时间）。
-- **多用户前瞻**：未来 `<system-status>` 按 additive 契约加用户身份字段后，`user` 泳道按身份分裂为多列——泳道键结构不变，看板数据结构零改动。当前 bot 渠道（飞书/Telegram）的第三方身份止步于适配层、不进 `systemStatus`，届时再裁是否算"用户"分列。
+- **只给时间窗内实际出现的参与者建列**（避免空列占宽）；列序（2026-12-11 用户裁决修订，随 0.0.7 多用户批 1 落地）：**主用户（机主）→ 其他用户（按首现）→ 主智能体 → workers（按首现）→ system/unknown**。
+- **多用户已兑现**（2026-12-11，specs/multi-user.md §6.3）：`<system-status>` additive `userId` 落地后，`user` 泳道按身份分裂为多列（键 `user:<personId>`；旧数据/未盖印输入按 owner 落）——泳道键结构不变，看板数据结构零改动。当前 bot 渠道（飞书/Telegram）的第三方身份止步于适配层、不进 `systemStatus`，届时再裁是否算"用户"分列。
 - **subagent 不建泳道**（裁决 6）。
 
 ### 3.2 节点

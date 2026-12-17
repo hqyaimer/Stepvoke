@@ -130,7 +130,18 @@ export async function resumeFromStore(
   this.config.taskType = session.taskType;
   // worker 会话身份随会话记录回填（worker 会话同构化）：冷恢复重建注入段时按名册
   // 重解析 profile（resolveWorkerInstructions），define.md 最新内容生效（验收场景 5）。
-  this.config.workerIdentity = session.workerIdentity;
+  // 分管合伙人身份（specs/partner-agents.md §5）按 shape 判别分流：personId = 分管
+  // 管理节点（workerIdentity 恒缺席，管理门天然点亮；提示词走域层装配）。
+  if (session.workerIdentity === undefined || session.workerIdentity === null) {
+    this.config.workerIdentity = undefined;
+    this.config.partnerIdentity = undefined;
+  } else if ("workerId" in session.workerIdentity) {
+    this.config.workerIdentity = session.workerIdentity;
+    this.config.partnerIdentity = undefined;
+  } else {
+    this.config.workerIdentity = undefined;
+    this.config.partnerIdentity = session.workerIdentity;
+  }
   if (this.config.memory) {
     // Memory root 必须使用会话落盘时的 workspace identity，不能沿用进程启动 workspace。
     this.config.memory.workspaceIdentity = session.workspaceID

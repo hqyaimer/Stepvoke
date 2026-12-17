@@ -93,6 +93,53 @@ describe("CommandInbox ACK 裁决", () => {
     expect(outcome.ack.reasonCode).toBe("proto.sessionNotFound");
   });
 
+  // worktree 命令组（2026-12-15 批 4）是 sessionId=null 的全局命令：inbox 此前只白名单
+  // createSession，探测命令被 proto.sessionNotFound 拒掉（ACK rejected 非 throw → host
+  // 能力校验静默失败 → worktreeEnvCliCapabilityMissing 真机报错）。锁定：两命令放行，
+  // 其余全局命令仍拒绝。
+  it("worktree 全局命令放行执行；其余 null-session 命令仍拒绝", async () => {
+    const inbox = new CommandInbox(makeHost());
+    const withTimeout = <T>(p: Promise<T>, tag: string): Promise<T> =>
+      Promise.race([
+        p,
+        new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`step timeout: ${tag}`)), 3000)),
+      ]);
+    const capabilities = await withTimeout(
+      inbox.handle(envelope({ type: "runtimeCapabilities", payload: {} })),
+      "handle-1",
+    );
+    expect(capabilities.kind).toBe("execute");
+    if (capabilities.kind !== "execute") return;
+    capabilities.settle({
+      status: "accepted",
+      result: { type: "runtimeCapabilities", worktreeCwd: true },
+    });
+
+    const release = await withTimeout(
+      inbox.handle(
+        envelope({
+          commandId: "cmd-release",
+          type: "releaseUnderDirectory",
+          payload: { directory: "E:/wt/00ab/proj" },
+        }),
+      ),
+      "handle-2",
+    );
+    expect(release.kind).toBe("execute");
+    // execute outcome 的 session gate 持有到 settle；不释放会卡住后续同会话命令。
+    if (release.kind === "execute") release.settle({ status: "accepted" });
+
+    const rejected = await withTimeout(
+      inbox.handle(
+        envelope({ commandId: "cmd-other", type: "stop", payload: {}, sessionId: null }),
+      ),
+      "handle-3",
+    );
+    expect(rejected.kind).toBe("ack");
+    if (rejected.kind !== "ack") return;
+    expect(rejected.ack.reasonCode).toBe("proto.sessionNotFound");
+  });
+
   it("CAS 命令缺 revision/epoch → invalid；旧 epoch 优先于旧 revision稳定 stale", async () => {
     const inbox = new CommandInbox(makeHost());
     const missing = await inbox.handle(

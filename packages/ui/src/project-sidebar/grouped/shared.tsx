@@ -1,4 +1,4 @@
-export { TaskGroupColorDot, TaskGroupColorMark } from "@/project-sidebar/grouped/colors.js";
+export { TaskGroupColorDot, TaskGroupColorMark, groupAvatarIcon } from "@/project-sidebar/grouped/colors.js";
 export { taskKey } from "@/project-sidebar/grouped/ids.js";
 export {
   areAllGroupedTaskGroupsExpanded,

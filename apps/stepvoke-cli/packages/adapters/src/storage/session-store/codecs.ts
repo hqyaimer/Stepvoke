@@ -76,6 +76,8 @@ function decodeSessionCreationOrigin(value: string | null | undefined):
 // worker 会话身份列是自由 JSON 文本（可被外部 sqlite 工具触碰）；修复（2026-11-23）：
 // 此前经 decodeJson 直接 JSON.parse，损坏即抛错炸整行读取（该会话 listing/冷恢复全断），
 // 与相邻 creation_origin 的容错口径不一致。改为损坏/形状不符按缺席（master）处理 + 告警。
+// 分管合伙人身份（2026-12-13，specs/partner-agents.md §5）复用本列：JSON 按 shape 判别
+// （workerId = worker；personId = 分管），列结构不动。
 function decodeSessionWorkerIdentity(
   value: string | null | undefined,
 ): SessionInfo["workerIdentity"] {
@@ -90,11 +92,16 @@ function decodeSessionWorkerIdentity(
     );
     return undefined;
   }
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    typeof (parsed as Record<string, unknown>).workerId !== "string"
-  ) {
+  if (typeof parsed !== "object" || parsed === null) {
+    process.emitWarning("malformed session.worker_identity dropped (treated as master)", {
+      code: "STEPVOKE_WORKER_IDENTITY_CORRUPT",
+    });
+    return undefined;
+  }
+  const record = parsed as Record<string, unknown>;
+  const isWorkerShape = typeof record.workerId === "string";
+  const isPartnerShape = !isWorkerShape && typeof record.personId === "string";
+  if (!isWorkerShape && !isPartnerShape) {
     process.emitWarning("malformed session.worker_identity dropped (treated as master)", {
       code: "STEPVOKE_WORKER_IDENTITY_CORRUPT",
     });

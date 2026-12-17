@@ -101,6 +101,23 @@ export function workerIdFromWorkerGroupId(groupId: string): string {
   return groupId.slice(WORKER_GROUP_PREFIX.length);
 }
 
+/**
+ * 成员用户代理（分管）分组 id 前缀（2026-12-13，specs/partner-agents.md §5）：每个非机主
+ * 成员在每个其可访问项目一个用户代理会话，确定性 id = `stepvoke-partner-<projectId>-
+ * <personId>`（worker 组同款镜像：确定性 id + 幂等物化 + 身份锚定 personId）。
+ */
+export const PARTNER_GROUP_PREFIX = "stepvoke-partner-";
+
+/** 由项目 id + personId 派生其用户代理分组的确定性 id。 */
+export function partnerGroupId(projectId: string, personId: string): string {
+  return `${PARTNER_GROUP_PREFIX}${projectId}-${personId}`;
+}
+
+/** 判断一个分组 id 是否是某个成员的用户代理组。 */
+export function isPartnerGroupId(groupId: string): boolean {
+  return groupId.startsWith(PARTNER_GROUP_PREFIX);
+}
+
 type CronTaskIdentity = Pick<StepvokeTaskMeta, "cronAutomationId"> & {
   automationId?: string;
 };

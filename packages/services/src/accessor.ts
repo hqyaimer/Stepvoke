@@ -23,6 +23,8 @@ import type { ISettingService } from "./setting/setting.js";
 import type { ICredentialService } from "./credential/credential.js";
 import type { IBroadcastService } from "./broadcast/broadcast.js";
 import type { IStepvokeTaskService } from "./session/stepvokeTaskService.js";
+import type { IPartnerSessionDirectoryService } from "./session/partnerSessionDirectoryContract.js";
+import type { IWorktreeEnvService } from "./worktree-env/serviceContract.js";
 import type { IStepvokeAgentService } from "./stepvoke-agent/stepvokeAgent.js";
 import type { IStepvokeSessionService } from "./stepvoke-session/stepvokeSession.js";
 import type { ICuaPermissionService } from "./cua-permission-broker/cuaPermissionService.js";
@@ -68,6 +70,10 @@ export interface IServiceAccessor {
   readonly opsPanelService?: IOpsPanelService;
   /** 项目环境变量表服务（2026-12-03，specs/project-env-vars.md）；旧 wire/测试 double 可不提供，UI 据此隐藏入口。 */
   readonly projectEnvService?: IProjectEnvService;
+  /** 成员用户代理目录（2026-12-13，specs/partner-agents.md §5）；旧 wire/测试 double 可不提供，UI 预建按可选能力降级。 */
+  readonly partnerSessionDirectory?: IPartnerSessionDirectoryService;
+  /** 受管 worktree 环境（2026-12-15 批 4，specs/multi-user.md §8）；旧 wire/测试 double 可不提供，UI 环境列表按可选能力隐藏。 */
+  readonly worktreeEnvService?: IWorktreeEnvService;
   readonly projectService?: IProjectService;
   readonly remoteProjectService?: IRemoteProjectService;
   readonly windowProjectDirectory?: WindowProjectDirectoryServices;

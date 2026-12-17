@@ -108,6 +108,12 @@ import {
   type FlowLane,
   type StepvokeFlowEventsQueryParams,
 } from "@stepvoke/shared";
+import { LOCAL_OWNER_PERSON_ID } from "@stepvoke/shared";
+import {
+  isSamePath,
+  parseManagedWorktreePath,
+  resolveManagedWorktreeRoot,
+} from "@stepvoke/shared/worktree-env";
 import {
   buildSessionSnapshot,
   buildWorkspaceRef,
@@ -144,6 +150,10 @@ import { mapComputerUseOperationEvent } from "./computer-use-operation-event.js"
 import { protocolMcpServersToRuntimeMcpConfig } from "./protocol-mcp-config.js";
 import { projectIdFromDirectory } from "../app/paths.js";
 import {
+  isManagedWorktreeLayoutPath,
+  resolveManagedWorktreeSourceFromEnv,
+} from "../app/worktree-state.js";
+import {
   collectSubagentChildSessionIds,
   paginateEndedSubagents,
   projectSessionSubagents,
@@ -154,6 +164,8 @@ import { agentContactState } from "./agent-contact-dispatch-port.js";
 import { triggerRuntimeState } from "./trigger-runtime-port.js";
 import { opsPanelState } from "./ops-panel-port.js";
 import { projectEnvState } from "./project-env-port.js";
+import { agentFilesState } from "./agent-files-port.js";
+import { partnerRosterScopeState } from "./partner-roster-scope-port.js";
 import {
   createSessionResidentPoolHost,
   deactivateSessionRecord,
@@ -190,8 +202,11 @@ type StepvokeSessionRecordParams = (
       // 创建来源（P2.5）随行：resume 从持久化行回填（与 taskType 同款收口）。
       creationOrigin?: StepvokeSessionCreateParams["creationOrigin"];
       // agent 会话身份（worker 会话同构化）随行：resume 从持久化行回填（与 taskType 同款收口）。
-      // resume 携带持久化的显示名，避免名册缺项时冷恢复丢身份。
-      agentIdentity?: { kind: "worker"; workerId: string; workerName?: string };
+      // resume 携带持久化的显示名，避免名册缺项时冷恢复丢身份。分管合伙人分支
+      // （specs/partner-agents.md §5）：host 校验分管配置后下发 personId。
+      agentIdentity?:
+        | { kind: "worker"; workerId: string; workerName?: string }
+        | { kind: "partner"; personId: string; partnerName?: string; userPromptPath?: string };
     })
 ) & { taskType?: SessionTaskType };
 
@@ -1550,15 +1565,18 @@ export async function activateSessionRuntime(
     );
   }
   session = await repairLegacyRemoteSessionWorkspaceForResume(context, session);
-  const workspace =
-    params.workspace ??
-    buildWorkspaceRef({
-      // V4 历史会话冷订阅只传 sessionId；远端会话若在这里仅用目录
-      // 重建 workspace，identity 会退化成 path key，无法命中按 workspaceID 隔离的
-      // provider registry，最终把可用模型误判为不可用并永久触发 restoreWarning。
-      workspaceIdentity: session.workspaceID,
-      workspacePath: session.path ?? session.directory,
-    });
+  // 执行路径取持久化 cwd（I2）：受管 worktree 会话的 Host workspace 是项目主目录，恢复
+  // 必须落回成员环境（2026-12-15 批 4，specs/multi-user.md §8.1；上游 resolveResumeWorkspaceRef
+  // 同款）。params.workspace 缺席的旧路径保持既有 fallback（stored cwd 本就是执行事实）。
+  const workspace = params.workspace
+    ? await resolveResumeWorkspaceRef(context, params.workspace, session.path ?? session.directory)
+    : buildWorkspaceRef({
+        // V4 历史会话冷订阅只传 sessionId；远端会话若在这里仅用目录
+        // 重建 workspace，identity 会退化成 path key，无法命中按 workspaceID 隔离的
+        // provider registry，最终把可用模型误判为不可用并永久触发 restoreWarning。
+        workspaceIdentity: session.workspaceID,
+        workspacePath: session.path ?? session.directory,
+      });
   let persistedMessages =
     options.persistedMessages ?? (await readPersistedSessionMessages(context, params.sessionId));
   const mode = derivePersistedSessionMode(persistedMessages);
@@ -1582,14 +1600,24 @@ export async function activateSessionRuntime(
       // 创建来源（P2.5）随行回填：live 投影经 record.creationOrigin 读取。
       ...(session.creationOrigin ? { creationOrigin: session.creationOrigin } : {}),
       // agent 会话身份随行回填（worker 会话同构化）：冷恢复重建注入段（同 taskType 收口）。
+      // 分管身份（specs/partner-agents.md §5）按 shape 判别回填（personId = 分管）。
       ...(session.workerIdentity
-        ? {
-            agentIdentity: {
-              kind: "worker" as const,
-              workerId: session.workerIdentity.workerId,
-              workerName: session.workerIdentity.workerName,
-            },
-          }
+        ? "workerId" in session.workerIdentity
+          ? {
+              agentIdentity: {
+                kind: "worker" as const,
+                workerId: session.workerIdentity.workerId,
+                workerName: session.workerIdentity.workerName,
+              },
+            }
+          : {
+              agentIdentity: {
+                kind: "partner" as const,
+                personId: session.workerIdentity.personId,
+                partnerName: session.workerIdentity.partnerName,
+                userPromptPath: session.workerIdentity.userPromptPath,
+              },
+            }
         : {}),
       workspace,
     },
@@ -1747,6 +1775,79 @@ function resolveLegacyRemoteWorkspace(
   };
 }
 
+// ── 受管 worktree 会话的项目归属判定（2026-12-15 批 4，specs/multi-user.md §8.3；
+// 上游 v4.2.0 server-operations isLocalSessionDirectoryInWorkspace 的最小自研版）──
+
+/**
+ * 两条路径是否锚定同一项目：各自经 shared resolver 映射（受管 worktree cwd → 源主目录），
+ * 非受管路径锚自身，再按同路径比较。活会话 cwd（成员环境）与 Host 项目主目录寻址共用。
+ */
+async function pathsAnchorToSameProject(
+  context: Pick<StepvokeProtocolAgentServerContext, "deps">,
+  left: string,
+  right: string,
+): Promise<boolean> {
+  if (!isAbsolute(left) || !isAbsolute(right)) return false;
+  const [leftAnchor, rightAnchor] = await Promise.all([
+    resolveManagedWorktreeSourceFromEnv(left, context.deps.env).then((m) => m ?? left),
+    resolveManagedWorktreeSourceFromEnv(right, context.deps.env).then((m) => m ?? right),
+  ]);
+  return isSamePath(leftAnchor, rightAnchor);
+}
+
+/**
+ * cwd 是否属于 workspacePath 指向的项目（同目录由调用方先按词法判）：①cwd 是受管
+ * worktree 且 shared resolver 严格映射回该项目（反链四步校验，防冒充）；②cwd 是已删除
+ * 的受管 worktree（磁盘无法证明）时用创建时落库的 projectID（=主目录派生）兜底，且只认
+ * 路径形状仍在受管两级布局内的记录——projectID 是有损 slug 不能作一般归属证明（上游
+ * MR !3520 CR-01 同判），形状门禁挡住任意目录借用。
+ */
+export async function sessionDirectoryBelongsToWorkspace(
+  context: Pick<StepvokeProtocolAgentServerContext, "deps">,
+  directory: string,
+  workspacePath: string,
+  projectID: string | undefined,
+): Promise<boolean> {
+  if (!isAbsolute(directory) || !isAbsolute(workspacePath)) return false;
+  const mapped = await resolveManagedWorktreeSourceFromEnv(directory, context.deps.env);
+  if (mapped) return isSamePath(mapped, workspacePath);
+  // resolver 失败（环境已删/反链破坏）才走 projectID 兜底；活环境映射不等 = 异项目拒绝。
+  if (
+    projectID !== undefined &&
+    isManagedWorktreeLayoutPath(directory, context.deps.env) &&
+    projectID === projectIdFromDirectory(workspacePath)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 恢复（冷恢复/激活）的 workspace ref：身份（key）取 Host 请求，执行路径取持久化 cwd
+ * （I2：cwd 创建后不变）——受管 worktree 会话的 Host workspace 是项目主目录，沿用请求
+ * 路径会让会话在主目录中恢复执行（上游 v4.2.0 resolveResumeWorkspaceRef 同款）。仅在
+ * 持久化 cwd 经 resolver 严格映射回请求项目时才换路径，防任意目录注入执行 cwd。
+ */
+async function resolveResumeWorkspaceRef(
+  context: Pick<StepvokeProtocolAgentServerContext, "deps">,
+  requested: StepvokeWorkspaceRef,
+  storedPath: string,
+): Promise<StepvokeWorkspaceRef> {
+  if (storedPath === requested.workspacePath) return requested;
+  if (
+    isAbsolute(storedPath) &&
+    (await sessionDirectoryBelongsToWorkspace(
+      context,
+      storedPath,
+      requested.workspaceIdentity?.trim() || requested.workspacePath,
+      undefined,
+    ))
+  ) {
+    return { ...requested, workspacePath: storedPath };
+  }
+  return requested;
+}
+
 async function resolvePersistedDirectorySession(
   context: StepvokeProtocolAgentServerContext,
   session: SessionInfo,
@@ -1765,11 +1866,19 @@ async function resolvePersistedDirectorySession(
     const key = identity || path;
     const auxiliary = isAuxiliarySessionKind(current.taskType);
     // 旧 root 曾保存规范化 cwd；只在目标 OS 的绝对路径词法等价时兼容，绝不重写身份 key。
+    // 受管 worktree 会话（2026-12-15 批 4）path=成员环境 cwd、Host workspace=项目主目录，
+    // 词法不等价——归属经 resolver 严格映射判定（同 worktree）或已删环境的 projectID 兜底。
     const samePath =
       path === workspace.workspacePath ||
       (isAbsolute(path) &&
         isAbsolute(workspace.workspacePath) &&
-        resolve(path) === resolve(workspace.workspacePath));
+        resolve(path) === resolve(workspace.workspacePath)) ||
+      (await sessionDirectoryBelongsToWorkspace(
+        context,
+        path,
+        workspace.workspacePath,
+        current.projectID,
+      ));
     const sameIdentity =
       key === expectedKey || (!identity && !workspace.workspaceIdentity?.trim() && samePath);
     if (samePath && sameIdentity && (!resolveOwner || !auxiliary)) return current;
@@ -1790,11 +1899,14 @@ export async function validateSessionActivationWorkspace(
   const active = context.sessions.get(sessionId);
   if (active) {
     // key 相同不保证显式 identity 相同；与在途操作一样逐字段校验，避免错误请求关闭原实例。
+    // path 例外（2026-12-15 批 4）：受管 worktree 会话在途 cwd=成员环境，而 Host 按项目
+    // 主目录（workspace key）寻址——两边锚到同一项目（resolver 映射）即视为同 workspace。
     if (
       active.workspace.workspaceKey !== workspace.workspaceKey ||
-      active.workspace.workspacePath !== workspace.workspacePath ||
       active.workspace.workspaceIdentity !== workspace.workspaceIdentity ||
-      active.workspace.remoteSessionId !== workspace.remoteSessionId
+      active.workspace.remoteSessionId !== workspace.remoteSessionId ||
+      (active.workspace.workspacePath !== workspace.workspacePath &&
+        !(await pathsAnchorToSameProject(context, active.workspace.workspacePath, workspace.workspacePath)))
     )
       throw new Error("project.session-lineage-invalid");
     return;
@@ -3686,6 +3798,14 @@ async function createRecord(
     "workspace" in params && params.workspace
       ? params.workspace
       : buildWorkspaceRef({ workspacePath: context.deps.cwd ?? process.cwd() });
+  // 受管 worktree 执行 cwd（2026-12-15 批 4，specs/multi-user.md §8.2）：legacy
+  // session/create 通道（host 服务侧 createSession：路径 B 成员私有 worker 会话 / 用户
+  // 代理重建）的 cwd 覆盖——workspace key 恒项目主目录，执行路径落成员环境（与 v4
+  // createSession 在 v4-bridge 的 ref 覆盖同语义）。
+  const worktreeWorkspaceRef =
+    "cwd" in params && params.cwd && "workspace" in params && params.workspace
+      ? { ...params.workspace, workspacePath: params.cwd }
+      : workspace;
   const eventStore = context.deps.createSessionEventStore(sessionId);
   const traceContext = createProtocolRootTraceContext(sessionId, trace);
   const initialModel = "model" in params ? params.model : undefined;
@@ -3699,16 +3819,35 @@ async function createRecord(
   // agent 会话身份（worker 会话同构化，docs/worker-session-model.md）：触发器/ContactAgent
   // 投递按 subscriberAgentId 寻址创建 worker 会话；taskType 保持 interactive，身份随行。
   // workerName 在 create-app 按名册解析校验（创建路径），resume 路径透传持久化显示名。
-  const requestedAgentIdentity: { workerId: string; workerName?: string } | undefined =
-    params.agentIdentity;
-  const workerIdentity = requestedAgentIdentity
-    ? {
-        workerId: requestedAgentIdentity.workerId,
-        ...(requestedAgentIdentity.workerName
-          ? { workerName: requestedAgentIdentity.workerName }
-          : {}),
-      }
-    : undefined;
+  const requestedAgentIdentity:
+    | { kind: "worker"; workerId: string; workerName?: string }
+    | { kind: "partner"; personId: string; partnerName?: string; userPromptPath?: string }
+    | undefined = params.agentIdentity;
+  // 分管合伙人身份（specs/partner-agents.md §5）：partner 分支不进 worker 名册校验
+  // （配置事实源在 host 的 AppSettings 分管表，host 下发前已校验），workerIdentity 恒
+  // 缺席——管理节点工具面门天然点亮；partnerIdentity 平行携带（提示词因子化 / 域写面 /
+  // 登记域盖章的机制层事实源）。
+  const partnerIdentity =
+    requestedAgentIdentity?.kind === "partner"
+      ? {
+          personId: requestedAgentIdentity.personId,
+          ...(requestedAgentIdentity.partnerName
+            ? { partnerName: requestedAgentIdentity.partnerName }
+            : {}),
+          ...(requestedAgentIdentity.userPromptPath
+            ? { userPromptPath: requestedAgentIdentity.userPromptPath }
+            : {}),
+        }
+      : undefined;
+  const workerIdentity =
+    requestedAgentIdentity?.kind === "worker"
+      ? {
+          workerId: requestedAgentIdentity.workerId,
+          ...(requestedAgentIdentity.workerName
+            ? { workerName: requestedAgentIdentity.workerName }
+            : {}),
+        }
+      : undefined;
   const runtimeMcp = protocolMcpServersToRuntimeMcpConfig(params.mcpServers);
   context.logger?.info("Stepvoke Protocol createRecord MCP config", {
     event: "stepvoke_protocol.create_record.mcp_config",
@@ -3718,13 +3857,13 @@ async function createRecord(
     runtimeHasMcpConfig: Boolean(runtimeMcp),
     runtimeMcpServerCount: Object.keys(runtimeMcp?.servers ?? {}).length,
     sessionId,
-    workspaceKey: workspace.workspaceKey,
-    workspacePath: workspace.workspacePath,
+    workspaceKey: worktreeWorkspaceRef.workspaceKey,
+    workspacePath: worktreeWorkspaceRef.workspacePath,
   });
   // automation-port 需要读取「本会话」的实时 model/mode/thought；record 在 app 之后才建。
   // 用可变持有者做惰性绑定：CronCreate 在 turn 中调用 create() 时 record 早已就绪。
   let ownSessionRecord: StepvokeProtocolSessionRecord | undefined;
-  const app = await createWorkspaceStepvokeApp(context, workspace, {
+  const app = await createWorkspaceStepvokeApp(context, worktreeWorkspaceRef, {
     env: context.deps.env,
     eventStore,
     resume,
@@ -3736,6 +3875,7 @@ async function createRecord(
       taskType,
       creationOrigin,
       ...(workerIdentity ? { workerIdentity } : {}),
+      ...(partnerIdentity ? { partnerIdentity } : {}),
       // 动态工作流灰度门（docs/dynamic-workflow/launch.md「Gray release」「On demand: activation」）：
       // 与 offPeakPort 同一套读法——本次 create/resume 参数优先，缺席时读 Host 同步到进程的
       // workspace 级结论。取值与「必须显式布尔」的理由收在 resolveDynamicWorkflowRuntimeGate。
@@ -3770,10 +3910,10 @@ async function createRecord(
       // 这里补一份默认配置开启；具体是否生成仍由 runtime 按 parent/taskType/turnNumber 把关。
       // automation 执行会话显式关闭二次命名，避免回答内容覆盖原始用户 query 标题。
       titleGeneration: params.titleGenerationEnabled === false ? { enabled: false } : {},
-      workingDirectory: workspace.workspacePath,
+      workingDirectory: worktreeWorkspaceRef.workspacePath,
       // 身份隔离与路径执行分开：core 只把 identity 写入 session.workspace_id，
       // workingDirectory 仍是远端机器上的实际路径；本地 workspace 保持 undefined。
-      workspaceIdentity: workspace.workspaceIdentity as WorkspaceId | undefined,
+      workspaceIdentity: worktreeWorkspaceRef.workspaceIdentity as WorkspaceId | undefined,
     },
     // Stepvoke Protocol app-server 以前没有注入可等待的交互 broker，
     // core 遇到 permission / AskUserQuestion 只能走默认拒绝，UI 永远收不到阻塞请求。
@@ -3800,6 +3940,13 @@ async function createRecord(
     // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求按
     // context 单例端口注入（ManageProjectEnv 三动作共用一条 CLI→Host 反向通道）。
     projectEnvRuntimePort: projectEnvState(context).port,
+    // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向请求按
+    // context 单例端口注入（ManageAgentFiles 与文件写 hook 共用一条 CLI→Host 反向通道）。
+    agentFilesRuntimePort: agentFilesState(context).port,
+    // 成员名册可见集（2026-12-16 名单裁剪，specs/partner-agents.md §5）：partnerRosterScope
+    // 反向请求按 context 单例端口注入（Agent 工具名册投影 + partner 域清单的枚举面裁剪；
+    // 端口内 15s TTL 缓存；缺席 = 独立 CLI 不过滤）。
+    partnerRosterScopePort: partnerRosterScopeState(context).port,
     // 只接入 Host 已开放的工具面；缺省不注入。复用现行异步工厂，
     // 不恢复旧 deferred ModelAdapter/Registry overlay，也不改变 Session Selection。
     ...(("offPeakToolEnabled" in params && params.offPeakToolEnabled === true) ||
@@ -3862,8 +4009,12 @@ async function createRecord(
     ...(parentSessionId ? { parentSessionId } : {}),
     creationOrigin,
     // agent 会话身份（worker 会话同构化）：读 create-app 按名册解析后的最终身份
-    //（含显示名；请求侧只带 workerId）。
+    //（含显示名；请求侧只带 workerId）。分管身份（specs/partner-agents.md §5）平行随行
+    // ——sessions-index live 投影与 host syncer 用户代理组准入的依据。
     workerIdentity: app.runtime.getWorkerIdentity(),
+    ...(app.runtime.getPartnerIdentity()
+      ? { partnerIdentity: app.runtime.getPartnerIdentity() }
+      : {}),
     persistence: "persistence" in params ? (params.persistence ?? "immediate") : "immediate",
     protocolEventSequences: new Map(),
     protocolToolInputTransmissions: new Map(),
@@ -4570,8 +4721,13 @@ interface FlowPendingReplyFileRecord {
  * 调用行（systemStatus 带 requestId）与工具行同文本同刻成对出现（真机「为什么两条
  * 一样的信息」），且同 requestId 会抢走锚定配对让请求线连到发送者自己的行；按
  * (requestId, sessionId) 去掉消息行副本。
+ *
+ * v6（2026-12-11 多用户批 1，specs/multi-user.md §6.3）：user_message 事件携带发送人
+ * 身份（systemStatus.userId；旧数据/未盖印输入按 owner 落）——看板 user 泳道按人分裂，
+ * 泳道键结构不变（kind=user + id）。无迁移函数，账目版本低于当前 → 全量重建兜底
+ * （spec §4.3：重建永远可行）。
  */
-const FLOW_BOARD_DERIVATION_VERSION = 5;
+const FLOW_BOARD_DERIVATION_VERSION = 6;
 
 /**
  * 版本迁移链（spec §4.3）：账目版本低于当前时按序执行增量改写；链不可表达（跳版/无
@@ -4807,6 +4963,9 @@ function deriveFlowBoardEvents(scan: SessionFlowScanResult): {
               kind: "user_message",
               sessionId: row.sessionId,
               at: row.atMs,
+              // 旧数据无身份（specs/multi-user.md §5.4）：真实用户输入一律按 owner 归属，
+              // 不回填历史——v6 起看板 user 泳道按此分裂（owner 恒一列）。
+              userId: LOCAL_OWNER_PERSON_ID,
               summary: flowSummary(flowReadableText(row.firstText)),
             },
           });
@@ -4826,6 +4985,29 @@ function deriveFlowBoardEvents(scan: SessionFlowScanResult): {
       continue;
     }
     const sender = typeof systemStatus.sender === "string" ? systemStatus.sender : "";
+    // 盖印用户输入（2026-12-11 多用户批 1，specs/multi-user.md §6.3）：sender=user 的
+    // 带身份行在此落 user_message 节点（按 userId 分裂泳道；无 userId 按 owner 兜底，
+    // 与旧数据同规则）——不落 agent_input 的会话泳道。注入注解行已在上方统一跳过；
+    // 合成回复文本（伪装 user 的接管/失败解除通知）走下方 agent_input 分支标 synthesized。
+    if (sender === "user" && !isFlowSynthReplyText(row.firstText)) {
+      entries.push({
+        id: `ev:m:${row.messageId}`,
+        event: {
+          kind: "user_message",
+          sessionId: row.sessionId,
+          at: row.atMs,
+          userId:
+            typeof systemStatus.userId === "string" && systemStatus.userId.length > 0
+              ? systemStatus.userId
+              : LOCAL_OWNER_PERSON_ID,
+          ...(typeof systemStatus.senderName === "string" && systemStatus.senderName.length > 0
+            ? { userName: systemStatus.senderName }
+            : {}),
+          summary: flowSummary(flowReadableText(row.firstText)),
+        },
+      });
+      continue;
+    }
     const senderLane = flowLaneOfSender(sender, systemStatus.senderId, systemStatus.senderName);
     entries.push({
       id: `ev:m:${row.messageId}`,

@@ -27,7 +27,12 @@ import type {
   WebRemoteControlRendererActionRequest,
   WebRemoteControlRendererActionResult,
 } from "#src/web-remote-relay/index.js";
-import type { AppSettings, LanRemoteControlStatus, Locale } from "./protocol.js";
+import type {
+  AppSettings,
+  LanRemoteControlPerson,
+  LanRemoteControlStatus,
+  Locale,
+} from "./protocol.js";
 import type {
   ArmsCustomEventPayload,
   RendererTelemetryEventPayload,
@@ -867,6 +872,38 @@ export interface IPlatformService {
 
   /** 轮换 LAN 远控配对码并返回刷新后的状态（旧收藏链接立即失效） */
   rotateLanRemoteControlPairingCode?(): Promise<LanRemoteControlStatus>;
+
+  /** LAN 多用户成员列表（2026-12-11 批 2，specs/multi-user.md §4；桌面专用；token 不单独返回，链接内嵌）。 */
+  listLanRemoteControlPersons?(): Promise<
+    (LanRemoteControlPerson & {
+      /** 专属链接（服务器运行且已存 token 时带）；与创建应答同暴露面。 */
+      connectUrl?: string;
+      /** 项目访问白名单（2026-12-12，specs/multi-user.md §5.6）；缺席/空 = 该成员看不到任何项目。 */
+      allowedProjectPaths?: string[];
+    })[]
+  >;
+
+  /**
+   * 创建 LAN 成员：返回成员与专属链接（token 只在此出现一次，用于复制/二维码）；
+   * 服务器未运行时 connectUrl 缺省（开启后可在用户管理重发链接？——批 2 简化：未运行不建）。
+   */
+  createLanRemoteControlPerson?(displayName: string): Promise<{
+    person: LanRemoteControlPerson;
+    connectUrl?: string;
+  }>;
+
+  /** 启停（吊销）LAN 成员：停用后该成员专属链接/token 立即失效。 */
+  setLanRemoteControlPersonDisabled?(personId: string, disabled: boolean): Promise<void>;
+
+  /**
+   * 写成员项目访问白名单（specs/multi-user.md §5.6）：值 = 项目主目录 path（勾选列表
+   * 数据源 = projectService.readProjects，与项目树同源）；空数组 = 清空访问（该成员看不到
+   * 任何项目）。生效时机 = 成员下次连接/页面刷新（principal 连接时固化）。
+   */
+  setLanRemoteControlPersonProjectAccess?(personId: string, projectPaths: string[]): Promise<void>;
+
+  /** 改成员显示名（2026-12-12「编辑成员」弹窗）：归属链全按 personId，改名只影响展示；生效 = 成员重连/页面刷新。 */
+  setLanRemoteControlPersonDisplayName?(personId: string, displayName: string): Promise<void>;
 
   /** 释放当前窗口里已创建的远程 session */
   disposeRemoteSession(sessionId: string): Promise<void>;

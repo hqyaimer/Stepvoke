@@ -96,6 +96,9 @@ import type {
   WorkspaceId,
 } from "@stepvoke/contracts";
 import { HYDRATION_TRACE_ID } from "../stepvoke-protocol-v4/projection-state.js";
+import { realpath } from "node:fs/promises";
+import { isPathInside } from "@stepvoke/shared/worktree-env";
+import { createSessionResidentPoolHost, deactivateSessionRecord } from "./session-residency.js";
 import { cloneModelSelection, derivedSessionModelSelection } from "./fork-model-selection.js";
 import { resolveWorkspaceRefFromId } from "./mapper.js";
 import { buildLiveWorkspaceConfigStateV4 } from "./v4-workspace-config.js";
@@ -112,6 +115,7 @@ import {
   listSessionSubagents,
   registerForkedSession,
   readSessionContextUsage,
+  sessionDirectoryBelongsToWorkspace,
 } from "./server-operations.js";
 import type {
   StepvokeProtocolAgentServerContext,
@@ -953,10 +957,17 @@ export function createConversationV4Gateway(
       if (!input) return null;
       const kind = input.kind;
       const record = context.sessions.get(sessionId);
-      if (record?.persistence === "deferred") {
-        // session_input 有 session 外键；draft 要到 startPromptTurn 后台阶段才持久化，
-        // 如果先写 ledger 会直接 FK 失败，accepted 前仍没有权威记录。因此 admission
-        // 先走 runtime 的统一首发持久化边界，再落 ledger，随后 handler 只负责执行。
+      // session_input 有 session 外键；任何「runtime 在场但尚未落库」的会话都必须先过
+      // 统一首发持久化边界，再写台账。只认 persistence==="deferred" 会漏：record.persistence
+      // 是协议侧镜像（记录创建时缺省 immediate），partner 用户代理目录重建的会话
+      // （specs/partner-agents.md §5 CLI 会话空态自愈）自称 immediate、库里却没有行——
+      // 成员首发在台账插入处 FOREIGN KEY constraint failed（2026-12-14 真机回归七）。
+      // 以 runtime 的真实持久化标志兜底；已落库会话 isSessionPersisted() 为 true，零改动。
+      if (
+        record &&
+        (record.persistence === "deferred" ||
+          record.app.runtime?.isSessionPersisted?.() === false)
+      ) {
         await record.app.runtime.ensureSessionPersistedForExternalActivity(input.text ?? "", {
           traceContext: record.traceContext,
         });
@@ -1352,6 +1363,53 @@ export function createConversationV4Gateway(
       await closeSessionRuntime(context, sessionId, true);
       queuedTurnExecutions.delete(sessionId);
     },
+    // 删除成员环境前的驻留卸载（specs/multi-user.md §8.2）：遍历本进程全部驻留会话，
+    // cwd 位于 directory 内的按 residency facts 判忙——任一忙全部不卸载（原子，返回
+    // busy）；空闲会话逐个去激活（不删除持久会话，冷恢复即回）。判定与开始卸载之间
+    // 无 await（与上游同款纪律），busy 判定用同一份 facts。
+    releaseSessionsUnderDirectory: async (directory) => {
+      const released: string[] = [];
+      const busy: string[] = [];
+      const targets: string[] = [];
+      for (const [sessionId, record] of context.sessions) {
+        let cwd: string;
+        try {
+          cwd = await realpath(record.workspace.workspacePath);
+        } catch {
+          continue; // cwd 已不存在的会话不阻塞删除（删除后的只读残留面，§12.14）。
+        }
+        let root: string;
+        try {
+          root = await realpath(directory);
+        } catch {
+          return { released: [], busy: [] }; // 目录已消失：无可卸载对象。
+        }
+        if (isPathInside(root, cwd)) targets.push(sessionId);
+      }
+      if (targets.length === 0) return { released: [], busy: [] };
+      const factsBySession = new Map(
+        targets.map((sessionId) => [
+          sessionId,
+          createSessionResidentPoolHost(context).readResidencyFacts(sessionId),
+        ]),
+      );
+      const anyBusy = targets.some(
+        (sessionId) => factsBySession.get(sessionId)?.hasResidencyBlockingWork === true,
+      );
+      if (anyBusy) {
+        busy.push(
+          ...targets.filter(
+            (sessionId) => factsBySession.get(sessionId)?.hasResidencyBlockingWork === true,
+          ),
+        );
+        return { released, busy };
+      }
+      for (const sessionId of targets) {
+        await deactivateSessionRecord(context, sessionId);
+        released.push(sessionId);
+      }
+      return { released, busy };
+    },
     // createSession 的执行面：record 建立/事件接线/catalog 同步/失败自清理全在旧
     // createSession op 内（半初始化 record 的回收顺序修过 bug，不重复实现）。
     // 语义决策（draft persistence / firstInput 走原生 prompt turn）在原生 handler。
@@ -1359,11 +1417,13 @@ export function createConversationV4Gateway(
       sessionId,
       additionalDirectories,
       workspaceId,
+      cwd,
       mcpServers,
       offPeakToolEnabled,
       dynamicWorkflowEnabled,
       dynamicWorkflowMode,
       permissionScope,
+      agentIdentity,
     }) => {
       if (permissionScope && !context.deps.sessionStore)
         throw new Error("Group task permission scope requires persistence");
@@ -1376,10 +1436,22 @@ export function createConversationV4Gateway(
       //   （workspaceKey = identity，sessions-index topic / 隔离语义不变）。
       // shared parser 统一兼容 WSL legacy 与显式 user identity；非远程格式继续按
       // 本地 workspacePath 处理。
+      // 受管 worktree 环境会话（specs/multi-user.md §8.2）：带 cwd 时 workspaceId 恒为
+      // 项目 workspace key，workspacePath 覆盖为 cwd——runtime workingDirectory = cwd
+      //（worktree），workspace key / sessions-index / 权限派生锚仍归项目。cwd 与远程
+      // identity 互斥（成员环境是本机 LAN 场景，远程路径不进成员白名单 §5.6），同带即
+      // fail-closed 拒绝，不做隐式覆盖。
+      const workspaceRef = resolveWorkspaceRefFromId(workspaceId);
+      if (cwd) {
+        if (workspaceRef.workspaceIdentity) {
+          throw new Error("v4 createSession cwd is not supported for remote workspace identity");
+        }
+        workspaceRef.workspacePath = cwd;
+      }
       const created = await createSessionRecordForV4(context, {
         sessionId,
         additionalDirectories,
-        workspace: resolveWorkspaceRefFromId(workspaceId),
+        workspace: workspaceRef,
         // 群任务已经由首条真实需求触发，先落盘隔离授权，再开放任务与配置。
         // 普通 Desktop draft 仍保持 deferred。
         persistence: "deferred",
@@ -1394,6 +1466,21 @@ export function createConversationV4Gateway(
         ...(dynamicWorkflowEnabled === true ? { dynamicWorkflowEnabled: true } : {}),
         ...(dynamicWorkflowEnabled === true && dynamicWorkflowMode !== undefined
           ? { dynamicWorkflowMode }
+          : {}),
+        // 分管合伙人路由（specs/partner-agents.md §5）：v4 handler 透传 host 注入的身份
+        //（partner 分支绕过 worker 名册校验——配置事实源在 host 分管配置，门面已校验）。
+        ...(agentIdentity
+          ? {
+              agentIdentity:
+                agentIdentity.kind === "worker"
+                  ? { kind: "worker" as const, workerId: agentIdentity.workerId }
+                  : {
+                      kind: "partner" as const,
+                      personId: agentIdentity.personId,
+                      ...(agentIdentity.partnerName ? { partnerName: agentIdentity.partnerName } : {}),
+                      ...(agentIdentity.userPromptPath ? { userPromptPath: agentIdentity.userPromptPath } : {}),
+                    },
+            }
           : {}),
       });
       if (permissionScope) {
@@ -1703,7 +1790,9 @@ export function createConversationV4Gateway(
         // worker 会话投影（跨重启可得）：legacy worker_child 只带 kind 标记（旧行身份冷存储
         // 没有）；同构化的 worker 会话（interactive + worker_identity 列）连身份一并回填。
         // 显示名缺省回退 wkr-id（sessions-index 身份 schema 要求非空显示名）。
-        ...(session.workerIdentity
+        // 分管身份（specs/partner-agents.md §5）按 shape 判别投影 partner——host syncer
+        // 冷启动后凭它重建用户代理组准入。
+        ...(session.workerIdentity && "workerId" in session.workerIdentity
           ? {
               workerChild: true as const,
               worker: {
@@ -1711,9 +1800,18 @@ export function createConversationV4Gateway(
                 workerName: session.workerIdentity.workerName ?? session.workerIdentity.workerId,
               },
             }
-          : session.taskType === "worker_child"
-            ? { workerChild: true as const }
-            : {}),
+          : session.workerIdentity
+            ? {
+                partner: {
+                  personId: session.workerIdentity.personId,
+                  ...(session.workerIdentity.partnerName
+                    ? { partnerName: session.workerIdentity.partnerName }
+                    : {}),
+                },
+              }
+            : session.taskType === "worker_child"
+              ? { workerChild: true as const }
+              : {}),
         lastActivityAt: session.time?.updated ?? 0,
         createdAt: session.time?.created ?? 0,
       }));
@@ -1741,7 +1839,18 @@ export function createConversationV4Gateway(
           const session = await store.getSession(sessionId as SessionId);
           const sameWorkspace =
             session &&
-            session.directory === directory &&
+            (session.directory === directory ||
+              // 受管 worktree 会话（2026-12-15 批 4）：持久化 directory=成员环境 cwd，
+              // Host workspace key=项目主目录——归属经 resolver 严格映射 / 已删环境
+              // projectID 兜底判定（specs/multi-user.md §8.3；上游 §6.6.2 同款）。
+              (remote
+                ? false
+                : await sessionDirectoryBelongsToWorkspace(
+                    context,
+                    session.directory,
+                    directory,
+                    session.projectID,
+                  ))) &&
             (remote
               ? session.workspaceID === workspaceId
               : !session.workspaceID || session.workspaceID === workspaceId);
@@ -1934,6 +2043,18 @@ export function createConversationV4Gateway(
           : record.taskType === "worker_child"
             ? { workerChild: true }
             : {}),
+        // 分管合伙人身份（specs/partner-agents.md §5）：record.partnerIdentity 随行投影
+        //（与 workerIdentity 互斥；host syncer 据此幂等准入用户代理组）。
+        ...(record.partnerIdentity
+          ? {
+              partner: {
+                personId: record.partnerIdentity.personId,
+                ...(record.partnerIdentity.partnerName
+                  ? { partnerName: record.partnerIdentity.partnerName }
+                  : {}),
+              },
+            }
+          : {}),
       };
     },
     listWorkspaceSessionIds: (workspaceId) =>

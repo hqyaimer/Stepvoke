@@ -73,6 +73,23 @@ export interface WorkerSessionIdentity {
   workerName?: string;
 }
 
+/**
+ * 分管合伙人会话身份（2026-12-13，specs/partner-agents.md §2/§5）：与 worker 身份互斥
+ * （同一会话二选一或都缺席=master），持久化复用 worker_identity 列（JSON 按 shape 判别）。
+ * 在场 = 管理节点会话：工具面与 master 同构（workerIdentity 缺席使各管理门天然点亮），
+ * 提示词走「管理通用层 + 域层 + 用户层」。显示名由 host 按成员注册表解析定档。
+ */
+export interface PartnerSessionIdentity {
+  personId: string;
+  /** 创建路径由 host 按成员注册表解析补全；wire 请求（协议 agentIdentity）可只带 personId。 */
+  partnerName?: string;
+  /** 用户层提示词指针（host 按分管配置解析的项目内相对路径；缺席 = 无用户层）。 */
+  userPromptPath?: string;
+}
+
+/** 会话身份联合（worker / 分管合伙人；都缺席 = master 会话）。 */
+export type SessionAgentIdentity = WorkerSessionIdentity | PartnerSessionIdentity;
+
 export const MESSAGE_VISIBILITIES = ["user-visible", "model-only"] as const;
 export type MessageVisibility = (typeof MESSAGE_VISIBILITIES)[number];
 
@@ -184,9 +201,10 @@ export interface SessionInfo {
    * agent 会话身份（2026-11-20 worker 会话模型同构化，docs/worker-session-model.md）：
    * worker 会话随创建落库（显示名由 CLI 建会话时按名册解析定档）；旧行缺席按 master 处理。
    * 冷恢复经 session 记录回填 runtime config，注入段据此重建（同 masterInstructions 的
-   * sticky 语义）。
+   * sticky 语义）。分管合伙人身份（specs/partner-agents.md §5）复用本列（JSON 按 shape
+   * 判别：workerId = worker；personId = 分管）。
    */
-  workerIdentity?: WorkerSessionIdentity;
+  workerIdentity?: SessionAgentIdentity;
   slug: string;
   directory: string;
   path?: string;
@@ -221,7 +239,7 @@ export interface CreateSessionInput {
   /** 创建来源（P2.5）；缺省由创建收口点补 user。 */
   creationOrigin?: SessionCreationOrigin;
   /** agent 会话身份（worker 会话同构化）；缺席 = master 会话，见 SessionInfo 注释。 */
-  workerIdentity?: WorkerSessionIdentity;
+  workerIdentity?: SessionAgentIdentity;
   slug: string;
   directory: string;
   path?: string;
@@ -322,7 +340,7 @@ export interface UpdateSessionInput {
    * （回到 master 会话）；对象 = 落库指定身份。与创建时的随行落库不同，这里是
    * 显式重置入口——清空触发器会话时按触发器当前订阅者重定身份。
    */
-  workerIdentity?: WorkerSessionIdentity | null;
+  workerIdentity?: SessionAgentIdentity | null;
 }
 
 export interface FileDiff {

@@ -322,6 +322,8 @@ async function executeDuringStream(
     automationTurn: isAutomationMutationRestrictedTurn(state),
     automationId: state.automationId,
     offPeakTurn: isOffPeakCreateRestrictedTurn(state),
+    // 本轮发起人的人类身份（specs/multi-user.md §7）：流式执行与 turn-tools 同源同待遇。
+    requesterUserId: state.requesterUserId,
     signal: options.abortSignal,
     traceContext: options.traceContext,
     onBatchStart: async () => {

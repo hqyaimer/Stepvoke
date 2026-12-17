@@ -18,6 +18,7 @@ import type {
   SessionConfigState,
 } from "@stepvoke/shared/stepvoke-protocol-v4";
 import { logger } from "@/logger.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 
 type DispatchCommand = (
   type: CommandType,
@@ -574,6 +575,12 @@ export function useDraftSessionPrewarm(params: {
     dispatchCommand,
     resolveInitialConfig,
   } = params;
+  // 成员角色关闭预热（2026-12-14 回归十根治点）：成员的纯 createSession 被连接门面
+  // 路由复用重定向到其真实用户代理会话（一人一项目恒一个）——预热钩子把重定向结果
+  // 当成自己的一次性草稿，页面换代 dispose 时就地 deleteSession 清理，会把成员的
+  // 真实对话连同历史一起删掉。预热对成员也无价值：重定向本身零创建延迟。
+  const principal = usePrincipal();
+  const effectiveEnabled = enabled && principal.role !== "member";
   // workspace/pane/transport 共同定义逻辑 owner：同 owner 重挂复用 single-flight，transport
   // 换代仍生成新 coordinator，确保旧 session 的清理不会误走新 transport。
   const owner = useMemo(
@@ -594,14 +601,14 @@ export function useDraftSessionPrewarm(params: {
   useLayoutEffect(() => {
     coordinator.update(dispatchCommand, resolveInitialConfig);
   }, [coordinator, dispatchCommand, resolveInitialConfig]);
-  const generation = useMemo(() => ({ owner }), [enabled, invalidationVersion, owner]);
+  const generation = useMemo(() => ({ owner }), [effectiveEnabled, invalidationVersion, owner]);
   const [ready, setReady] = useState<{
     generation: typeof generation;
     binding: DraftPrewarmBinding;
   } | null>(null);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!effectiveEnabled) return;
     return coordinator.acquire({
       generation,
       invalidationVersion,
@@ -614,12 +621,12 @@ export function useDraftSessionPrewarm(params: {
         });
       },
     });
-  }, [coordinator, enabled, generation, invalidationVersion]);
+  }, [coordinator, effectiveEnabled, generation, invalidationVersion]);
 
   const waitForSession = useCallback(async () => {
-    if (!enabled) throw new Error("草稿会话尚未启用");
+    if (!effectiveEnabled) throw new Error("草稿会话尚未启用");
     return coordinator.waitForSession(invalidationVersion, generation);
-  }, [coordinator, enabled, generation, invalidationVersion]);
+  }, [coordinator, effectiveEnabled, generation, invalidationVersion]);
 
   return { binding: ready?.generation === generation ? ready.binding : null, waitForSession };
 }

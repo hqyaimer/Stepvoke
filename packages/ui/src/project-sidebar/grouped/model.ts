@@ -11,7 +11,7 @@ import type {
   StepvokeGroupedTaskView,
   StepvokeGroupedTaskViewNode,
 } from "@/project-sidebar/grouped/types.js";
-import { isMainAgentGroupId, isWorkerGroupId } from "@stepvoke/shared";
+import { isMainAgentGroupId, isPartnerGroupId, isWorkerGroupId } from "@stepvoke/shared";
 import { taskKey } from "@/project-sidebar/grouped/ids.js";
 
 /** 旧组件只消费展示树；任务事实与组织结构仍来自当前唯一 owner。 */
@@ -82,6 +82,16 @@ export function buildAgentTreeLayout(
       !options.activeWorkerGroupIds.has(node.group.id)
     )
       continue;
+    // 用户代理组（2026-12-13，specs/partner-agents.md §5「首次连接激活」）：预建未激活
+    // 整段隐藏——组内有任务且全部未激活（机主预建、成员从未连接）才隐藏。空组照常渲染
+    // （2026-12-14 用户裁决：成员首连空会话，占位行由 member-task-filter 收敛后这里
+    // 就是空组，组头「新建对话」经路由复用直连既有用户代理会话）。
+    if (
+      isPartnerGroupId(node.group.id) &&
+      node.tasks.length > 0 &&
+      !node.tasks.some((task) => task.partnerActivated === true)
+    )
+      continue;
     const project = node.group.projectId ? projectById.get(node.group.projectId) : undefined;
     if (!project) {
       // 智能体页按项目收敛：绑定到其他项目（含已删除项目）的组不属于本页，直接不渲染；
@@ -94,11 +104,13 @@ export function buildAgentTreeLayout(
     bucket.push(node);
     bucketAgents.set(project.id, bucket);
   }
-  // 主智能体是项目标配且置顶展示；worker 组（编制物化）紧随其后；其余智能体保持平面（用户）顺序。
+  // 主智能体是项目标配且置顶展示；用户代理组（成员的主对话面）次之；worker 组（编制
+  // 物化）随后；其余智能体保持平面（用户）顺序。
   const orderAgents = (agents: AgentGroupNode[]) =>
     [...agents].sort(
       (a, b) =>
         Number(isMainAgentGroupId(b.group.id)) - Number(isMainAgentGroupId(a.group.id)) ||
+        Number(isPartnerGroupId(b.group.id)) - Number(isPartnerGroupId(a.group.id)) ||
         Number(isWorkerGroupId(a.group.id)) - Number(isWorkerGroupId(b.group.id)),
     );
   const sections: AgentTreeLayout["sections"] = [];

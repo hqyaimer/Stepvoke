@@ -4,7 +4,7 @@
    复用聚合器投递链同一套机制（触发器文件夹即面板事件的处理台账）；不经聚合器——串行
    与不合并由面板服务的唤醒队列保证（验收 #2），这里按来即投。绑定会话忙时依赖
    sendPrompt 的 automation 输入排队（同触发器忙语义），不做 hold。 */
-import { makeTriggerSessionKey } from "@stepvoke/shared";
+import { makeTriggerSessionKey, type TriggerEntry } from "@stepvoke/shared";
 import type { TriggerDispatchPort } from "./contract.js";
 import { resolveBatchTriggerFromRegistry } from "./event-aggregator.js";
 import {
@@ -88,4 +88,52 @@ export async function dispatchSystemSubscriptionWakeup(
     await saveSessionBindings(state);
   }
   return { taskId };
+}
+
+/** system 型 scheduled 条目到点投递（2026-12-13 合伙人制对账轮，specs/partner-agents.md
+    §7；从 engine.ts 拆出——文件行数上限）：渲染正文（renderPrompt 缺席 = 诚实缺席不投）
+    → system wakeup 直投订阅会话；无正文（如对账无 diff）静默跳过——对账是定期消除盲区，
+    不是例行播报。 */
+export async function fireSystemScheduledEntry(deps: {
+  workspacePath: string;
+  trigger: TriggerEntry;
+  resolveState(
+    workspacePath: string,
+    workspaceIdentity: string | undefined,
+  ): Promise<WakeupWorkspaceState>;
+  dispatch: TriggerDispatchPort;
+  renderPrompt?: (params: {
+    workspacePath: string;
+    trigger: TriggerEntry;
+  }) => Promise<string | undefined>;
+  log(message: string): void;
+}): Promise<void> {
+  const { workspacePath, trigger } = deps;
+  const triggerId = trigger.id;
+  if (deps.renderPrompt === undefined) {
+    deps.log(`system schedule fire skipped for ${triggerId}: no systemScheduleFire port wired`);
+    return;
+  }
+  try {
+    const prompt = await deps.renderPrompt({ workspacePath, trigger });
+    if (prompt === undefined || prompt.trim().length === 0) {
+      deps.log(`system schedule fire skipped for ${triggerId}: nothing to deliver`);
+      return;
+    }
+    await dispatchSystemSubscriptionWakeup(
+      {
+        resolveState: deps.resolveState,
+        dispatch: deps.dispatch,
+        log: deps.log,
+      },
+      { workspacePath, triggerId, prompt },
+    );
+    deps.log(`system schedule fire delivered for ${triggerId}`);
+  } catch (error) {
+    deps.log(
+      `system schedule fire failed for ${triggerId}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
 }

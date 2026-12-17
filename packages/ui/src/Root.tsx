@@ -23,7 +23,8 @@ import {
   DesktopCommandIds,
   appRuntimePreferencesChangedBroadcastPayloadSchema,
 } from "@stepvoke/shared";
-import type { StepvokeProjectEntry } from "@stepvoke/shared";
+import type { PersonPrincipal, StepvokeProjectEntry, UserInfo } from "@stepvoke/shared";
+import { PrincipalProvider } from "@/principal/PrincipalContext.js";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import { Button } from "@/components/ui/button.js";
 import { PlatformProvider } from "@/hooks/usePlatform.js";
@@ -183,10 +184,13 @@ export function Root(props: RootProps) {
               <TabStoreProvider>
                 <ProjectDirectoryProvider isDesktop={props.isDesktop}>
                   <DiffsWorkerPoolProvider>
-                    <WebRemoteControlFeatureProvider enabled={props.webRemoteControlFeatureEnabled}>
-                      <AssistantCodeCommentFeatureProvider
-                        enabled={props.assistantCodeCommentCardsEnabled}
-                      >
+                    {/* 多用户主体（2026-12-11 specs/multi-user.md §9）：缺省 owner（本机窗口/
+                        机主远控）；member 连接由连接 bootstrap 传入 principal（批 2 接线）。 */}
+                    <PrincipalProvider principal={props.principal}>
+                      <WebRemoteControlFeatureProvider enabled={props.webRemoteControlFeatureEnabled}>
+                        <AssistantCodeCommentFeatureProvider
+                          enabled={props.assistantCodeCommentCardsEnabled}
+                        >
                         {/* Stepvoke(2026-11-22): [hide-upstream-account] 隐藏「套餐升级弹窗 / Rewards / 营销触达」三个
                             Provider 包裹——均依赖上游 OAuth/SaaS。摘除升级弹窗 Provider 后，全部
                             openCodingPlanUpgrade 调用点经可选 context 自动降级为 no-op（不崩）。
@@ -202,8 +206,9 @@ export function Root(props: RootProps) {
                         {/*   </RewardsProvider> */}
                         {/* </CodingPlanUpgradeDialogProvider> */}
                         {/* Stepvoke(2026-11-22): [hide-upstream-account] 隐藏结束 */}
-                      </AssistantCodeCommentFeatureProvider>
-                    </WebRemoteControlFeatureProvider>
+                        </AssistantCodeCommentFeatureProvider>
+                      </WebRemoteControlFeatureProvider>
+                    </PrincipalProvider>
                   </DiffsWorkerPoolProvider>
                 </ProjectDirectoryProvider>
               </TabStoreProvider>
@@ -238,6 +243,7 @@ function RootInner({
   initialWebRemoteControlMobileNavigationIntent,
   webRemoteControlTerminalTransportState,
   initialWorkspaceLoadingFallback,
+  principal,
 }: RootProps) {
   useInterfaceModeTelemetry(platform, isDesktop === true);
   useEffect(() => {
@@ -285,6 +291,19 @@ function RootInner({
   });
   const theme = useStepvokeStore((state) => state.theme);
   const user = useStepvokeStore((state) => state.user);
+  // 成员 web 页 footer 身份（2026-12-14 用户裁决）：上游账号隐藏后 footer 回退品牌名
+  // 「Stepvoke」，成员页面左下角改显示成员显示名——principal 随连接注入且已携带
+  // displayName（批 2 resolvePrincipalByCredential 盖章）；机主无显示名，保持现状。
+  // id 用 personId（稳定标识，用户名可变），与「分辨用户用 id」的 agent 规则同口径。
+  const principalFooterUser: UserInfo | undefined =
+    principal?.role === "member" && principal.displayName?.trim()
+      ? {
+          id: principal.personId,
+          username: principal.displayName.trim(),
+          displayName: principal.displayName.trim(),
+        }
+      : undefined;
+  const footerUser = user ?? principalFooterUser;
   const isRestoringOAuthSession = useStepvokeStore((state) => state.isRestoringOAuthSession);
   // Stepvoke(2026-11-22): [hide-upstream-account] 隐藏「Web 远控认证同步」——把登录态广播给远控配对通道，恢复时取消本段注释
   // useWebRemoteControlAuthSync(platform, services.oauthService, user?.id, isRestoringOAuthSession);
@@ -1750,7 +1769,7 @@ function RootInner({
               // handleLogout={user ? handleLogout : undefined}
               // onLogin={!user ? handleOpenLoginEntry : undefined}
               // Stepvoke(2026-11-22): [hide-upstream-account] 隐藏结束
-              user={user}
+              user={footerUser}
               reconnectingRemoteWorkspaceKeys={reconnectingRemoteWorkspaceKeys}
               remoteWorkspaceRecoveryByWorkspaceKey={remoteWorkspaceRecoveryByWorkspaceKey}
               remoteWorkspaceErrorByWorkspaceKey={remoteWorkspaceErrorByWorkspaceKey}

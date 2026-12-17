@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
@@ -16,6 +17,45 @@ if (requestedEnv !== "test" && requestedEnv !== "production") {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+
+const VITE_DEFAULT_PORT = 5174;
+const VITE_PORT_SCAN_LIMIT = 150;
+
+// Windows 会把动态端口段划入 TCP 排除范围（netsh excludedportrange，listen EACCES），
+// 且排除段随重启/WinNAT 漂移——5174 已两次实测中招（2026-12-13，同类前例 LAN 43112）。
+// 此前靠 STEPVOKE_DEV_VITE_PORT 手动绕开，忘设则 vite 崩、concurrently -k 连坐全组。
+// 改为启动时自动探活：环境变量优先；否则从默认端口起找第一个可 bind 的端口注入子进程
+// （vite.config.ts server.port 与 scripts/dev.mjs 探活 URL 本就同读这一变量）。
+async function canBindPort(port) {
+  return new Promise((resolveProbe) => {
+    const server = createServer();
+    server.once("error", () => resolveProbe(false));
+    server.once("listening", () => {
+      server.close(() => resolveProbe(true));
+    });
+    server.listen(port, "127.0.0.1");
+  });
+}
+
+async function resolveDevVitePort() {
+  const explicit = Number(process.env.STEPVOKE_DEV_VITE_PORT);
+  if (Number.isInteger(explicit) && explicit > 0 && explicit < 65536) return explicit;
+  for (let offset = 0; offset < VITE_PORT_SCAN_LIMIT; offset += 1) {
+    const port = VITE_DEFAULT_PORT + offset;
+    if (await canBindPort(port)) {
+      if (port !== VITE_DEFAULT_PORT) {
+        console.log(
+          `[dev-desktop] vite port ${VITE_DEFAULT_PORT} unavailable (Windows excluded range or in use), falling back to ${port}`,
+        );
+      }
+      return port;
+    }
+  }
+  // 扫描耗尽回退默认端口：让 vite strictPort 给出明确错误，不静默换段。
+  return VITE_DEFAULT_PORT;
+}
+
+const devVitePort = await resolveDevVitePort();
 // Computer Use Helper 只由真实 producer 提供；开源占位包下不构建 Helper、不注入 Helper 环境。
 // 见 docs/desktop/computer-use-producer-detection.md。
 const hasComputerUseProducer = isRealComputerUseProducerInstalled({
@@ -71,6 +111,8 @@ function run(command, args) {
           ...process.env,
           STEPVOKE_ENV: requestedEnv,
           STEPVOKE_DESKTOP_AGENT_BYTECODE: agentBytecode ? "1" : "0",
+          // 探活选出的 vite 端口显式下传：vite.config.ts 与 dev.mjs 探活 URL 同源消费。
+          STEPVOKE_DEV_VITE_PORT: String(devVitePort),
           ...computerUseDevEnv,
         },
         process.execPath,

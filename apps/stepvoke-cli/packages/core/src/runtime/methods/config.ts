@@ -116,6 +116,18 @@ export function getWorkerIdentity(
   };
 }
 
+/** 分管合伙人身份只读投影（2026-12-13，specs/partner-agents.md §5）：record 建档随行。 */
+export function getPartnerIdentity(
+  this: AgentRuntimeInternal,
+): { personId: string; partnerName?: string } | undefined {
+  const identity = this.config.partnerIdentity;
+  if (!identity) return undefined;
+  return {
+    personId: identity.personId,
+    ...(identity.partnerName ? { partnerName: identity.partnerName } : {}),
+  };
+}
+
 export function getProjectId(this: AgentRuntimeInternal): ProjectId {
   // Bash cd 会改变执行 cwd，但 project identity 不能随工具内 cwd 漂移。
   return projectIdFromDirectory(this.workspaceRoot);
@@ -129,9 +141,9 @@ export function setWorkingDirectory(this: AgentRuntimeInternal, cwd: string): vo
 export async function ensureSessionPersistedForExternalActivity(
   this: AgentRuntimeInternal,
   input: string,
-  options?: { traceContext?: TraceContext },
+  options?: { traceContext?: TraceContext; placeholderTitle?: string },
 ): Promise<void> {
-  await this.ensureSessionPersisted(input, options?.traceContext ?? this.rootTraceContext);
+  await this.ensureSessionPersisted(input, options?.traceContext ?? this.rootTraceContext, options);
 }
 
 export function getActiveTurnInfo(this: AgentRuntimeInternal): ActiveTurnInfo | undefined {

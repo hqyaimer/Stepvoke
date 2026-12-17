@@ -167,6 +167,8 @@ export async function executeToolCallsForModelStep(
       automationTurn: isAutomationMutationRestrictedTurn(state),
       automationId: state.automationId,
       offPeakTurn: isOffPeakCreateRestrictedTurn(state),
+      // 本轮发起人的人类身份（specs/multi-user.md §7）：loop state 收集，审计链消费。
+      requesterUserId: state.requesterUserId,
       signal: state.turnAbortSignal,
       traceContext: options.modelTraceContext,
       subagentModelOverride: state.subagentModelOverride,

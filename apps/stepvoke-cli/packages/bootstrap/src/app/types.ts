@@ -62,6 +62,8 @@ import type {
   AgentSessionControlPort,
   OpsPanelRuntimePort,
   ProjectEnvRuntimePort,
+  AgentFilesRuntimePort,
+  PartnerRosterScopeRuntimePort,
   TriggerRuntimePort,
   TraceContext,
   TurnId,
@@ -262,6 +264,17 @@ export interface StepvokeAppOptions {
    * 宿主 env 服务；协议宿主按 context 注入；缺席（独立 CLI）时 ManageProjectEnv 报错引导。
    */
   projectEnvRuntimePort?: ProjectEnvRuntimePort;
+  /**
+   * 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向请求到
+   * 宿主登记服务；协议宿主按 context 注入；缺席（独立 CLI）时 ManageAgentFiles 报错引导。
+   */
+  agentFilesRuntimePort?: AgentFilesRuntimePort;
+  /**
+   * 成员名册可见集（2026-12-16 名单裁剪，specs/partner-agents.md §5）：partnerRosterScope
+   * 反向请求到宿主现查「勾选集 ∪ 名册自有」；协议宿主按 context 注入（15s TTL 缓存在
+   * 端口内）。缺席（独立 CLI）= 成员枚举面不过滤（fail-open，无勾选集概念）。
+   */
+  partnerRosterScopePort?: PartnerRosterScopeRuntimePort;
   /** 首次真实用户执行或 cold-resume fallback 时解析一次，之后由 app 生命周期缓存。 */
   resolveInitialBashShellSelection?: () => Promise<ExecutionShellSelection | undefined>;
   /** Trusted embedder policy; workspace/project files cannot populate this field. */

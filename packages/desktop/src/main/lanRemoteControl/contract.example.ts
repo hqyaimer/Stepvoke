@@ -8,6 +8,9 @@ export function exampleDesktopLanRemoteControl(): void {
   const controller = createLanRemoteControlController({
     loadCredential: (_key) => Promise.resolve(null),
     saveCredential: () => Promise.resolve(),
+    // 多用户成员注册表（specs/multi-user.md §4）：名单落 AppSettings，token 落 credential。
+    loadSettings: () => Promise.resolve({}),
+    patchSettings: () => Promise.resolve(),
     logger: { info: () => {}, warn: () => {}, error: () => {} },
     resourcesPath: process.resourcesPath,
     deviceMid: "mid",

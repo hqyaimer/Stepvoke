@@ -4,12 +4,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   DesktopCommandIds,
   mainAgentGroupId,
+  partnerGroupId,
   remoteHostIdFromWorkspaceIdentity,
   type AppSettings,
   type IPlatformService,
   type UserInfo,
   type StepvokeTaskClientMode,
 } from "@stepvoke/shared";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import type { IServiceAccessor } from "@stepvoke/services";
 import type {
   CreateTaskOptions,
@@ -136,6 +138,8 @@ export function useRootWorkspaceActions({
 }) {
   const navigationSequence = useRef(0);
   const [workspaceActionError, setWorkspaceActionError] = useState<string | null>(null);
+  // 当前人类主体（specs/partner-agents.md §5）：成员角色的新建会话默认落自己的用户代理组。
+  const principal = usePrincipal();
   const requestConfirmation = useConfirmDialog();
   // Root 的远端装配依赖本 hook 返回的动作，函数引用每轮都会变化；它只用于点击执行，
   // 不应使整个新建入口失稳。与任务导航一致，读取最近已提交实现，并冻结本次操作的实现。
@@ -187,10 +191,17 @@ export function useRootWorkspaceActions({
       // 2026-11-15 裁决：智能体下不再有"新建会话"块，右侧直接发起的会话默认归当前项目
       // 主智能体（本地项目；主智能体在项目打开时经 saveProject 幂等自举）。显式选定的
       // 智能体与已保存的草稿意图仍然优先；无项目工作区与远程项目保持未归属。
+      // 成员角色（2026-12-13，specs/partner-agents.md §5）：新建会话默认落自己的用户代理
+      // 组（分管 = 成员天然身份；其会话创建由连接门面路由复用兜住，一人一项目恒一个）。
+      const memberDefaultGroupId =
+        principal.role === "member" && projectId
+          ? partnerGroupId(projectId, principal.personId)
+          : null;
       const taskGroupId =
         options?.taskGroupId !== undefined
           ? options.taskGroupId
           : (savedDraft?.taskGroupId ??
+            memberDefaultGroupId ??
             (projectId && !remoteHostIdFromWorkspaceIdentity(workspaceIdentity ?? "")
               ? mainAgentGroupId(projectId)
               : null));

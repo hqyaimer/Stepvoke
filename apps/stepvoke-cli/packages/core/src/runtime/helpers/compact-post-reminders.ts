@@ -20,6 +20,7 @@ import {
   requestedPathField,
   setReadFileStateEntry,
 } from "../../tool/read-file-state.js";
+import { resolveProductStateAnchor } from "./state-anchor.js";
 import { resolveApprovedPlanFilePath } from "./plan-file-continuity.js";
 
 export type { PostCompactFileRead } from "../../tool/handlers/read.js";
@@ -114,7 +115,7 @@ export function restorePostCompactFiles(
     excludedPaths: [
       resolveApprovedPlanFilePath({
         sessionId: runtime.sessionId,
-        workspaceRoot: runtime.workspaceRoot,
+        workspaceRoot: resolveProductStateAnchor(runtime, runtime.workspaceRoot),
       }),
       ...(runtime.memoryRoot ? [join(runtime.memoryRoot, MEMORY_INDEX_FILE_NAME)] : []),
       ...(instructions
@@ -193,7 +194,7 @@ async function readPostCompactFiles(
           fileSystemPort,
           trace: input.traceContext,
           workingDirectory: runtime.workingDirectory,
-          workspaceRoot: runtime.workspaceRoot,
+          workspaceRoot: resolveProductStateAnchor(runtime, runtime.workspaceRoot),
         });
       } catch (error) {
         // 取消时整个 compact 取消；其他读取失败只跳过这个文件，它仍占名额。

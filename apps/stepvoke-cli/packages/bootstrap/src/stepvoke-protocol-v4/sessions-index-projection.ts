@@ -21,6 +21,8 @@ export interface SessionSummaryDeriveExtra {
   creationOrigin?: SessionSummary["creationOrigin"];
   // worker 会话身份（2026-11-16 隔离裁决）：gateway worker 注册表对 worker_child 填充。
   worker?: SessionSummary["worker"];
+  // 分管合伙人会话身份（specs/partner-agents.md §5）：record.partnerIdentity 随行。
+  partner?: SessionSummary["partner"];
   // worker_child kind 标记：有 record 时由 taskType 推导（resume 后 live 路径不丢标记）。
   workerChild?: boolean;
 }
@@ -109,6 +111,7 @@ export function deriveSessionSummary(
     // kind 标记与身份同源：注册表命中或 record taskType=worker_child 都置 true。
     ...(extra.worker || extra.workerChild ? { workerChild: true as const } : {}),
     ...(extra.worker ? { worker: extra.worker } : {}),
+    ...(extra.partner ? { partner: extra.partner } : {}),
     lastActivityAt: extra.lastActivityAt,
     ...(lastAssistantPreview ? { lastAssistantPreview } : {}),
     createdAt: extra.createdAt,
@@ -136,6 +139,7 @@ function summariesEqual(a: SessionSummary, b: SessionSummary): boolean {
     a.pendingInteractionSummary?.userInputCount === b.pendingInteractionSummary?.userInputCount &&
     a.goalStatus === b.goalStatus &&
     JSON.stringify(a.worker ?? null) === JSON.stringify(b.worker ?? null) &&
+    JSON.stringify(a.partner ?? null) === JSON.stringify(b.partner ?? null) &&
     (a.workerChild ?? false) === (b.workerChild ?? false) &&
     a.lastActivityAt === b.lastActivityAt &&
     a.lastAssistantPreview === b.lastAssistantPreview &&

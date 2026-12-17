@@ -37,13 +37,16 @@ export interface AgentProfile {
 
 /**
  * worker 派发会话的身份事实：id 是路径锚点，name 是用户可读显示名（改名不影响 id）；
- * defineMd 是职责定义正文（`<id>/define.md`，裁决 10，2026-11-20）——由 master 独占维护，
- * worker 仅受提示词约束不得修改；随 profile 透传给 core 的 worker-prompt.ts 拼接。
+ * defineMd 是职责定义正文（`<id>/define.md`，裁决 10，2026-11-20）——由管理节点独占
+ * 维护，worker 仅受提示词约束不得修改；随 profile 透传给 core 的 worker-prompt.ts 拼接。
+ * ownerId 是域归属（2026-12-13 合伙人制，specs/partner-agents.md §2/§4「创建即归属」）：
+ * 缺席 = master 域；分管 personId = 该分管的域成员——分管提示词域清单与写面校验据此过滤。
  */
 export interface WorkerProfileIdentity {
   workerId: string;
   workerName: string;
   defineMd?: string;
+  ownerId?: string;
 }
 
 export interface AgentProfileParseDiagnostic {
@@ -63,6 +66,7 @@ export const workerProfileIdentitySchema = z
     workerId: z.string().min(1),
     workerName: z.string().min(1),
     defineMd: z.string().optional(),
+    ownerId: z.string().min(1).optional(),
   })
   .strict();
 

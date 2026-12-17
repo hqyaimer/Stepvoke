@@ -10,6 +10,7 @@ import type {
   SubagentRunOptions,
   WorkspaceId,
 } from "@stepvoke/contracts";
+import { resolveProductStateAnchor } from "../helpers/state-anchor.js";
 import { inheritPermissionMode, restrictPermissionMode } from "@stepvoke/contracts";
 import {
   defaultScheduler,
@@ -229,7 +230,7 @@ export function createDefaultSubagentPort(
           memory: this.config.memory,
           profile: request.profile,
           traceContext: request.traceContext,
-          workspaceRoot: request.workspaceRoot,
+          workspaceRoot: resolveProductStateAnchor(this, request.workspaceRoot),
         });
         // 空 agent prompt 不是一个语义段；先硬拼 `\n\n` 会把缺失段的边界
         // 泄漏到 persistent Memory 开头。这里只组合非空正文，block 左边界由 builder 统一添加。

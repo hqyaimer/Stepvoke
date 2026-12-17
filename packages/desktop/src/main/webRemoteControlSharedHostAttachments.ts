@@ -1,6 +1,6 @@
 import { BrowserWindow, MessageChannelMain } from "electron";
 import type { MessagePortMain, UtilityProcess as ElectronUtilityProcess } from "electron";
-import { HostMessageTypes, type RemoteUsageRemoteKind } from "@stepvoke/shared";
+import { HostMessageTypes, type PersonPrincipal, type RemoteUsageRemoteKind } from "@stepvoke/shared";
 
 type WebRemoteControlSharedHostKind = "local" | "remote";
 
@@ -11,6 +11,14 @@ interface WebRemoteControlSharedHostAttachContext {
   workspaceIdentity?: string;
   remoteSessionId?: string;
   initialTaskId?: string;
+  /** 连接的人类主体（specs/multi-user.md §5）：随 AttachServicePort 进 host 盖印链。 */
+  principal?: PersonPrincipal;
+  /**
+   * 释放隔离键（2026-12-11 真机修复）：LAN 成员会话的 attachment 挂在宿主窗口的 host 上，
+   * 但释放按成员会话自身回收（disposeWindow(syntheticId)），不能误伤机主窗口自己的
+   * attachment。缺席 = 按宿主 windowId 释放（owner 会话原语义不变）。
+   */
+  disposalKey?: number;
 }
 
 interface WebRemoteControlSharedHostAttachment {
@@ -77,7 +85,7 @@ export function createWebRemoteControlSharedHostAttachments(dependencies: {
 
   function attachLocalHost(
     windowId: number,
-    terminalOwnerId?: string,
+    context: Pick<WebRemoteControlSharedHostAttachContext, "terminalOwnerId" | "principal" | "disposalKey">,
   ): WebRemoteControlSharedHostAttachment {
     const hostProcessWindowId = BrowserWindow.fromId(windowId)?.webContents.id ?? windowId;
     const process = dependencies.windowHostProcessMap.get(hostProcessWindowId);
@@ -96,12 +104,15 @@ export function createWebRemoteControlSharedHostAttachments(dependencies: {
         requestId: `shared-host-request-${nextAttachmentId}`,
         attachmentId,
         clientMode: "web-remote-replayable",
-        ...(terminalOwnerId ? { terminalOwnerId } : {}),
+        ...(context.terminalOwnerId ? { terminalOwnerId: context.terminalOwnerId } : {}),
+        // 连接主体（specs/multi-user.md §5）：host 写进 connectionContext 供盖印链消费。
+        ...(context.principal ? { principal: context.principal } : {}),
         scope: { kind: "local" },
       },
       [port2],
     );
-    attachments.set(attachmentId, { windowId, port: port1 });
+    // disposalKey：成员会话 attachment 按自身 runtime id 释放（见上下文类型注释）。
+    attachments.set(attachmentId, { windowId: context.disposalKey ?? windowId, port: port1 });
     return {
       entryId: `desktop-host:${windowId}`,
       attachmentId,
@@ -115,7 +126,7 @@ export function createWebRemoteControlSharedHostAttachments(dependencies: {
     context: WebRemoteControlSharedHostAttachContext,
   ): Promise<WebRemoteControlSharedHostAttachment> {
     if (context.kind === "local") {
-      return attachLocalHost(windowId, context.terminalOwnerId);
+      return attachLocalHost(windowId, context);
     }
     if (!context.remoteSessionId) {
       throw createSharedHostError(
@@ -142,7 +153,7 @@ export function createWebRemoteControlSharedHostAttachments(dependencies: {
     });
     const attachmentId = `shared-host-attachment-${++nextAttachmentId}`;
     attachments.set(attachmentId, {
-      windowId,
+      windowId: context.disposalKey ?? windowId,
       remoteSessionId: context.remoteSessionId,
       port: attached.port,
     });

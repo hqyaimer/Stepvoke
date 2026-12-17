@@ -12,6 +12,7 @@
 // 不可用/probing/缺失 → node 备选），README 模板与结果文本按 runtime 双变体；install_packages
 // 经 TriggerRuntimePort 反向请求到引擎执行。
 
+import { resolveProductStateAnchor } from "../../runtime/helpers/state-anchor.js";
 import { join } from "node:path";
 import {
   MANAGE_TRIGGERS_TOOL_NAME,
@@ -94,8 +95,9 @@ export const manageTriggersHandler: ToolHandler = async (input, context) => {
     );
   }
 
-  // triggers.json 锚定 workspaceRoot（项目独占工作区语义），不是会话 cwd。
-  const triggersRoot = join(context.workspaceRoot, ".stepvoke", "triggers");
+  // triggers.json 锚定产品状态根（项目独占工作区语义），不是会话 cwd——受管 worktree
+  // 会话（specs/multi-user.md §8.3）经 stateRoot 锚回源仓库主目录，一份注册表不随环境分裂。
+  const triggersRoot = join(resolveProductStateAnchor(context, context.workspaceRoot), ".stepvoke", "triggers");
   const registryPath = join(triggersRoot, triggerRegistryFileName);
   // 读一次原文作冲突基线（写前 ensureRegistryUnchanged 比对；install_packages 不回写）。
   const baselineRaw = await readRegistryRaw(fileSystemPort, registryPath, context);

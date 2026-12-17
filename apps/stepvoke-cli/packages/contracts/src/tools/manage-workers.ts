@@ -1,18 +1,21 @@
 // ============================================================
-// ManageWorkers Tool - main-agent-only worker roster management
+// ManageWorkers Tool - management-node worker roster management
 // ============================================================
 // Stepvoke worker 编制系统（2026-11-15 裁决）：常驻智能体叫 worker，一次性派生叫 subagent。
 // 编制唯一事实源是 `<workspace>/.stepvoke/agents/workers.json`，由本工具（程序侧）写入；
 // worker 双规则文件（裁决 10，2026-11-20）：`<id>/define.md`（职责定义，master 独占维护，
 // worker 提示词约束不得修改）+ `<id>/agents.md`（worker 自维护骨架）。define.md 修改走
 // Write/Edit，不经本工具。
+// 2026-12-17 用户裁决「worker 是项目共享资源，可见≠独占」：工具注册面放宽到分管会话
+// （用户代理），写面按可访问集（勾选集 ∪ 自建）执法；define.md 维护方同步放宽为
+// 「有访问权的管理节点」。描述文案不再假设调用方恒为 master。
 
 import { z } from "zod";
 import { toToolJsonSchema } from "./json-schema.js";
 
 export const MANAGE_WORKERS_TOOL_NAME = "ManageWorkers";
 
-export const ManageWorkersActionSchema = z.enum(["create", "update", "set_status"]);
+export const ManageWorkersActionSchema = z.enum(["create", "update", "set_status", "list"]);
 export type ManageWorkersAction = z.infer<typeof ManageWorkersActionSchema>;
 
 // 与 @stepvoke/shared 的 ModelSelection 结构同步（contracts 不直接组合另一份 zod 实例的
@@ -39,7 +42,7 @@ export type WorkerModelCategory = z.infer<typeof workerModelCategorySchema>;
 export const ManageWorkersInputSchema = z
   .object({
     action: ManageWorkersActionSchema.describe(
-      "create: register a new worker (requires name, description, prompt). update: change registry metadata (requires id; at least one of name, description, tools, modelSelection, modelCategory). set_status: activate or deactivate a worker (requires id and status; deactivated workers stay on disk and leave the roster).",
+      "list: query the current worker roster (no other fields; the roster is NOT injected into context — query it here before dispatching). create: register a new worker (requires name, description, prompt). update: change registry metadata (requires id; at least one of name, description, tools, modelSelection, modelCategory). set_status: activate or deactivate a worker (requires id and status; deactivated workers stay on disk and leave the roster).",
     ),
     id: z
       .string()
@@ -66,7 +69,7 @@ export const ManageWorkersInputSchema = z
       .min(1)
       .optional()
       .describe(
-        "create only: the worker's duty statement, written verbatim into its define.md — the file that defines who the worker is. State what the worker IS responsible for, what it is NOT responsible for (neighboring duties it must leave alone; describe duties, never name other workers), and that anything outside its duties goes back to the master agent. Later duty edits go through Write/Edit on define.md (you maintain it; the worker must not modify it), not this tool.",
+        "create only: the worker's duty statement, written verbatim into its define.md — the file that defines who the worker is. State what the worker IS responsible for, what it is NOT responsible for (neighboring duties it must leave alone; describe duties, never name other workers), and that anything outside its duties goes back to the management node that dispatched it (the master agent, or the user agent granted access to the worker). Later duty edits go through Write/Edit on define.md (you maintain it; the worker must not modify it), not this tool.",
       ),
     tools: z
       .array(z.string())
@@ -89,6 +92,27 @@ export const ManageWorkersInputSchema = z
   })
   .strict()
   .superRefine((input, ctx) => {
+    if (input.action === "list") {
+      // list 是无参查询（2026-12-17 用户裁决「名册改为工具获取」）：其余字段一律拒绝，
+      // 防模型把 list 当 update 用造成静默无效调用。
+      const listExtras = [
+        input.id,
+        input.name,
+        input.description,
+        input.prompt,
+        input.tools,
+        input.modelSelection,
+        input.modelCategory,
+        input.status,
+      ].some((value) => value !== undefined);
+      if (listExtras)
+        ctx.addIssue({
+          code: "custom",
+          message: "list takes no other fields — it queries the current roster as-is",
+          path: ["action"],
+        });
+      return;
+    }
     if (input.action === "create") {
       if (input.id !== undefined)
         ctx.addIssue({
@@ -184,17 +208,37 @@ export const ManageWorkersOutputSchema = z
         createdAt: z.string(),
         updatedAt: z.string(),
       })
-      .strict(),
+      .strict()
+      .optional()
+      .describe("Single-worker result (create/update/set_status only; absent for list)."),
+    workers: z
+      .array(
+        z
+          .object({
+            id: z.string().describe("Dispatch handle for ContactAgent (immutable wkr-* key)."),
+            name: z.string(),
+            description: z.string(),
+            modelCategory: workerModelCategorySchema.optional(),
+            status: z.enum(["active", "deactivated"]),
+          })
+          .strict(),
+      )
+      .optional()
+      .describe(
+        "Roster query result (list only). Partner sessions see only the workers scoped to them (owner-curated visible set ∪ workers they created); the master sees the full active roster.",
+      ),
     defineMdPath: z
       .string()
       .describe(
-        "Absolute path of the worker's duty definition (define.md) — you (the master agent) maintain it via Write/Edit; the worker is not allowed to modify it.",
-      ),
+        "Absolute path of the worker's duty definition (define.md) — you (the managing node) maintain it via Write/Edit; the worker is not allowed to modify it.",
+      )
+      .optional(),
     agentsMdPath: z
       .string()
       .describe(
         "Absolute path of the worker's self-maintained agents.md skeleton — the worker's own territory; its content is maintained by the worker, not by you.",
-      ),
+      )
+      .optional(),
     rosterSize: z
       .number()
       .int()

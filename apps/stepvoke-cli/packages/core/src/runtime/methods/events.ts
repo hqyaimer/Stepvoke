@@ -586,13 +586,14 @@ export async function ensureSessionPersisted(
   this: AgentRuntimeInternal,
   input: string,
   traceContext: TraceContext,
+  options?: { placeholderTitle?: string },
 ): Promise<void> {
   if (!this.sessionStore || this.sessionPersisted) return;
   const pending = pendingSessionPersistence.get(this);
   if (pending) return pending;
   // App sampling 可与首轮任务并发；同一任务创建必须合并，避免重复插入及模型配置覆盖。
   const created = persistSession
-    .call(this, input, traceContext)
+    .call(this, input, traceContext, options)
     .finally(() => pendingSessionPersistence.delete(this));
   pendingSessionPersistence.set(this, created);
   return created;
@@ -602,6 +603,7 @@ async function persistSession(
   this: AgentRuntimeInternal,
   input: string,
   traceContext: TraceContext,
+  options?: { placeholderTitle?: string },
 ): Promise<void> {
   if (!this.sessionStore || this.sessionPersisted) return;
 
@@ -621,11 +623,17 @@ async function persistSession(
     // session.path/directory，导致本地 workspacePath 的末尾 `/` 丢失。冷恢复随后按精确
     // workspaceKey 查 provider registry 时就会落到另一个身份。持久化必须保留协议入口路径。
     const persistedWorkspacePath = this.config.workspacePath ?? directory;
-    const title = titleFromInput(input);
+    // 占位标题（2026-12-14 回归十一）：partner 会话创建即落库时空输入会派生
+    // "Untitled session"——placeholderTitle 显式给空标题，保持行渲染「新任务」占位。
+    const title = options?.placeholderTitle ?? titleFromInput(input);
     const workspaceIdentity = this.config.memory?.workspaceIdentity?.trim();
     await this.sessionStore.createSession({
       id: this.sessionId,
-      projectID: projectIdFromDirectory(directory),
+      // 受管 worktree 会话的项目身份映射回源仓库主目录（2026-12-15 批 4，specs/multi-user.md
+      // §8.3；上游 v4.2.0 同位注释同款）：stateDirectory 由 bootstrap 经 shared resolver
+      // 注入（create-app），缺席（非 worktree 会话）保持 cwd 派生的既有行为零变化。
+      // directory 仍是实际 cwd（执行事实），项目身份与归属判定锚主目录。
+      projectID: projectIdFromDirectory(this.config.stateDirectory ?? directory),
       // Memory workspaceIdentity 是上游提供的不透明隔离键。这里只做类型品牌化，
       // 不能调用会改写字符串的 ID 生成器，否则恢复后的 Memory root 会发生漂移。
       workspaceID: this.config.workspaceIdentity ?? (workspaceIdentity as WorkspaceId | undefined),
@@ -636,12 +644,30 @@ async function persistSession(
       creationOrigin: this.config.creationOrigin ?? { kind: "user" },
       // agent 会话身份（worker 会话同构化）：worker 会话随创建落库，冷恢复据此回填
       // runtime config 重建注入段（同 taskType 的随行语义）。master 会话缺席。
-      workerIdentity: this.config.workerIdentity,
+      // 分管合伙人身份（specs/partner-agents.md §5）按契约注释复用本列（JSON 按 shape
+      // 判别：workerId = worker；personId = 分管）——此前只写 config.workerIdentity，
+      // partner 身份只在内存 runtime config（config.partnerIdentity），落库恒缺席 →
+      // CLI 重启后 sessions-index 的 partner 章投影（live+冷种子）全缺，成员页归属门
+      // 把本人用户代理会话误判为共享会话只读（2026-12-15 真机实测）。补 partner shape
+      // fallback；resume 链按 shape 回填已就绪（server-operations resume 分支）。
+      workerIdentity:
+        this.config.workerIdentity ??
+        (this.config.partnerIdentity
+          ? {
+              personId: this.config.partnerIdentity.personId,
+              ...(this.config.partnerIdentity.partnerName
+                ? { partnerName: this.config.partnerIdentity.partnerName }
+                : {}),
+              ...(this.config.partnerIdentity.userPromptPath
+                ? { userPromptPath: this.config.partnerIdentity.userPromptPath }
+                : {}),
+            }
+          : undefined),
       slug: slugify(this.sessionId),
       directory: persistedWorkspacePath,
       path: persistedWorkspacePath,
       title,
-      titleSource: "first_input",
+      titleSource: options?.placeholderTitle !== undefined ? "default" : "first_input",
       version: this.appVersion,
       permission: {
         mode: this.config.mode ?? "build",
@@ -674,20 +700,24 @@ async function persistSession(
     // 之前只把 first_input title 写进 sessionStore 但不 appendEvent，
     // 导致下游 (z-code services 层的 task index sqlite syncer) 等不到 session.titleUpdated，
     // 侧边栏一直显示 "New session" 直到后台 LLM 生成 title。这里补一条 source="first_input"
-    // 事件，让 desktop/web/mobile 三端的 syncer 走同一条收敛路径。
-    phase = "session_title_event";
-    await this.appendEvent(
-      this.createEvent(
-        SessionEventType.SessionTitleUpdated,
-        {
-          previousTitle: "",
-          source: "first_input",
-          title,
-        },
+    // 事件，让 desktop/web/mobile 三端的 syncer 走同一条收敛路径。占位落库（创建即持久化）
+    // 标题为空、无首条输入语义，跳过该事件——真实首条消息因 sessionPersisted 短路，
+    // 标题此后由后台 LLM title 生成接管。
+    if (options?.placeholderTitle === undefined) {
+      phase = "session_title_event";
+      await this.appendEvent(
+        this.createEvent(
+          SessionEventType.SessionTitleUpdated,
+          {
+            previousTitle: "",
+            source: "first_input",
+            title,
+          },
+          traceContext,
+        ),
         traceContext,
-      ),
-      traceContext,
-    );
+      );
+    }
     this.logger?.info("Session persistence completed", {
       ...traceContextToLogContext(traceContext),
       durationMs: Date.now() - startedAt,

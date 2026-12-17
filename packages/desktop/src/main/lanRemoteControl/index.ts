@@ -22,3 +22,4 @@ export {
   pairingCodesMatch,
 } from "./pairingCodeStore.js";
 export { collectLanIpv4Candidates } from "./lanNetworkAddress.js";
+export { buildLanRemoteControlPersonSid } from "./lanRemoteControlPersons.js";

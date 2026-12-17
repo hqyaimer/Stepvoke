@@ -58,6 +58,20 @@ export const commandPayloadSchemas = {
     sessionId: z.string().min(1).optional(),
     additionalDirectories: z.array(z.string().min(1)).max(256).optional(),
     workspaceId: z.string(),
+    // 受管 worktree 环境会话的执行 cwd（2026-12-15 批 4，specs/multi-user.md §8.2）：
+    // 缺席 = cwd 即 workspaceId（既有行为零变化）。带 cwd 时 workspaceId 恒为项目
+    // workspace key（本地 = 主目录），CLI 把 workspace ref 的 workspacePath 覆盖为 cwd
+    // ——「worktree 只是会话 cwd」（上游 §9.3 同款：workspace key / CLI 进程 /
+    // sessions-index 全归项目）。additive，旧 CLI 的 z.object 静默丢弃该键（回落主目录，
+    // 恰是 owner 语义）。
+    cwd: z.string().min(1).optional(),
+    // 成员私有 worker 会话目标（2026-12-15，specs/multi-user.md §8.2 路径 B 新建入口）：
+    // 成员在 worker 分组「新建对话」时由 UI 随草稿预热 createSession 携带（draft 组
+    // stepvoke-worker-<id> 解析）；host 连接门面按连接 principal 执法——成员经可见性
+    // 勾选集校验后开/复用其名下私有会话（cwd=成员环境，创建即归属章），owner 连接不
+    // 消费（owner 在 worker 组新建 = 既有 master 会话行为零变化）。伪造面无害：目标
+    // worker 必须在勾选集内，会话落在成员本人环境/分支。additive，旧 CLI 静默丢弃。
+    targetWorkerId: z.string().min(1).optional(),
     permissionScope: z.literal("session").optional(),
     firstInput: z
       .object({
@@ -66,6 +80,11 @@ export const commandPayloadSchemas = {
         modelSelection: modelSelectionSchema.optional(),
         mode: submissionModeSchema.optional(),
         planEnabled: z.boolean().optional(),
+        // 多用户人类身份（2026-12-11 批 1，specs/multi-user.md §5.4）：host 连接门面
+        // 盖印（specs/multi-user.md §5.2）——首条输入与后续 sendText 同一条盖印纪律；
+        // 缺席 = 旧行为（渲染层兜底 {sender:"user"}，归属按 owner 处理）。additive，
+        // 旧 CLI 的 z.object 会静默丢弃该键（fail-closed）。
+        systemStatus: systemStatusPayloadSchema.optional(),
       })
       .optional(),
     config: createSessionRequestedConfigSchema.optional(),
@@ -79,7 +98,34 @@ export const commandPayloadSchemas = {
     dynamicWorkflowEnabled: z.boolean().optional(),
     // 灰度 mode 与布尔同行（launch.md「On demand: activation」）；旧 CLI 的 z.object 静默丢弃。
     dynamicWorkflowMode: z.enum(DYNAMIC_WORKFLOW_MODES).optional(),
+    // 分管合伙人路由（2026-12-13，specs/partner-agents.md §5）：host 连接门面按连接
+    // principal + 分管配置注入（成员连接的 createSession 落到其分管会话；owner 连接
+    // 恒直连 master 不注入）。additive，旧 CLI 的 z.object 静默丢弃（回落直连 master，
+    // 恰是缺省语义）。仅 host 注入——连接门面外的同名字段由 strict schema 拒绝伪造面
+    // 之外的来源（CLI 侧 createRecord 只认 host.createSessionRecord 链带来的值）。
+    agentIdentity: z
+      .union([
+        z.object({ kind: z.literal("worker"), workerId: z.string().min(1) }).strict(),
+        z
+          .object({
+            kind: z.literal("partner"),
+            personId: z.string().min(1),
+            partnerName: z.string().min(1).optional(),
+            userPromptPath: z.string().min(1).optional(),
+          })
+          .strict(),
+      ])
+      .optional(),
   }),
+  // 运行时能力探测（2026-12-15 批 4，specs/multi-user.md §8.1「worktreeCwd 能力位」）：
+  // host 编排层建成员环境会话前探测 CLI 支持；旧 CLI 无此命令 → 未知命令错误 → 能力
+  // 缺席，host 拒建（fail-closed）。无会话作用域（envelope.sessionId = null）。
+  runtimeCapabilities: z.object({}).optional(),
+  // 删除成员环境前的驻留卸载（specs/multi-user.md §8.2「releaseUnderDirectory 简版」；
+  // 上游 session/releaseUnderDirectory 同款语义）：CLI 选出 cwd 位于 directory 内的全部
+  // 驻留会话——任一忙（在途 turn、排队命令、待处理交互）时全部不卸载返回 busy（删除
+  // 守卫拒绝）；否则全部驻留去激活（不删除持久会话，冷恢复即回）。无会话作用域。
+  releaseUnderDirectory: z.object({ directory: z.string().min(1) }).strict(),
   // 父会话由 envelope.sessionId 指定；服务端从父 record 派生完整运行配置。
   // firstInput 存在时，child 创建完成后立即启动首条普通输入；缺省则保持空副屏。
   createSelectionSideSession: z.object({
@@ -455,6 +501,18 @@ export const commandResultSchema = z.discriminatedUnion("type", [
     // 持久事实，不能由客户端按当前 UI phase 猜测。
     type: z.literal("inputDisposition"),
     delivery: z.enum(["startNow", "queue", "guide"]),
+  }),
+  z.object({
+    // worktreeCwd 能力位（恒 true——不支持该命令的旧 CLI 根本到不了这里）。
+    type: z.literal("runtimeCapabilities"),
+    worktreeCwd: z.literal(true),
+  }),
+  z.object({
+    // 删除守卫的驻留卸载结果：released = 已去激活（持久会话保留）；busy = 忙会话
+    // （任一忙时 released 恒空——全部不卸载，删除被 worktree-in-use 拒绝）。
+    type: z.literal("releaseUnderDirectory"),
+    released: z.array(z.string()),
+    busy: z.array(z.string()),
   }),
 ]);
 export type CommandResult = z.infer<typeof commandResultSchema>;

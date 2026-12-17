@@ -70,8 +70,12 @@ export async function sendChildSessionUserMessage(
   // workerId 即可完成 roster 重解析；workerName 补描述与注入段。P2.5 之前的派发不写
   // 身份 entry；子会话消息行以 agent: stepvoke-<agentType> 持久化（子 runtime
   // agentName 固定前缀），借最近一条消息反解身份兜底升级前遗留的 worker 会话。
-  const workerId = rowIdentity?.workerId ?? entryIdentity?.workerId;
-  const workerName = rowIdentity?.workerName ?? entryIdentity?.workerName;
+  const workerId =
+    (rowIdentity !== undefined && "workerId" in rowIdentity ? rowIdentity.workerId : undefined) ??
+    entryIdentity?.workerId;
+  const workerName =
+    (rowIdentity !== undefined && "workerId" in rowIdentity ? rowIdentity.workerName : undefined) ??
+    entryIdentity?.workerName;
   const agentType =
     workerId ??
     entryIdentity?.agentType ??

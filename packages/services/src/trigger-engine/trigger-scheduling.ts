@@ -52,7 +52,14 @@ export function scheduleOf(
   // script 型：scheduled 模式进调度（2026-11-25 定时执行模式裁决——到点 spawn 一趟，
   // fire 路径走 ScriptSupervisor.spawnScheduledRun 而非事件投递）；resident 模式不进调度
   // （2026-11-21 常驻模型）：ScriptSupervisor 随轮询 reconcile 托管。
-  // system 型（2026-11-24 系统订阅）由播种方服务直接驱动，不经调度器。
+  // system 型（2026-11-24 系统订阅）：无 schedule 由播种方服务直接驱动，不经调度器；
+  // 带 schedule（2026-12-13 合伙人制对账轮，specs/partner-agents.md §7）进调度器——
+  // 到点 fire 走 onScheduleFire 的 system 分支（system wakeup 直投，不 spawn 脚本）。
+  if (config.kind === "system" && config.schedule !== undefined) {
+    return config.schedule.kind === "cron"
+      ? { kind: "cron", schedule: config.schedule.schedule }
+      : { kind: "interval", intervalMinutes: config.schedule.intervalMinutes };
+  }
   if (config.kind === "script" && config.runMode === "scheduled") {
     const schedule = config.schedule;
     if (schedule === undefined) return undefined; // schema superRefine 已拦；运行时防御

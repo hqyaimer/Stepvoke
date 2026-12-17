@@ -10,6 +10,7 @@
 // 写入后由 Host 的配置监听（workers.json depth-0 + 双文件 depth-1）自动发布新名册；派发
 // 解析 miss 时会重载名册快照，因此同轮即可派发（名册 reminder 清单下一轮才注入）。
 
+import { resolveProductStateAnchor } from "../../runtime/helpers/state-anchor.js";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
@@ -37,6 +38,18 @@ import {
   type WorkerRegistry,
 } from "@stepvoke/shared";
 import type { ToolEntry, ToolExecutionContext, ToolHandler } from "../types.js";
+
+/**
+ * 会话的分管身份（2026-12-13 合伙人制，specs/partner-agents.md §5；机制层事实不采信
+ * 模型传值）：分管会话（partnerIdentity 在场）返回身份；master/worker 会话 undefined。
+ * create 时决定新建 worker 的域归属（创建即归属），update/set_status 时做域写面校验。
+ */
+function resolvePartnerIdentity(
+  context: ToolExecutionContext,
+): { personId: string } | undefined {
+  const personId = context.partnerIdentity?.personId.trim();
+  return personId ? { personId } : undefined;
+}
 
 /** create 时写入 define.md 的职责定义正文：prompt 即正文，只加标题行（master 独占维护）。 */
 function buildDefineMdContent(name: string, prompt: string): string {
@@ -233,14 +246,57 @@ export const manageWorkersHandler: ToolHandler = async (input, context) => {
     );
   }
 
-  // workers.json 锚定 workspaceRoot（项目独占工作区语义），不是会话 cwd。
-  const workersRoot = join(context.workspaceRoot, ".stepvoke", "agents");
+  // workers.json 锚定产品状态根（项目独占工作区语义），不是会话 cwd——受管 worktree
+  // 会话（specs/multi-user.md §8.3）经 stateRoot 锚回源仓库主目录，一份编制不随环境分裂。
+  const workersRoot = join(resolveProductStateAnchor(context, context.workspaceRoot), ".stepvoke", "agents");
   const registryPath = join(workersRoot, workerRegistryFileName);
   // 读一次原文作冲突基线（写前 ensureRegistryUnchanged 与之比对）；解析出的注册表为
   // 本次动作的工作副本。
   const baselineRaw = await readRegistryRaw(fileSystemPort, registryPath, context);
   const registry = parseRegistryContent(baselineRaw, registryPath);
   const workers = [...registry.workers];
+
+  if (parsed.action === "list") {
+    // 名册查询（2026-12-17 用户裁决「名册改为工具获取」）：注入的 roster 投影退役后，
+    // 本动作是名册唯一读取面（ ContactAgent 寻址的 wkr-id 来源）。停用 worker 已离开
+    // 名册（set_status 语义），不列。分管会话按「勾选集 ∪ 名册自有」裁剪——
+    // partnerRosterScopePort 反查 host 现查（15s 缓存）；端口缺席回落 ownerId 过滤：
+    // 枚举面 fail-closed（基础设施故障时宁少给不泄露），比触达面的 fail-open 更严。
+    const partner = resolvePartnerIdentity(context);
+    const active = workers.filter((worker) => worker.status === "active");
+    let scoped = active;
+    if (partner) {
+      let allowed: Set<string> | undefined;
+      if (context.partnerRosterScopePort) {
+        try {
+          allowed = new Set(
+            await context.partnerRosterScopePort.allowedAgentIds({
+              sessionId: context.sessionId,
+              workspacePath: context.workspaceRoot,
+              personId: partner.personId,
+              ...(context.traceContext ? { trace: context.traceContext } : {}),
+            }),
+          );
+        } catch {
+          allowed = undefined;
+        }
+      }
+      scoped = active.filter((worker) =>
+        allowed ? allowed.has(worker.id) : worker.ownerId === partner.personId,
+      );
+    }
+    return {
+      action: "list",
+      workers: scoped.map((worker) => ({
+        id: worker.id,
+        name: worker.name,
+        description: worker.description,
+        ...(worker.modelCategory ? { modelCategory: worker.modelCategory } : {}),
+        status: worker.status,
+      })),
+      rosterSize: workers.length,
+    } as ManageWorkersOutput;
+  }
 
   let entry: WorkerEntry;
   let defineMdPath: string;
@@ -259,6 +315,11 @@ export const manageWorkersHandler: ToolHandler = async (input, context) => {
     }
     const id = generateWorkerId(new Set(workers.map((worker) => worker.id)));
     const timestamp = nowIso();
+    // 创建来源记账（2026-12-13 合伙人制 additive；2026-12-17 用户裁决「worker 不属于
+    // 谁名下」后降级为纯记账字段）：按会话身份机制层派生（分管会话 = personId；master
+    // 会话缺席），不采信模型传值——编制不可被下级篡改的同一纪律。ownerId 不承载产权
+    // 语义，只服务「自建条目自己可见」与端口缺席时的 fail-closed 回落。
+    const domainOwnerId = resolvePartnerIdentity(context)?.personId;
     entry = {
       id,
       name,
@@ -268,6 +329,7 @@ export const manageWorkersHandler: ToolHandler = async (input, context) => {
       // 模型方案编制类别（2026-12-03，specs/model-presets.md §3.2）：worker 会话物化时由
       // 宿主按当前方案解析成具体模型；缺席 = general。
       ...(parsed.modelCategory ? { modelCategory: parsed.modelCategory } : {}),
+      ...(domainOwnerId ? { ownerId: domainOwnerId } : {}),
       status: "active",
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -319,6 +381,36 @@ export const manageWorkersHandler: ToolHandler = async (input, context) => {
         { context: { toolName: MANAGE_WORKERS_TOOL_NAME, id }, recoverable: true },
       );
     }
+    // 可访问集校验（2026-12-17 用户裁决「worker 不属于谁名下，不分编制，只有可访问的
+    // 区别」，specs/partner-agents.md §5）：分管写面从「仅自建」放宽为「可访问集」
+    // （勾选集 ∪ 自建）——集内行为与 master 完全一致（派发与管理皆同权），集外按
+    // 「未授予」拒绝，不再有产权/编制措辞。ownerId 只作创建来源记账（端口缺席时的
+    // fail-closed 回落仍依赖它），不承载产权语义；自建条目短路放行不依赖端口。
+    const actingPersonId = resolvePartnerIdentity(context)?.personId;
+    if (actingPersonId && (existing.ownerId ?? "") !== actingPersonId) {
+      let granted = false;
+      if (context.partnerRosterScopePort) {
+        try {
+          granted = new Set(
+            await context.partnerRosterScopePort.allowedAgentIds({
+              sessionId: context.sessionId,
+              workspacePath: context.workspaceRoot,
+              personId: actingPersonId,
+              ...(context.traceContext ? { trace: context.traceContext } : {}),
+            }),
+          ).has(id);
+        } catch {
+          granted = false;
+        }
+      }
+      if (!granted) {
+        throw createCoreError(
+          CoreErrorType.ToolExecutionFailed,
+          `Worker ${id} is not in your accessible roster — it exists but has not been granted to you. Access is granted by the owner in settings; until then treat this worker as nonexistent.`,
+          { context: { toolName: MANAGE_WORKERS_TOOL_NAME, id }, recoverable: false },
+        );
+      }
+    }
     if (parsed.action === "update") {
       if (parsed.name !== undefined) {
         const name = requireNonEmpty(parsed.name.trim(), "name");
@@ -348,9 +440,13 @@ export const manageWorkersHandler: ToolHandler = async (input, context) => {
     await writeRegistry(fileSystemPort, registryPath, workers, context);
   }
 
+  // 输出剥离 ownerId（创建来源记账字段，不进模型上下文——与 list 输出的显式字段映射
+  // 同一收敛：内部记账绝不从工具结果漏回提示词面；strict schema 也拒收该键）。
+  const workerOutput = { ...entry };
+  delete workerOutput.ownerId;
   const output = ManageWorkersOutputSchema.parse({
     action: parsed.action,
-    worker: { ...entry },
+    worker: workerOutput,
     defineMdPath,
     agentsMdPath,
     rosterSize: workers.length,
@@ -365,6 +461,37 @@ function formatManageWorkersModelContent(output: unknown): string {
     return typeof output === "string" ? output : (JSON.stringify(output) ?? String(output));
   }
   const data = parsed.data;
+  // list 动作走独立的清单文案（2026-12-17 名单改工具获取）；create/update/set_status 的
+  // worker 字段恒在场（schema superRefine 保证），这里收窄给 statusLine 用。
+  if (data.action === "list") {
+    if (!data.workers) {
+      throw createCoreError(
+        CoreErrorType.ToolExecutionFailed,
+        "ManageWorkers list result missing roster payload",
+        { context: { toolName: MANAGE_WORKERS_TOOL_NAME }, recoverable: false },
+      );
+    }
+    const rows =
+      data.workers.length > 0
+        ? data.workers
+            .map(
+              (worker) =>
+                `- ${worker.id} (${worker.name}): ${worker.description}${worker.modelCategory ? ` [${worker.modelCategory}]` : ""}`,
+            )
+            .join("\n")
+        : "(no workers in your roster yet — create one with the create action if a duty will recur)";
+    return [
+      `Roster (${data.workers.length} active worker(s); dispatch via ContactAgent with the wkr-* id):`,
+      rows,
+    ].join("\n");
+  }
+  if (!data.worker) {
+    throw createCoreError(
+      CoreErrorType.ToolExecutionFailed,
+      "ManageWorkers result missing worker payload",
+      { context: { toolName: MANAGE_WORKERS_TOOL_NAME }, recoverable: false },
+    );
+  }
   const statusLine =
     data.action === "create"
       ? `Worker "${data.worker.name}" created (id: ${data.worker.id}). Hand tasks to it via ContactAgent (target: "${data.worker.id}").`
@@ -375,9 +502,9 @@ function formatManageWorkersModelContent(output: unknown): string {
     statusLine,
     `Duty definition: ${data.defineMdPath} — you maintain it with Write/Edit (the worker is not allowed to modify it). Update it whenever the worker's duties or boundaries change.`,
     `Self-maintained file: ${data.agentsMdPath} — the worker's own territory; its content is maintained by the worker, not by you.`,
-    // 同轮派发已打通（2026-11-18 验收修复：派发解析 miss 时重载名册快照），建队即可派工；
-    // 只有 system-reminder 的名册清单要等下一轮注入，避免模型误以为要等到下一轮才能派发。
-    `Roster: ${data.rosterSize} worker(s). You can hand tasks to the worker via ContactAgent right away (its id is above). The <system-reminder> roster listing catches up from your next turn.`,
+    // 同轮派发已打通（2026-11-18 验收修复：派发解析 miss 时重载名册快照），建队即可派工。
+    // 2026-12-17 名册改工具获取：注入清单退役，本工具的 list 动作是唯一读取面。
+    `Roster: ${data.rosterSize} worker(s). You can hand tasks to the worker via ContactAgent right away (its id is above). Query the full roster with the list action when you need it.`,
     ...(data.warnings ?? []),
   ].join("\n");
 }
@@ -387,16 +514,17 @@ export const manageWorkersToolEntry: ToolEntry = {
   metadata: {
     name: MANAGE_WORKERS_TOOL_NAME,
     description: [
-      "Manage this project's worker roster — the persistent team members listed as agent types in the system reminder. Only the main agent manages the roster; users cannot create or edit workers directly, so route any such request through this tool.",
+      "Manage and query this project's worker roster. Only the main agent manages the roster; users cannot create or edit workers directly, so route any such request through this tool.",
       "",
       "Actions:",
+      "- list: query the current roster (ids, display names, duties, status). The roster is NOT injected into context — run list before dispatching to workers you haven't addressed recently, so stale ids never reach ContactAgent.",
       "- create: register a new worker. The prompt becomes the worker's duty definition (define.md) — the file that says who the worker is, maintained by you; the worker is not allowed to modify it. Write it as a duty statement: what the worker IS responsible for, what it is NOT responsible for, and that anything outside its duties goes back to you. The tool also scaffolds the worker's own agents.md (a skeleton the worker maintains itself) plus plan/, knowledge/, and tmp/ directories. Keep the roster minimal — create a worker only for a duty that will recur.",
       "- update: rename a worker or change description, tools, model selection, or model category. Ids are stable, so renames never break file paths.",
       "- set_status: activate or deactivate a worker. Deactivation keeps the worker's files and history; it just leaves the roster.",
       "",
       "Model category: when creating a worker, pick modelCategory from the worker's recurring duty — coding for logic/engineering duties, creation for content-production duties, plan for planning-heavy duties, general otherwise. The concrete model resolves from the user's active model preset when the worker's session materializes, so workers automatically follow preset switches without per-worker setup. Only set an exact modelSelection for a worker that truly needs one fixed model (it wins over the category slot).",
       "",
-      "Identity model (key/name split): the id (wkr-…) is the stable key AND the addressing handle — ContactAgent takes the id exactly as listed in the system reminder. The name is only a display label; duplicates are allowed but discouraged (this tool warns instead of failing), so you never need to rename an old worker just to reuse its name.",
+      "Identity model (key/name split): the id (wkr-…) is the stable key AND the addressing handle — ContactAgent takes the id exactly as returned by the list action. The name is only a display label; duplicates are allowed but discouraged (this tool warns instead of failing), so you never need to rename an old worker just to reuse its name.",
       "",
       "Files: a worker's duty definition lives in its define.md — edit it with Write/Edit when its duties change, never through this tool. Its agents.md is the worker's own territory (its findings, rules, and knowledge index); do not maintain it for the worker. Never edit workers.json directly.",
     ].join("\n"),

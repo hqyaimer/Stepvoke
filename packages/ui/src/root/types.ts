@@ -1,5 +1,6 @@
 import type {
   IPlatformService,
+  PersonPrincipal,
   UserInfo,
   WebRemoteControlMobileNavigationIntent,
   WebRemoteControlMobileTaskView,
@@ -98,6 +99,12 @@ export interface RootProps {
   initialWorkspaceLoadingFallback?: ReactNode;
   /** Web 远程控制入口能力开关；默认只在 development 启用 */
   webRemoteControlFeatureEnabled?: boolean;
+  /**
+   * 当前人类主体（2026-12-11 多用户批 1，specs/multi-user.md §9）：缺省 owner（本机窗口/
+   * 机主远控）。批 2 起 member 原生/网页连接由连接 bootstrap 注入；UI 据此区分
+   * 「本人/他人」消息与隐藏主机级入口。
+   */
+  principal?: PersonPrincipal;
   /** Assistant code-comment 卡片灰度；默认关闭，关闭时保留原始 directive。 */
   assistantCodeCommentCardsEnabled?: boolean;
 }

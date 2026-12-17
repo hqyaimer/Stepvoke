@@ -68,6 +68,14 @@ export const flowUserMessageEventSchema = z
     kind: z.literal("user_message"),
     ...flowEventBaseSchema,
     summary: z.string().max(1000),
+    /**
+     * 人类发送者身份（2026-12-11 多用户批 1，specs/multi-user.md §6.3）：systemStatus
+     * .userId 同源。缺席（旧数据/未盖印输入）= 派生时按 owner 落（旧消息一律按 owner
+     * 处理，见 specs/multi-user.md §5.4）；UI 据此把 user 泳道按人分裂为多列。
+     */
+    userId: z.string().min(1).max(200).optional(),
+    /** 发送者显示名快照（仅标识用途，与 flowLane.name 同源语义）；缺席按 personId 回退。 */
+    userName: z.string().max(80).optional(),
   })
   .strict();
 export type FlowUserMessageEvent = z.infer<typeof flowUserMessageEventSchema>;

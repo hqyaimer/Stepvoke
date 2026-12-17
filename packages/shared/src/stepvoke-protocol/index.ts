@@ -48,6 +48,9 @@ import {
   PROJECT_ENV_MAX_VALUE_BYTES,
   projectEnvVarSchema,
 } from "../project-env/index.js";
+// 共享面文件登记表协议词汇（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向
+// 请求族直接组合 agent-files 的条目 schema（同包单一收口；可见性/登记语义在服务层）。
+import { agentFileEntrySchema } from "../agent-files/index.js";
 // 消息流看板流事件（2026-12-09，specs/message-flow-board.md）：flowEvents/query 组合
 // message-flow 的流事件 schema（同包单一收口）。
 import {
@@ -2070,6 +2073,12 @@ export const stepvokeSessionCreateParamsSchema = z
     additionalDirectories: z.array(nonEmptyString).max(256).optional(),
     sessionId: nonEmptyString.optional(),
     workspace: stepvokeWorkspaceRefSchema,
+    // 受管 worktree 环境会话的执行 cwd（2026-12-15 批 4，specs/multi-user.md §8.2）：
+    // host 服务侧 createSession（路径 B 成员私有 worker 会话 / 用户代理重建）经本字段
+    // 把 workspace ref 的 workspacePath 覆盖为成员环境 cwd、workspace key 恒项目主目录
+    // （与 v4 createSession payload.cwd 同一语义，legacy session/create 独立通道）。
+    // 缺席 = cwd 即 workspacePath（既有行为零变化）。
+    cwd: nonEmptyString.optional(),
     parentSessionId: nonEmptyString.optional(),
     // 创建来源（P2.5）：host 按 cron/off-peak 等入口下发 trigger/system；CLI 缺省补 user。
     // 内部处理机制，UI 不展示。与 validation.ts 的 stepvokeSessionCreationOriginSchema 同形。
@@ -2084,9 +2093,24 @@ export const stepvokeSessionCreateParamsSchema = z
     // 主会话路径创建 worker 会话（触发器投递 / ContactAgent 投递）时下发 wkr-id；
     // 缺席 = master 会话。worker 的显示名由 CLI 按名册（workers.json）解析——注册表是
     // 身份唯一事实源，协议只传 id，不重复携带可变元数据。
+    // partner 分支（2026-12-13，specs/partner-agents.md §5）：分管合伙人管理节点会话，
+    // 由 host 校验 AppSettings 分管配置后下发 personId（CLI 不感知 AppSettings；配置
+    // 是身份事实源，协议只传 id）。分管会话 workerIdentity 恒缺席——所有「管理节点」
+    // 工具面门（ContactAgent master 变体 / ManageWorkers / WaitReply / opsPanel master
+    // 变体）对分管天然点亮，分管特有逻辑只挂在 partnerIdentity 上。
     agentIdentity: z
-      .object({ kind: z.literal("worker"), workerId: nonEmptyString })
-      .strict()
+      .union([
+        z.object({ kind: z.literal("worker"), workerId: nonEmptyString }).strict(),
+        z
+          .object({
+            kind: z.literal("partner"),
+            personId: nonEmptyString,
+            partnerName: nonEmptyString.optional(),
+            /** 用户层提示词指针（host 按分管配置解析的项目内相对路径；缺席 = 无用户层）。 */
+            userPromptPath: nonEmptyString.optional(),
+          })
+          .strict(),
+      ])
       .optional(),
     mode: stepvokeSessionModeSchema.optional(),
     model: modelSelectionSchema.optional(),
@@ -2237,8 +2261,10 @@ export const stepvokeAgentContactDispatchParamsSchema = z
     targetSessionId: nonEmptyString.optional(),
     /** 发起方会话 id（<system-status> fromSessionId）。 */
     fromSessionId: nonEmptyString,
-    senderKind: z.enum(["master", "worker"]),
-    /** 发起方身份 id（worker = wkr-id；master 缺省，地址由 fromSessionId 承载）。 */
+    // partner = 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）：用户代理
+    // 经 ContactAgent 派发时 senderKind=partner（此前误标 master，worker 侧徽章失真）。
+    senderKind: z.enum(["master", "worker", "partner"]),
+    /** 发起方身份 id（worker = wkr-id；partner = 成员 personId；master 缺省，地址由 fromSessionId 承载）。 */
     senderId: nonEmptyString.optional(),
     /** 发起方显示名（<system-status> senderName，Host 侧再清洗）。 */
     senderDisplayName: nonEmptyString,
@@ -2250,6 +2276,11 @@ export const stepvokeAgentContactDispatchParamsSchema = z
      * 钉死到请求线。与 requestId 语义区分；正常请求投递与通知投递不携带。
      */
     replyToRequestId: nonEmptyString.optional(),
+    /**
+     * 发起轮的人类发起人（2026-12-11 多用户批 1，specs/multi-user.md §7）：Host 投递时
+     * 并入接收方 <system-status>.userId（回路由/参与者数据面）；匿名发起缺席。
+     */
+    userId: nonEmptyString.optional(),
     /** 裸消息正文（2026-11-21 裸投递：原文原样，包装已移除；回复语义走 systemStatus）。 */
     message: nonEmptyString,
     needReply: z.boolean(),
@@ -2455,6 +2486,32 @@ export type StepvokeTriggerRuntimeOpenLoginResult = z.infer<
   typeof stepvokeTriggerRuntimeOpenLoginResultSchema
 >;
 
+// partnerRosterScope（2026-12-16 名单裁剪，specs/partner-agents.md §5「可见智能体」/§12.18）：
+// CLI→Host 反向请求——成员（分管）会话的名册可见集现查。勾选集 ∪ 名册自有（ownerId）的
+// worker id 全集由 host 计算（配置事实源在 host AppSettings，CLI 不可达）；消费方 =
+// Agent 工具名册投影（agent listing）与 partner 域清单——未授权 worker 在成员侧名单中
+// 根本不出现，而不是「存在但被拒」（触达执法此前已在 host 派发面，本请求补齐枚举面）。
+// port 缺席/查询失败 = 不过滤（fail-open，同执法面裁决；独立 CLI 无勾选集概念，天然放行）。
+export const stepvokePartnerRosterScopeParamsSchema = z
+  .object({
+    sessionId: nonEmptyString,
+    workspace: stepvokeWorkspaceRefSchema.optional(),
+    personId: nonEmptyString,
+  })
+  .strict();
+export type StepvokePartnerRosterScopeParams = z.infer<
+  typeof stepvokePartnerRosterScopeParamsSchema
+>;
+
+export const stepvokePartnerRosterScopeResultSchema = z
+  .object({
+    allowedAgentIds: z.array(nonEmptyString),
+  })
+  .strict();
+export type StepvokePartnerRosterScopeResult = z.infer<
+  typeof stepvokePartnerRosterScopeResultSchema
+>;
+
 // projectEnv/*（2026-12-03，specs/project-env-vars.md）：CLI→Host 反向请求族——
 // ManageProjectEnv 工具经此落到 host 项目环境变量服务（IProjectEnvService；key 校验/
 // 限额/机密加密与 merge 语义都在服务层）。actor 由 CLI 机制层（会话身份）派生随请求
@@ -2505,6 +2562,130 @@ export type StepvokeProjectEnvSetResult = z.infer<typeof stepvokeProjectEnvSetRe
 export const stepvokeProjectEnvDeleteResultSchema = z.object({ ok: z.literal(true) }).strict();
 export type StepvokeProjectEnvDeleteResult = z.infer<
   typeof stepvokeProjectEnvDeleteResultSchema
+>;
+
+// agentFiles/*（2026-12-13，specs/partner-agents.md §6/§7）：CLI→Host 反向请求族——
+// ManageAgentFiles 工具与文件写 hook 经此落到 host 登记服务（IAgentFilesService；可见性
+// 并集读面过滤、登记/墓碑/改名配对语义都在服务层）。actor（personId + writer）由 CLI
+// 机制层派生随请求携带：personId 来自批 1 轮级 requesterUserId 链（缺省 owner），writer
+// 来自会话身份（master / worker:<id>；分管会话同为 master——管理节点同构，域归属在
+// workers.json）。server 侧由表驱动分发（opsPanel 同款范式）。
+const stepvokeAgentFilesActorSchema = z
+  .object({ personId: nonEmptyString, writer: nonEmptyString })
+  .strict();
+const stepvokeAgentFilesBaseShape = {
+  sessionId: nonEmptyString,
+  workspace: stepvokeWorkspaceRefSchema.optional(),
+  actor: stepvokeAgentFilesActorSchema,
+} as const;
+
+export const stepvokeAgentFilesListParamsSchema = z
+  .object({
+    ...stepvokeAgentFilesBaseShape,
+    includeDeleted: z.boolean().optional(),
+    changedSinceMs: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+export type StepvokeAgentFilesListParams = z.infer<typeof stepvokeAgentFilesListParamsSchema>;
+
+export const stepvokeAgentFilesRegisterParamsSchema = z
+  .object({
+    ...stepvokeAgentFilesBaseShape,
+    relPath: nonEmptyString.max(512),
+    contentHash: z.string().min(1).max(128).nullable().optional(),
+    size: z.number().int().nonnegative().nullable().optional(),
+    mtimeMs: z.number().int().nonnegative().nullable().optional(),
+  })
+  .strict();
+export type StepvokeAgentFilesRegisterParams = z.infer<
+  typeof stepvokeAgentFilesRegisterParamsSchema
+>;
+
+export const stepvokeAgentFilesSetStatusParamsSchema = z
+  .object({
+    ...stepvokeAgentFilesBaseShape,
+    status: z.enum(["active", "deleted"]),
+    fileId: nonEmptyString.optional(),
+    relPath: nonEmptyString.max(512).optional(),
+  })
+  .strict();
+export type StepvokeAgentFilesSetStatusParams = z.infer<
+  typeof stepvokeAgentFilesSetStatusParamsSchema
+>;
+
+export const stepvokeAgentFilesSetAllowedUsersParamsSchema = z
+  .object({
+    ...stepvokeAgentFilesBaseShape,
+    fileId: nonEmptyString.optional(),
+    relPath: nonEmptyString.max(512).optional(),
+    personIds: z.array(nonEmptyString).max(200),
+  })
+  .strict();
+export type StepvokeAgentFilesSetAllowedUsersParams = z.infer<
+  typeof stepvokeAgentFilesSetAllowedUsersParamsSchema
+>;
+
+export const stepvokeAgentFilesReconcileReportParamsSchema = z
+  .object(stepvokeAgentFilesBaseShape)
+  .strict();
+export type StepvokeAgentFilesReconcileReportParams = z.infer<
+  typeof stepvokeAgentFilesReconcileReportParamsSchema
+>;
+
+export const stepvokeAgentFilesMarkReconciledParamsSchema = z
+  .object(stepvokeAgentFilesBaseShape)
+  .strict();
+export type StepvokeAgentFilesMarkReconciledParams = z.infer<
+  typeof stepvokeAgentFilesMarkReconciledParamsSchema
+>;
+
+export const stepvokeAgentFilesListResultSchema = z
+  .object({ entries: z.array(agentFileEntrySchema) })
+  .strict();
+export type StepvokeAgentFilesListResult = z.infer<typeof stepvokeAgentFilesListResultSchema>;
+
+export const stepvokeAgentFilesEntryResultSchema = z
+  .object({ entry: agentFileEntrySchema })
+  .strict();
+export type StepvokeAgentFilesEntryResult = z.infer<typeof stepvokeAgentFilesEntryResultSchema>;
+
+export const stepvokeAgentFilesOkResultSchema = z
+  .object({ ok: z.literal(true), reconciledAtMs: z.number().int().nonnegative().optional() })
+  .strict();
+export type StepvokeAgentFilesOkResult = z.infer<typeof stepvokeAgentFilesOkResultSchema>;
+
+export const stepvokeAgentFilesReconcileReportResultSchema = z
+  .object({
+    watermarkMs: z.number().int().nonnegative(),
+    diff: z.array(
+      z
+        .object({
+          entry: agentFileEntrySchema,
+          changedBy: z.array(
+            z
+              .object({
+                personId: nonEmptyString,
+                writer: nonEmptyString,
+                at: nonEmptyString,
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
+    ),
+    selfHeal: z
+      .object({
+        registered: z.array(nonEmptyString),
+        tombstoned: z.array(nonEmptyString),
+        renamed: z.array(
+          z.object({ from: nonEmptyString, to: nonEmptyString }).strict(),
+        ),
+      })
+      .strict(),
+  })
+  .strict();
+export type StepvokeAgentFilesReconcileReportResult = z.infer<
+  typeof stepvokeAgentFilesReconcileReportResultSchema
 >;
 
 // opsPanel/*（2026-11-24 需求/审批/反馈面板 MVP）：CLI→Host 反向请求族。ManageOpsPanel
@@ -4880,6 +5061,9 @@ export const stepvokeProtocolMethods = {
   // triggerRuntime/openLogin（2026-11-25 登录闭环）：CLI→Host 反向请求——ManageTriggers
   // open_login 落到引擎 openTriggerLogin（有头登录窗口，关窗即落档）。
   triggerRuntimeOpenLogin: "triggerRuntime/openLogin",
+  // partnerRosterScope（2026-12-16 名单裁剪，specs/partner-agents.md §5）：CLI→Host 反向
+  // 请求——成员会话名册可见集现查（勾选集 ∪ 名册自有），枚举面裁剪的机制层事实源。
+  partnerRosterScope: "partnerRosterScope",
   // opsPanel/*（2026-11-24 运营面板 MVP；v2 2026-11-30 重定位为审核/反馈）：CLI→Host
   // 反向请求族——ManageOpsPanel 工具经此落到 host 面板服务（权限矩阵 + worker 可见性
   // 在服务层强制）。v2：decideRequirement 随需求退役删除；acknowledgeApproval 更名
@@ -4900,6 +5084,14 @@ export const stepvokeProtocolMethods = {
   projectEnvList: "projectEnv/list",
   projectEnvSet: "projectEnv/set",
   projectEnvDelete: "projectEnv/delete",
+  // agentFiles/*（2026-12-13，specs/partner-agents.md §6/§7）：CLI→Host 反向请求族——
+  // ManageAgentFiles 工具与文件写 hook 经此落到 host 登记服务（登记/可见性/对账机械步骤）。
+  agentFilesList: "agentFiles/list",
+  agentFilesRegister: "agentFiles/register",
+  agentFilesSetStatus: "agentFiles/setStatus",
+  agentFilesSetAllowedUsers: "agentFiles/setAllowedUsers",
+  agentFilesReconcileReport: "agentFiles/reconcileReport",
+  agentFilesMarkReconciled: "agentFiles/markReconciled",
   // flowEvents/query（2026-12-09 消息流看板，specs/message-flow-board.md）：Host→CLI 只读
   // 聚合查询——CLI 直扫会话库（message/part + 待回复台账）把窗口内跨会话消息与轮边界
   // 提炼成流事件数组。只读读视图（无独立持久化），游标 keyset 分页。

@@ -6,6 +6,7 @@ import type {
   EnvInfo,
   Model,
   ModelInputMessage,
+  PartnerSessionIdentity,
   ProjectContext,
   ResolvedUserInstructions,
   SkillLoadOutcome,
@@ -53,6 +54,7 @@ export type ContextSource =
   | "pending_reply_queue" // 待回复队列（2026-11-29）：本会话未决回复义务投影（有记录才注入）
   | "master_instructions" // 主智能体个人规则（.stepvoke/agents/master/agents.md 注入，裁决 10 回小写）
   | "worker_instructions" // worker 注入段（define.md → agents.md → 预定义段，worker 会话同构化）
+  | "partner_instructions" // 分管合伙人注入段（域层 + 用户层，specs/partner-agents.md §3）
   | "project_instructions" // 项目说明文件（AGENTS.md 注入 system；meta_user 只剩 user scope）
   | "desktop_context"; // Stepvoke Desktop 渲染与交互协议
 
@@ -180,6 +182,17 @@ export interface ContextBuilderConfig {
    * runtime 在 context 初始化时随快照解析缓存（会话级 sticky，压缩后仍在）。
    */
   workerInstructions?: { workerId: string; content: string };
+  /**
+   * 分管合伙人注入段（2026-12-13，specs/partner-agents.md §3 域层 + 用户层）：域边界/
+   * 域内自治/自我锚定/必要沟通契约/防总管漂移条款 + 用户提示词（partner-prompt.ts 组装；
+   * 管理通用层经 multi-agent collaboration section 同源加载，第④段项目 AGENTS.md 与
+   * master 同源同位）。仅分管会话（config.partnerIdentity 在场）注入，与
+   * masterInstructions / workerInstructions 互斥，同一 section 槽位（个体在前、
+   * 项目说明在后）。runtime 在 context 初始化时随快照解析缓存（会话级 sticky）。
+   */
+  partnerInstructions?: { personId: string; content: string };
+  /** 分管身份（runtime.config.partnerIdentity 透传；builder 据此选 collaboration 引言变体）。 */
+  partnerIdentity?: PartnerSessionIdentity;
 }
 
 /**

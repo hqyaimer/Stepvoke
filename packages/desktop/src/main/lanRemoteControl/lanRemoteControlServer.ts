@@ -18,6 +18,7 @@ import {
 import {
   LAN_REMOTE_CONTROL_MAX_BODY_BYTES,
   LAN_REMOTE_CONTROL_TOKEN_TTL_SECONDS,
+  type LanRemoteControlPrincipal,
   type LanRemoteControlServer,
   type LanRemoteControlServerOptions,
   type LanRemoteControlServerStatus,
@@ -65,11 +66,15 @@ interface Connection {
   deviceSid?: string;
   terminalSid: string;
   meta: WebRemoteControlRelayV2Meta;
+  /** token 换取时绑定的人类主体（2026-12-11 批 2）；auth_init 时按 device_sid 登记。 */
+  principal?: LanRemoteControlPrincipal;
 }
 
 interface IssuedToken {
   role: WebRemoteControlRelayV2Role;
   expiresAt: number;
+  /** 签发时绑定的人类主体（机主/成员）；旧语义（无成员体系）恒缺省。 */
+  principal?: LanRemoteControlPrincipal;
 }
 
 function isLoopbackAddress(address: string | undefined): boolean {
@@ -120,6 +125,8 @@ export function createLanRemoteControlServer(
   const devices = new Map<string, WebRemoteControlRelayV2Device>();
   const connections = new Set<Connection>();
   const owners = new Map<string, Partial<Record<WebRemoteControlRelayV2Role, Connection>>>();
+  /** terminal 连接的人类主体（按 device_sid；main 建 attachment 时反查注入盖印链）。 */
+  const terminalPrincipalByDeviceSid = new Map<string, LanRemoteControlPrincipal>();
   const tokenAttemptsByIp = new Map<string, number[]>();
   const wsServer = new WebSocketServer({ noServer: true, maxPayload: LAN_REMOTE_CONTROL_MAX_BODY_BYTES });
   let httpServer: ReturnType<typeof createServer> | undefined;
@@ -185,11 +192,18 @@ export function createLanRemoteControlServer(
       replyJson(response, 400, { code: 3001, msg: "parameter error" });
       return;
     }
+    // terminal 凭据即身份（2026-12-11 批 2，specs/multi-user.md §5）：机主配对码 → owner、
+    // 成员专属 token → 该成员（disabled/未知拒绝）；device 角色（loopback 桌面自己）无主体。
+    let principal: LanRemoteControlPrincipal | undefined;
     if (parsed.role === "terminal") {
-      // 手机来源（非 loopback）必须出示配对码；loopback 桌面走 device 分支。
       const bearer = request.headers.authorization?.match(/^Bearer (.+)$/i)?.[1] ?? "";
       const pairingCode = await options.getPairingCode();
-      if (!pairingCode || !bearer || !pairingCodesMatch(bearer, pairingCode)) {
+      if (pairingCode && bearer && pairingCodesMatch(bearer, pairingCode)) {
+        principal = { personId: "owner", role: "owner" };
+      } else if (bearer && options.resolveMemberPrincipal) {
+        principal = await options.resolveMemberPrincipal(bearer);
+      }
+      if (!principal) {
         rejectEnvelope(response, sourceIp, "/api/v1/remote/token", "invalid pairing code");
         return;
       }
@@ -201,6 +215,7 @@ export function createLanRemoteControlServer(
     tokens.set(token, {
       role: parsed.role,
       expiresAt: Date.now() + LAN_REMOTE_CONTROL_TOKEN_TTL_SECONDS * 1000,
+      ...(principal ? { principal } : {}),
     });
     response.setHeader("Cache-Control", "no-store");
     replyEnvelope(response, { token, expires_in: LAN_REMOTE_CONTROL_TOKEN_TTL_SECONDS });
@@ -399,6 +414,11 @@ export function createLanRemoteControlServer(
     // terminal 角色已凭一次性 token（配对码换取）通过升级门禁。
     connection.deviceSid = message.device_sid;
     connection.meta = message.meta ?? {};
+    // 多用户（specs/multi-user.md §5）：terminal 连接按 device_sid 登记连接主体；
+    // 同 sid 重连（KICKED 替换）时新连接覆盖旧登记。
+    if (connection.role === "terminal" && connection.principal) {
+      terminalPrincipalByDeviceSid.set(message.device_sid, connection.principal);
+    }
     const roles = owners.get(message.device_sid) ?? {};
     const previous = roles[connection.role];
     roles[connection.role] = connection;
@@ -428,6 +448,13 @@ export function createLanRemoteControlServer(
     // 被替换连接的 close 晚于新认证完成，必须按连接身份释放（与 fake relay 相同）。
     if (!roles || roles[connection.role] !== connection) return;
     delete roles[connection.role];
+    // 该 terminal 的主体登记随连接释放；被替换场景新连接已覆盖登记，不误删。
+    if (connection.role === "terminal" && connection.principal) {
+      const current = terminalPrincipalByDeviceSid.get(connection.deviceSid ?? "");
+      if (current === connection.principal) {
+        terminalPrincipalByDeviceSid.delete(connection.deviceSid ?? "");
+      }
+    }
     const peer = peerOf(connection);
     if (peer) {
       sendTo(peer, { type: "pair_status_ack", pair_status: "waiting", terminal_sid: "" });
@@ -502,6 +529,7 @@ export function createLanRemoteControlServer(
         role: identity.role,
         terminalSid: identity.role === "terminal" ? `lan-t-${randomUUID().slice(0, 8)}` : "",
         meta: {},
+        ...(identity.principal ? { principal: identity.principal } : {}),
       };
       connections.add(connection);
       ws.on("error", () => ws.terminate());
@@ -589,6 +617,10 @@ export function createLanRemoteControlServer(
         ...(actualPort !== undefined ? { port: actualPort } : {}),
         lanAddresses: collectLanIpv4Candidates(),
       };
+    },
+
+    getTerminalPrincipal(deviceSid: string): LanRemoteControlPrincipal | undefined {
+      return terminalPrincipalByDeviceSid.get(deviceSid);
     },
   };
 }

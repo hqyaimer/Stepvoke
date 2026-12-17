@@ -28,7 +28,7 @@ describe("composeWorkerAgentPrompt (裁决 10 四段拼接的前三段)", () => 
     const prompt = composeWorkerAgentPrompt({ worker: WORKER, agentsMd: AGENTS_MD });
 
     expect(prompt).toContain("## Your duty definition — `.stepvoke/agents/wkr-ab12cd34/define.md`");
-    expect(prompt).toContain("maintained exclusively by the master agent");
+    expect(prompt).toContain("written and maintained by the management nodes that oversee you");
     expect(prompt).toContain("Do not modify it — not with Write/Edit, not through shell commands");
     // 不可改约束不允许 softened escape clause。
     expect(prompt).not.toMatch(/if you (?:think|believe)[^]*contact the master[^]*define\.md/iu);
@@ -63,14 +63,15 @@ describe("composeWorkerAgentPrompt (裁决 10 四段拼接的前三段)", () => 
     const prompt = composeWorkerAgentPrompt({ worker: WORKER, agentsMd: AGENTS_MD });
 
     expect(prompt).toContain("## Collaboration contract");
-    // 同构化（2026-11-20）：master 是唯一对话方，任务经 ContactAgent 请求-响应往返。
-    expect(prompt).toContain("A master agent (主智能体) manages you and is your only counterpart");
-    expect(prompt).toContain("Communication between you and other workers is always relayed by the master");
+    // 同构化（2026-11-20）+ 共享资源改判（2026-12-17）：管理节点派发（master 或获访问权
+    // 的用户代理），worker 的对话方 = 派发请求方，不再写死 master 唯一对话方。
+    expect(prompt).toContain("Management nodes dispatch you — the master agent (主智能体) or a user agent (用户代理) granted access to you");
+    expect(prompt).toContain("Communication between you and other workers is always relayed through a management node");
     expect(prompt).toContain("via its <system-status> block");
-    expect(prompt).toContain("your turn-final output is returned to it as the reply");
+    expect(prompt).toContain("your turn-final output is returned to the requester as the reply");
     expect(prompt).toContain("You are NOT a disposable subagent");
-    // 职责外事项 → ContactAgent 主智能体，不自行扩展。
-    expect(prompt).toContain("contact the master agent via ContactAgent");
+    // 职责外事项 → ContactAgent 派发它的管理节点，不自行扩展。
+    expect(prompt).toContain("contact the management node that dispatched you");
     // 积压通知/脱钩交接的 P2.5 语义已退役，不得回潮。
     expect(prompt).not.toContain("backlog notification");
   });

@@ -1,3 +1,4 @@
+import { resolveProductStateAnchor } from "./state-anchor.js";
 import { basename, join, resolve } from "node:path";
 
 import type { SessionInfo, TraceContext } from "../deps.js";
@@ -57,7 +58,10 @@ export async function runProjectMemoryDream(
   runtime: AgentRuntimeInternal,
   input: { traceContext: TraceContext },
 ): Promise<void> {
-  const memoryRoot = resolveEnabledProjectMemoryRoot(runtime.config, runtime.workspaceRoot);
+  const memoryRoot = resolveEnabledProjectMemoryRoot(
+    runtime.config,
+    resolveProductStateAnchor(runtime, runtime.workspaceRoot),
+  );
   if (!memoryRoot) return;
   if (runtime.isRemoteWorkspace()) return;
   if (!runtime.sessionStore || !runtime.fileSystemPort) return;

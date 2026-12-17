@@ -3423,4 +3423,40 @@ describe("worker session identity and clearSessionMessages", () => {
     expect(after?.summaryAdditions).toBeUndefined();
     store.close();
   });
+
+  // 分管合伙人身份（specs/partner-agents.md §5）按契约注释复用 worker_identity 列
+  // （JSON 按 shape 判别：personId = 分管）。2026-12-15 真机排障：CLI 创建链落库时
+  // 只写 worker shape，partner 身份恒缺席 → 重启后 sessions-index partner 章投影全缺，
+  // 成员页归属门把本人用户代理会话误判为共享会话只读。存储层锁 partner shape roundtrip。
+  it("persists partner-shaped identity on create and survives reopen", async () => {
+    const dbPath = join(await mkdtemp(join(tmpdir(), "stepvoke-partner-id-")), "sessions.db");
+    let store = await createSqliteSessionStore({ dbPath });
+    const sessionID = createSessionId("partner-identity");
+    await store.createSession({
+      id: sessionID,
+      projectID: createProjectId("partner-identity-project"),
+      slug: "partner-identity",
+      directory: "/workspace/partner",
+      path: "/workspace/partner",
+      title: "user agent session",
+      titleSource: "custom",
+      permission: { mode: "build" },
+      version: "3.9.0",
+      workerIdentity: { personId: "m-d87ef6ab", partnerName: "Test1" },
+      time: { created: 1_000, updated: 1_000 },
+    });
+    expect((await store.getSession(sessionID))?.workerIdentity).toEqual({
+      personId: "m-d87ef6ab",
+      partnerName: "Test1",
+    });
+    store.close();
+    // 重开同一库：partner shape 原样读回（冷恢复链按 shape 判别回填 partnerIdentity）。
+    store = await createSqliteSessionStore({ dbPath });
+    expect((await store.getSession(sessionID))?.workerIdentity).toEqual({
+      personId: "m-d87ef6ab",
+      partnerName: "Test1",
+    });
+    store.close();
+    await rm(join(dbPath, ".."), { force: true, recursive: true });
+  });
 });

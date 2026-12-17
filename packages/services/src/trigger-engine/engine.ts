@@ -35,7 +35,7 @@ import {
 } from "./trigger-lifecycle.js";
 import { computeNextFireMs, MAX_TIMER_MS, type ScheduleHandle } from "./trigger-scheduling.js";
 import { ensureSystemSubscriptionEntry } from "./system-subscription.js";
-import { dispatchSystemSubscriptionWakeup } from "./system-wakeup.js";
+import { dispatchSystemSubscriptionWakeup, fireSystemScheduledEntry } from "./system-wakeup.js";
 import { LocalWebhookServer, persistWebhookBaseUrlFile } from "./local-webhook-server.js";
 import { TriggerScriptSupervisor, type ScriptWorkspaceSnapshot } from "./script-supervisor.js";
 
@@ -115,6 +115,15 @@ export interface TriggerEngineOptions {
     workspacePath: string,
     envKeys: string[],
   ): Promise<{ vars: Record<string, string>; missingKeys: string[] }>;
+  /**
+   * system 型到点投递正文渲染（2026-12-13 合伙人制对账轮，specs/partner-agents.md §7；
+   * host 装配：agentFilesService.buildReconcileReport → 对账 prompt；无 diff 返回
+   * undefined 即静默跳过）。缺席 = system+scheduled 条目在册但永不投递（诚实缺席）。
+   */
+  systemScheduleFire?(params: {
+    workspacePath: string;
+    trigger: TriggerEntry;
+  }): Promise<string | undefined>;
   /** 引擎日志（缺省 createServiceLogger）。 */
   log?(message: string): void;
   /** 测试钩子：覆盖轮询/去抖间隔。 */
@@ -425,6 +434,22 @@ export function createTriggerEngineService(
           ),
         );
       rebuildSchedules();
+      return;
+    }
+
+    // system+scheduled（2026-12-13 合伙人制对账轮，specs/partner-agents.md §7）：到点投递
+    // 实现在 system-wakeup.ts（文件行数上限拆分）——渲染正文 + system wakeup 直投。
+    if (trigger.config.kind === "system" && trigger.config.schedule !== undefined) {
+      rebuildSchedules();
+      void fireSystemScheduledEntry({
+        workspacePath,
+        trigger,
+        resolveState: async (resolvePath, workspaceIdentity) =>
+          workspaces.get(resolvePath) ?? (await ensureWorkspace(resolvePath, workspaceIdentity)),
+        dispatch: options.dispatch,
+        renderPrompt: options.systemScheduleFire,
+        log,
+      });
       return;
     }
 

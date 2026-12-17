@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LanRemoteControlStatus } from "@stepvoke/shared";
+import {
+  type AgentReconcileSchedule,
+  type LanRemoteControlMemberVisibleAgents,
+  type LanRemoteControlStatus,
+} from "@stepvoke/shared";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
@@ -8,13 +12,15 @@ import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
+import { LanRemoteControlPersonsCard } from "@/settings/LanRemoteControlPersonsCard.js";
 
 /**
  * LAN 局域网远控设置分区（正身 docs/web-remote-control/lan-remote-control.md §1.1/§4）。
  *
  * 开关/端口写 AppSettings（useSettings 统一通道 → main syncImmediateAppSettings 联动启停）；
  * 状态卡轮询 main 的 mini-relay 监听状态并展示可收藏链接（含配对码，复制即用）。
- * 配对码轮换走专用 IPC；轮换后所有旧收藏链接立即失效。
+ * 配对码轮换走专用 IPC；轮换后所有旧收藏链接立即失效。用户管理卡拆
+ * LanRemoteControlPersonsCard（2026-12-16，文件行数上限纪律）。
  */
 
 const PORT_MIN = 1;
@@ -66,11 +72,21 @@ export function LanRemoteControlSettingsSection({
   port,
   onEnabledChange,
   onPortChange,
+  memberVisibleAgents,
+  agentReconcileSchedules,
+  onMemberVisibleAgentsChange,
+  onReconcileSchedulesChange,
 }: {
   enabled: boolean;
   port: number | undefined;
   onEnabledChange: (next: boolean) => Promise<void>;
   onPortChange: (next: number) => Promise<void>;
+  /** 成员可见智能体（2026-12-13 二轮修订，specs/partner-agents.md §5）：personId → 项目主目录 path → 可见智能体 id。 */
+  memberVisibleAgents: LanRemoteControlMemberVisibleAgents | undefined;
+  /** 项目对账周期（specs/partner-agents.md §7）：项目主目录 path → 周期。 */
+  agentReconcileSchedules: Record<string, AgentReconcileSchedule> | undefined;
+  onMemberVisibleAgentsChange: (next: LanRemoteControlMemberVisibleAgents) => Promise<void>;
+  onReconcileSchedulesChange: (next: Record<string, AgentReconcileSchedule>) => Promise<void>;
 }) {
   const { intl } = useStepvokeIntl();
   const platform = useOptionalPlatform();
@@ -158,55 +174,64 @@ export function LanRemoteControlSettingsSection({
   })();
 
   return (
-    <SettingsGroupCard>
-      <SettingsRow
-        controlLayout="wide"
-        label={intl.formatMessage({ id: "settings.lanRemoteControl.enable" })}
-        description={intl.formatMessage({ id: "settings.lanRemoteControl.enableDescription" })}
-        control={
-          <Switch
-            data-testid="settings-lan-remote-control-enabled"
-            aria-label={intl.formatMessage({ id: "settings.lanRemoteControl.enable" })}
-            checked={enabled}
-            onCheckedChange={(checked) => void onEnabledChange(checked)}
-          />
-        }
+    <>
+      <SettingsGroupCard>
+        <SettingsRow
+          controlLayout="wide"
+          label={intl.formatMessage({ id: "settings.lanRemoteControl.enable" })}
+          description={intl.formatMessage({ id: "settings.lanRemoteControl.enableDescription" })}
+          control={
+            <Switch
+              data-testid="settings-lan-remote-control-enabled"
+              aria-label={intl.formatMessage({ id: "settings.lanRemoteControl.enable" })}
+              checked={enabled}
+              onCheckedChange={(checked) => void onEnabledChange(checked)}
+            />
+          }
+        />
+        <SettingsRow
+          controlLayout="wide"
+          label={intl.formatMessage({ id: "settings.lanRemoteControl.port" })}
+          description={intl.formatMessage({ id: "settings.lanRemoteControl.portDescription" })}
+          control={
+            <PortInput
+              value={port ?? 29901}
+              onCommit={(next) => {
+                void onPortChange(next);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          controlLayout="wide"
+          label={intl.formatMessage({ id: "settings.lanRemoteControl.status" })}
+          description={statusText}
+          control={
+            enabled && status?.running ? (
+              <div className="flex flex-col items-end gap-2">
+                <Button variant="outline" size="sm" onClick={copyConnectUrl}>
+                  {intl.formatMessage({ id: "settings.lanRemoteControl.copyLink" })}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={rotating}
+                  onClick={() => void rotatePairingCode()}
+                >
+                  {intl.formatMessage({ id: "settings.lanRemoteControl.rotate" })}
+                </Button>
+              </div>
+            ) : null
+          }
+        />
+      </SettingsGroupCard>
+      <LanRemoteControlPersonsCard
+        enabled={enabled}
+        memberVisibleAgents={memberVisibleAgents}
+        agentReconcileSchedules={agentReconcileSchedules}
+        onMemberVisibleAgentsChange={onMemberVisibleAgentsChange}
+        onReconcileSchedulesChange={onReconcileSchedulesChange}
       />
-      <SettingsRow
-        controlLayout="wide"
-        label={intl.formatMessage({ id: "settings.lanRemoteControl.port" })}
-        description={intl.formatMessage({ id: "settings.lanRemoteControl.portDescription" })}
-        control={
-          <PortInput
-            value={port ?? 43112}
-            onCommit={(next) => {
-              void onPortChange(next);
-            }}
-          />
-        }
-      />
-      <SettingsRow
-        controlLayout="wide"
-        label={intl.formatMessage({ id: "settings.lanRemoteControl.status" })}
-        description={statusText}
-        control={
-          enabled && status?.running ? (
-            <div className="flex flex-col items-end gap-2">
-              <Button variant="outline" size="sm" onClick={copyConnectUrl}>
-                {intl.formatMessage({ id: "settings.lanRemoteControl.copyLink" })}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={rotating}
-                onClick={() => void rotatePairingCode()}
-              >
-                {intl.formatMessage({ id: "settings.lanRemoteControl.rotate" })}
-              </Button>
-            </div>
-          ) : null
-        }
-      />
-    </SettingsGroupCard>
+    </>
   );
 }

@@ -29,6 +29,11 @@ export async function ensureSystemSubscriptionEntry(
       events: string[];
       /** 每事件唤醒豁免规则（2026-11-24 通用机制；随配置播种，幂等比对含本字段）。 */
       wakeRules?: Record<string, { exemptRecordedBy: string[] }>;
+      /**
+       * 到点投递计划（2026-12-13 合伙人制对账轮，specs/partner-agents.md §7；幂等比对
+       * 含本字段——周期改动经不一致比对自动重播种，改 cron 即时生效）。缺席 = 纯事件驱动。
+       */
+      schedule?: { kind: "cron"; schedule: string } | { kind: "interval"; intervalMinutes: number };
       readme: string;
     };
   },
@@ -37,6 +42,7 @@ export async function ensureSystemSubscriptionEntry(
   let result: TriggerEntry | undefined;
   let seeded = false;
   const wakeRules = params.subscription.wakeRules;
+  const schedule = params.subscription.schedule;
   await mutateRegistry(state, (registry) => {
     const now = new Date().toISOString();
     const existing = registry.triggers.find((candidate) => candidate.id === params.subscription.id);
@@ -55,6 +61,7 @@ export async function ensureSystemSubscriptionEntry(
         kind: "system",
         events,
         ...(wakeRules !== undefined ? { wakeRules } : {}),
+        ...(schedule !== undefined ? { schedule } : {}),
       },
       status: "active",
       consecutiveFailures: 0,
@@ -62,9 +69,10 @@ export async function ensureSystemSubscriptionEntry(
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
-    // 幂等：已存在且完好（未删、system、active、名称/事件与豁免规则一致）时原样返回，
-    // 不扰动注册表——规则修订（如 wakeRules 调整、平台侧改名）经不一致比对自动重播种
-    // （2026-11-25 订阅名"运营面板订阅"→"运营面板"即靠 name 比对落到存量工作区）。
+    // 幂等：已存在且完好（未删、system、active、名称/事件与豁免规则/到点计划一致）时
+    // 原样返回，不扰动注册表——规则修订（如 wakeRules 调整、对账周期改动、平台侧改名）
+    // 经不一致比对自动重播种（2026-11-25 订阅名"运营面板订阅"→"运营面板"即靠 name
+    // 比对落到存量工作区）。
     const existingConfig =
       existing !== undefined && existing.config.kind === "system" ? existing.config : undefined;
     if (
@@ -77,7 +85,8 @@ export async function ensureSystemSubscriptionEntry(
       existing.name === canonical.name &&
       existingConfig !== undefined &&
       JSON.stringify(existingConfig.events) === JSON.stringify(events) &&
-      JSON.stringify(existingConfig.wakeRules) === JSON.stringify(wakeRules)
+      JSON.stringify(existingConfig.wakeRules) === JSON.stringify(wakeRules) &&
+      JSON.stringify(existingConfig.schedule) === JSON.stringify(schedule)
     ) {
       result = existing;
       return;

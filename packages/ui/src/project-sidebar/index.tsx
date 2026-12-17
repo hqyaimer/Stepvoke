@@ -69,6 +69,11 @@ export type {
 // 项目文件夹行在智能体树中不再平铺项目会话（children 插槽渲染智能体列表）；行组件仍要求 tasks prop。
 const NO_PROJECT_TASKS: ProjectTask[] = [];
 
+// 手机 Web 远控（2026-12-13 用户反馈）：新建会话/断线恢复/项目切换都会重开 bridge 并整树
+// 重建 Root，组件本地导航状态随之清零，侧栏闪回项目列表。进入项目的状态改存模块级（页面
+// 生命周期，重挂不丢）：仅 web 远控读写，桌面 Root 不重挂、保持纯本地状态。
+let persistedEnteredProjectKey: string | null = null;
+
 // 右侧面板显隐曾让所有项目的菜单和 Tooltip 重渲染；只隔离无关父更新，保留目录/context 订阅。
 export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebarProps) {
   const {
@@ -191,10 +196,24 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
     );
     return match ? projectKey(match) : null;
   }, [navigationEnabled, projects, props.workspacePath]);
-  const [enteredProjectKey, setEnteredProjectKey] = useState<string | null>(() =>
+  const [enteredProjectKey, setEnteredProjectKeyState] = useState<string | null>(() =>
     // switchWorkspace 重挂 Root 会清空本地导航状态：携带 "agent-page" 意图时
     // 以新 bridge 的当前项目初始化，直达其智能体页，避免二次点击（2026-11-29）。
-    props.initialEnterActiveProject === true ? activeProjectKey : null,
+    // 2026-12-13：web 远控无意图的重挂（新建会话/断线恢复）从模块级记忆恢复，
+    // 已进入项目时保持在智能体页，不再闪回项目列表。
+    props.initialEnterActiveProject === true
+      ? activeProjectKey
+      : props.isWebRemoteControl
+        ? persistedEnteredProjectKey
+        : null,
+  );
+  // 所有进入/回落路径统一走带持久化的 setter，保证跨重挂记忆与当前视图一致。
+  const setEnteredProjectKey = useCallback(
+    (key: string | null) => {
+      if (props.isWebRemoteControl) persistedEnteredProjectKey = key;
+      setEnteredProjectKeyState(key);
+    },
+    [props.isWebRemoteControl],
   );
   const enteredProject = useMemo(
     () =>
@@ -204,11 +223,13 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
     [enteredProjectKey, projects],
   );
   useEffect(() => {
-    // 进入的项目被删除/不再可见：回落项目列表页。
+    // 进入的项目被删除/不再可见：回落项目列表页。目录仍在加载时 projects 为空属正常窗口
+    // （重挂后异步读目录），不能误判为已删除——否则跨重挂恢复会在加载瞬间被清掉。
+    if (loading) return;
     if (enteredProjectKey !== null && enteredProject === null) {
       setEnteredProjectKey(null);
     }
-  }, [enteredProject, enteredProjectKey]);
+  }, [enteredProject, enteredProjectKey, loading, setEnteredProjectKey]);
   const enteredProjectKeyRef = useRef<string | null>(null);
   enteredProjectKeyRef.current = enteredProjectKey;
   const lastWorkspacePathRef = useRef(props.workspacePath);
@@ -223,6 +244,16 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
       setEnteredProjectKey(activeProjectKey);
     }
   }, [activeProjectKey, navigationEnabled, props.workspacePath]);
+  // "agent-page" 意图补种（2026-12-13）：重挂瞬间目录尚未加载（projects 空），useState
+  // 初值取不到 activeProjectKey，直达意图会静默失效。等目录首次到达后再进入目标项目
+  // 智能体页；意图只补种一次（seeded 后置 false），不会把手动返回列表的用户再拽回去。
+  const agentPageIntentRef = useRef(props.initialEnterActiveProject === true);
+  useEffect(() => {
+    if (!agentPageIntentRef.current || enteredProjectKeyRef.current !== null) return;
+    if (activeProjectKey === null) return;
+    agentPageIntentRef.current = false;
+    setEnteredProjectKey(activeProjectKey);
+  }, [activeProjectKey, setEnteredProjectKey]);
   const openProjectRow = (project: VirtualProject) => {
     setEnteredProjectKey(projectKey(project));
     // 仅本地项目切换工作区（进入 = 打开）；远程项目只进入其智能体页，

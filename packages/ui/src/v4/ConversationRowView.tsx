@@ -30,9 +30,10 @@ import {
   ThumbsDownIcon,
   ThumbsUpIcon,
   TrendingUpDownIcon,
+  UserRoundIcon,
   XIcon,
 } from "lucide-react";
-import { parseAutomationRunId, workerGroupId } from "@stepvoke/shared";
+import { LOCAL_OWNER_PERSON_ID, parseAutomationRunId, workerGroupId } from "@stepvoke/shared";
 import {
   TID_V4_EDIT,
   TID_V4_EDIT_ATTACHMENT_REMOVE,
@@ -139,6 +140,7 @@ import { useOpenPptxElementReference } from "@/v4/composer/useOpenPptxElementRef
 import { ConversationFileRewindDialog } from "@/v4/ConversationFileRewindDialog.js";
 import { BotGroupSourceLabel } from "@/v4/BotGroupSourceLabel.js";
 import { ConversationAgentBlock } from "@/v4/ConversationAgentBlock.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import { TASK_GROUP_COLOR_CLASS } from "@/project-sidebar/grouped/types.js";
 import { splitUserInputEpilogue } from "@/v4/ConversationUserInputEpilogue.js";
 import { ConversationHookDetailsAction } from "@/v4/ConversationHookDetailsAction.js";
@@ -245,14 +247,25 @@ function getAttachmentTypeLabel(filename: string, mimeType: string): string {
  * P2.6 消息来源（2026-11-18 验收修复）：mailbox 行的发送者徽章文案。
  * 按行携带的 sender 闭合枚举选 i18n（触发器/系统行不再误标「主智能体」）；
  * 旧行（originMeta 缺席）与 master 回退主智能体——worker 会话里 mailbox 行只会来自 master。
+ * partner = 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）。
  */
 function mailboxSenderLabel(
   intl: { formatMessage: (descriptor: { id: string }, values?: Record<string, string>) => string },
-  sender: "user" | "master" | "worker" | "subagent" | "trigger" | "system" | undefined,
+  sender:
+    | "user"
+    | "master"
+    | "worker"
+    | "partner"
+    | "subagent"
+    | "trigger"
+    | "system"
+    | undefined,
 ): string {
   switch (sender) {
     case "worker":
       return intl.formatMessage({ id: "chat.sender.badge.worker" });
+    case "partner":
+      return intl.formatMessage({ id: "chat.sender.badge.partner" });
     case "subagent":
       return intl.formatMessage({ id: "chat.sender.badge.subagent" });
     case "trigger":
@@ -274,13 +287,20 @@ function mailboxSenderLabel(
  */
 function resolveMailboxSenderLabel(
   intl: { formatMessage: (descriptor: { id: string }, values?: Record<string, string>) => string },
-  originMeta: { sender?: "user" | "master" | "worker" | "subagent" | "trigger" | "system" } & {
+  originMeta: {
+    sender?: "user" | "master" | "worker" | "partner" | "subagent" | "trigger" | "system";
+  } & {
     senderLabel?: string;
   },
 ): string {
   const label = originMeta.senderLabel?.trim();
   if (label && originMeta.sender === "worker") {
     return intl.formatMessage({ id: "chat.sender.worker" }, { name: label });
+  }
+  // partner（分管用户代理，2026-12-14 回归九）：senderName 已是「用户代理-<名>」完整
+  // 显示名，直接用（与侧栏组标题的本人视图覆盖不同——消息元数据是全体观看者共享的事实）。
+  if (label && originMeta.sender === "partner") {
+    return label;
   }
   if (label && originMeta.sender === "subagent") {
     return label;
@@ -1082,6 +1102,22 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
   // （origin=mailbox）一律左侧并带发送者徽章——此前 master 插话伪成用户气泡，
   // 是 worker 分不清对话方的 UI 侧根源之一。
   const fromOtherAgent = row.origin === "mailbox";
+  // 多用户他人消息（2026-12-11 specs/multi-user.md §6.2）：真实用户行带 senderUserId 且
+  // 不是当前主体 → 左侧用户块（人形头像 + 名字，与 agent mailbox 块区分）；本人/旧行
+  // （无身份按 owner 处理，specs/multi-user.md §5.4）维持右侧气泡，单机零回归。
+  const isOtherUser =
+    !fromOtherAgent &&
+    row.originMeta?.senderUserId !== undefined &&
+    row.originMeta.senderUserId !== usePrincipal().personId;
+  const fromOtherParty = fromOtherAgent || isOtherUser;
+  const otherUserLabel =
+    row.originMeta?.senderLabel ??
+    (row.originMeta?.senderUserId === LOCAL_OWNER_PERSON_ID
+      ? // 机主显示名（2026-12-16 用户裁决）：内置机主恒 LOCAL_OWNER_PERSON_ID（"owner"），
+        // 直出 id 是实现细节泄漏；成员侧显示「主用户」（显示名未来可配，先走 i18n 常量）。
+        intl.formatMessage({ id: "chat.sender.ownerUser" })
+      : row.originMeta?.senderUserId) ??
+    intl.formatMessage({ id: "chat.sender.otherUser" });
   // P2.6 验收修复第四轮（2026-11-18）：mailbox 行块化——行自带 agent 块（半透明灰底 +
   // 放大块头）。发送者头像色：senderId（wkr-id）→ workerGroupId → 任务组色枚举 →
   // TASK_GROUP_COLOR_CLASS（块头组色圆）；一次性 subagent / 触发器 / 旧行解析不到组色，
@@ -1387,13 +1423,13 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
       data-testid={testId(TID_V4_ROW_ATTACHMENTS, String(row.rowId))}
       className={cn(
         "mb-2 flex max-w-xl flex-col gap-2",
-        fromOtherAgent ? "items-start" : "items-end",
+        fromOtherParty ? "items-start" : "items-end",
       )}
     >
       {row.botGroupSource && conversationSelections.length > 0 ? (
         <div
           data-v4-user-input-quotes="true"
-          className={cn("flex max-w-full", fromOtherAgent ? "justify-start" : "justify-end")}
+          className={cn("flex max-w-full", fromOtherParty ? "justify-start" : "justify-end")}
         >
           <ConversationSelectionReferenceChip
             references={conversationSelections}
@@ -1406,7 +1442,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
           data-v4-user-input-media-attachments="true"
           className={cn(
             "flex max-w-full flex-wrap gap-2",
-            fromOtherAgent ? "justify-start" : "justify-end",
+            fromOtherParty ? "justify-start" : "justify-end",
           )}
         >
           <UserInputAttachmentList
@@ -1428,7 +1464,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
           // 保持“文件→评论→网页→PPT→对话引用”的顺序和对齐方向（用户行右对齐，来源行左对齐）。
           className={cn(
             "flex max-w-full flex-wrap gap-2",
-            fromOtherAgent ? "justify-start" : "justify-end",
+            fromOtherParty ? "justify-start" : "justify-end",
           )}
         >
           {hasFileAttachments ? (
@@ -1465,27 +1501,34 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
   return (
     <RowShell
       rowId={row.rowId}
-      className={cn("group/user-row flex flex-col", fromOtherAgent ? "items-start" : "items-end")}
+      className={cn("group/user-row flex flex-col", fromOtherParty ? "items-start" : "items-end")}
     >
       {isScheduledAutomationPrompt ? (
         <div
           data-v4-user-input-automation-origin="schedule"
           className={cn(
             "mb-1 flex max-w-xl items-center gap-1 text-ui-sm text-foreground-subtle",
-            fromOtherAgent ? "justify-start" : "justify-end",
+            fromOtherParty ? "justify-start" : "justify-end",
           )}
         >
           <Clock data-cron-task-icon="true" aria-hidden="true" className="size-3.5 shrink-0" />
           <span>{intl.formatMessage({ id: "chat.message.sentByScheduledTask" })}</span>
         </div>
       ) : null}
-      {fromOtherAgent ? (
+      {fromOtherParty ? (
         // P2.6 验收修复第四轮（2026-11-18）：mailbox 行块化——行自带 agent 块（半透明
         // 灰底 + 放大块头，组色只染块头头像），不再复用用户输入行的裸布局；块内是
         // 「块头（原徽章升级）+ 材料 + 正文」，正文保持第三轮的全宽 markdown 管线。
         // 块外仍是行级 hover 动作。第三轮口径不变：mailbox 行是 agent 的发言（worker
         // 汇报 / master 插话），不是用户输入；通知行 static 渲染（completed + 非 streaming）。
-        <ConversationAgentBlock label={senderLabel} surfaces={senderSurfaces} className="gap-2">
+        // 多用户（2026-12-11 specs/multi-user.md §6.2）：他人用户消息复用本容器——
+        // 人形图标与 agent Bot 区分，无组色（用户无任务组）。
+        <ConversationAgentBlock
+          label={isOtherUser ? otherUserLabel : senderLabel}
+          icon={isOtherUser ? <UserRoundIcon aria-hidden="true" className="size-3" /> : undefined}
+          surfaces={isOtherUser ? undefined : senderSurfaces}
+          className="gap-2"
+        >
           {botGroupSourceNode}
           {attachmentAreaNode}
           {hasBubble ? (
@@ -1538,7 +1581,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
         <div
           className={cn(
             "mt-1 text-ui-sm text-foreground-subtlest",
-            fromOtherAgent ? "text-left" : "text-right",
+            fromOtherParty ? "text-left" : "text-right",
           )}
           data-v4-user-input-source="genUi"
         >
@@ -1551,7 +1594,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
           data-v4-user-input-source={row.source.pluginId}
           className={cn(
             "mt-1 text-ui-sm text-foreground-subtlest",
-            fromOtherAgent ? "text-left" : "text-right",
+            fromOtherParty ? "text-left" : "text-right",
           )}
         >
           {intl.formatMessage(
@@ -1565,7 +1608,7 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
           data-v4-user-input-status="true"
           className={cn(
             "mt-1 text-ui-sm text-foreground-subtlest",
-            fromOtherAgent ? "text-left" : "text-right",
+            fromOtherParty ? "text-left" : "text-right",
           )}
           aria-live="polite"
         >

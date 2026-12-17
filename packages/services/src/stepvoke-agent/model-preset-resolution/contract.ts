@@ -25,6 +25,7 @@ import {
   type ModelPreset,
   type ModelPresetCategory,
   type ModelSelection,
+  type WorkerRegistry,
 } from "@stepvoke/shared";
 import { resolveWorkspaceSubagentRoot } from "../../subagents/subagentStorage.js";
 
@@ -52,6 +53,60 @@ export async function readWorkerRosterModelFacts(
   workspacePath: string,
   workerId: string,
 ): Promise<WorkerRosterModelFacts | undefined> {
+  const entry = await readWorkerRosterEntry(workspacePath, workerId);
+  if (!entry) return undefined;
+  return {
+    ...(entry.modelSelection ? { explicitModelSelection: entry.modelSelection } : {}),
+    ...(entry.modelCategory ? { modelCategory: entry.modelCategory } : {}),
+  };
+}
+
+/**
+ * 读单个 worker 的名册产权（ownerId，specs/partner-agents.md §4「创建即归属」）：
+ * 分管联系人执法（agentContactDispatch resolvePartnerWorkerContact）的「名册自有」
+ * 豁免数据面。任何异常（含 ENOENT/损坏）返回 undefined，按无归属处理（不豁免）。
+ */
+export async function readWorkerRosterOwnerId(
+  workspacePath: string,
+  workerId: string,
+): Promise<string | undefined> {
+  const entry = await readWorkerRosterEntry(workspacePath, workerId);
+  return entry?.ownerId;
+}
+
+/**
+ * 读全量名册产权清单（2026-12-16 名单裁剪，specs/partner-agents.md §5）：成员名册可见集
+ * 「勾选集 ∪ 名册自有」的并集数据面（partnerRosterScope 反向请求的 host 执行器消费）。
+ * 任何异常（含 ENOENT/损坏）返回空数组（按无名册处理，只剩勾选集）。
+ */
+export async function readWorkerRosterOwnerIds(
+  workspacePath: string,
+): Promise<Array<{ id: string; ownerId?: string }>> {
+  const registryPath = join(resolveWorkspaceSubagentRoot(workspacePath), "workers.json");
+  let raw: string;
+  try {
+    raw = await readFile(registryPath, "utf8");
+  } catch {
+    return [];
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  const parsed = workerRegistrySchema.safeParse(json);
+  if (!parsed.success) return [];
+  return parsed.data.workers.map((worker) => ({
+    id: worker.id,
+    ...(worker.ownerId ? { ownerId: worker.ownerId } : {}),
+  }));
+}
+
+async function readWorkerRosterEntry(
+  workspacePath: string,
+  workerId: string,
+): Promise<WorkerRosterRegistryEntry | undefined> {
   const registryPath = join(resolveWorkspaceSubagentRoot(workspacePath), "workers.json");
   let raw: string;
   try {
@@ -67,13 +122,10 @@ export async function readWorkerRosterModelFacts(
   }
   const parsed = workerRegistrySchema.safeParse(json);
   if (!parsed.success) return undefined;
-  const entry = parsed.data.workers.find((worker) => worker.id === workerId);
-  if (!entry) return undefined;
-  return {
-    ...(entry.modelSelection ? { explicitModelSelection: entry.modelSelection } : {}),
-    ...(entry.modelCategory ? { modelCategory: entry.modelCategory } : {}),
-  };
+  return parsed.data.workers.find((worker) => worker.id === workerId);
 }
+
+type WorkerRosterRegistryEntry = WorkerRegistry["workers"][number];
 
 /**
  * 宿主自动会话的模型方案缺省（spec §5 注入点 4）。settings 缺席/无方案返回 undefined；

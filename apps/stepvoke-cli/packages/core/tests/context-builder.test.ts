@@ -49,6 +49,10 @@ const REMOVED_AUTONOMY_PARAGRAPHS = [
 const EXPECTED_ACTION_CAUTION_PROMPT =
   "For actions that are hard to reverse or outward-facing, confirm first unless durably authorized or explicitly told to proceed without asking; approval in one context doesn't extend to the next. Sending content to an external service publishes it; it may be cached or indexed even if later deleted. Before deleting or overwriting, look at the target. Report outcomes faithfully: if tests fail, say so with the output; if a step was skipped, say that; when something is done and verified, state it plainly without hedging.";
 
+// 2026-12-17 用户反馈小优化：内部 id 不进用户可见输出（全身份共用条款）。
+const EXPECTED_INTERNAL_IDS_PROMPT =
+  "Internal ids (wkr-…, m-…, trg-…, session ids) are addressing plumbing, not user-facing information: in anything the user reads — replies, tables, lists, self-introductions — use display names only, and show an id only when the user explicitly asks for it or the id itself is the subject of the task.";
+
 // 环境、模型、日期只产出 section，由运行时宣告；其余来源读 meta user carrier。
 const RUNTIME_ANNOUNCED_SECTIONS = {
   environment: "env_info",
@@ -109,7 +113,8 @@ describe("ContextBuilder meta user context", () => {
     expect(stableBody).not.toContain("You are Stepvoke, an interactive agent");
     expect(stableBody).toContain("# Harness");
     const harnessBullets = stableBody.split("# Harness\n")[1]?.split("\n") ?? [];
-    expect(harnessBullets).toHaveLength(5);
+    // 5 条上游基线 + 批 4 的 userId 身份锚行（2026-12-14，specs/multi-user.md §5.4）。
+    expect(harnessBullets).toHaveLength(6);
     expect(harnessBullets.every((line) => line.startsWith(" - "))).toBe(true);
     expect(stableBody).not.toContain(EXPECTED_PRONOUNS_PROMPT);
     expect(stableBody).not.toContain("# Session-specific guidance");
@@ -131,7 +136,7 @@ describe("ContextBuilder meta user context", () => {
     expect(dynamicSystem.split(EXPECTED_PRONOUNS_PROMPT)).toHaveLength(2);
     const behavior = result.sections.find((section) => section.source === "dynamic_behavior");
     expect(behavior?.content).toBe(
-      `${DEFAULT_COMMUNICATION_PROMPT}\n\n${EXPECTED_PRONOUNS_PROMPT}\n\n${EXPECTED_ACTION_CAUTION_PROMPT}`,
+      `${DEFAULT_COMMUNICATION_PROMPT}\n\n${EXPECTED_PRONOUNS_PROMPT}\n\n${EXPECTED_ACTION_CAUTION_PROMPT}\n\n${EXPECTED_INTERNAL_IDS_PROMPT}`,
     );
     expect(dynamicSystem).not.toContain("# Communicating with the user");
     expect(dynamicSystem).not.toContain("Only write a code comment");

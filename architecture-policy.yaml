@@ -153,6 +153,7 @@ modules:
       - shared
       - ui
       - conversation-workspace-target
+      - multi-user-principal
       - web-remote-control-ui
       - remote-connection-flow
       - data-sync
@@ -442,6 +443,9 @@ modules:
       - shared
       - services
       - stepvoke-cli
+      # 批 4 状态锚（state-anchor.ts 归 worktree-env 模块）：manage-workers workersRoot
+      # 经 resolveProductStateAnchor 收口（specs/multi-user.md §8.3）。
+      - worktree-env
     publicEntrypoints:
       - packages/shared/src/worker-roster/index.ts
       - packages/shared/src/worker-roster/contract.ts
@@ -500,6 +504,9 @@ modules:
       - services
       - session
       - stepvoke-cli
+      # 批 4 状态锚（state-anchor.ts 归 worktree-env 模块）：manage-triggers 触发器根
+      # 经 resolveProductStateAnchor 收口（specs/multi-user.md §8.3）。
+      - worktree-env
     publicEntrypoints:
       - packages/shared/src/trigger-system/index.ts
       - packages/shared/src/trigger-system/contract.ts
@@ -669,6 +676,83 @@ modules:
       - apps/stepvoke-cli/packages/contracts/src/interfaces/project-env.port.ts
       - apps/stepvoke-cli/packages/contracts/src/tools/manage-project-env.ts
       - apps/stepvoke-cli/packages/core/src/tool/handlers/manage-project-env.ts
+    layers:
+      app: .
+    owner: agent
+  # agent-files：共享面文件登记表（2026-12-13，specs/partner-agents.md §6/§7）。跨包单模块：
+  # shared 协议词汇（rel_path 校验/类别归类唯一收口 + 条目与修改人 schema + 可见性并集
+  # 口径）、services 登记服务（登记/可见性读面/对账机械步骤，落 tasks-index.sqlite 0015
+  # 迁移 + modifiers 子表）与对账 scheduled 订阅播种、contracts/core 工具面
+  # （ManageAgentFiles 六动作 + AgentFilesRuntimePort 反向端口 + 文件写 hook 消费方）。
+  # 对账轮触发器引擎侧（system+scheduled 条目调度与到点投递）归 trigger-system 模块；
+  # 分管身份与路由（connection scope / v4 createSession）归 multi-user principal 链。
+  - id: agent-files
+    roots:
+      - packages/shared/src/agent-files
+      - packages/services/src/agent-files
+      - apps/stepvoke-cli/packages/contracts/src/tools/manage-agent-files.ts
+      - apps/stepvoke-cli/packages/contracts/src/interfaces/agent-files.port.ts
+      - apps/stepvoke-cli/packages/bootstrap/src/stepvoke-protocol/agent-files-port.ts
+      - apps/stepvoke-cli/packages/contracts/src/interfaces/partner-roster-scope.port.ts
+      - apps/stepvoke-cli/packages/bootstrap/src/stepvoke-protocol/partner-roster-scope-port.ts
+      - apps/stepvoke-cli/packages/core/src/tool/handlers/manage-agent-files.ts
+      - apps/stepvoke-cli/packages/core/src/tool/handlers/agent-files-hook.ts
+      - apps/stepvoke-cli/packages/core/src/subagent/partner-prompt.ts
+      - packages/ui/src/settings/LanRemoteControlPartnerSettings.tsx
+      - packages/ui/src/settings/LanRemoteControlPersonsCard.tsx
+      - packages/services/src/session/partnerSessionDirectory.ts
+      - packages/services/src/session/partnerSessionDirectoryContract.ts
+    managed: true
+    requires:
+      - shared
+      - services
+      - session
+      - task-groups
+      - stepvoke-cli
+      - ui
+      # 批 4 环境隔离（specs/multi-user.md §8.2）：用户代理目录 ensure 走成员环境解析
+      # （worktree-env 子路径 isSamePath 归档漂移判定 + 私有 worker 会话 cwd 数据面）。
+      - worktree-env
+    publicEntrypoints:
+      - packages/shared/src/agent-files/index.ts
+      - packages/services/src/agent-files/index.ts
+      - packages/services/src/agent-files/contract.ts
+      - packages/services/src/session/partnerSessionDirectoryContract.ts
+      - apps/stepvoke-cli/packages/contracts/src/interfaces/agent-files.port.ts
+      - apps/stepvoke-cli/packages/contracts/src/tools/manage-agent-files.ts
+      - apps/stepvoke-cli/packages/contracts/src/interfaces/partner-roster-scope.port.ts
+      - apps/stepvoke-cli/packages/core/src/tool/handlers/manage-agent-files.ts
+      - packages/ui/src/settings/LanRemoteControlPartnerSettings.tsx
+    layers:
+      app: .
+    owner: agent
+  # worktree-env：成员受管 worktree 环境（2026-12-15 批 4 设计定稿，specs/multi-user.md §8）。
+  # 跨包单模块：shared 布局/resolver/服务词表（目录与分支命名唯一收口、worktree→源仓库
+  # 严格映射——状态归属三分表「源仓库主目录」列的基座，禁止绕过 resolver 猜路径）、
+  # services 受管 worktree 服务（环境生命周期唯一执行者：ensure/remove/list/resolve，
+  # git 全走参数数组）。CLI 侧消费并入本模块（bootstrap worktree-state 状态目录解析、
+  # core state-anchor 产品状态锚收口、v4 worktree 命令组〔能力探测/驻留卸载〕）。
+  - id: worktree-env
+    roots:
+      - packages/shared/src/worktree-env
+      - packages/services/src/worktree-env
+      - apps/stepvoke-cli/packages/bootstrap/src/app/worktree-state.ts
+      - apps/stepvoke-cli/packages/core/src/runtime/helpers/state-anchor.ts
+      - apps/stepvoke-cli/packages/bootstrap/src/stepvoke-protocol-v4/commands/handlers/worktree.ts
+    managed: true
+    requires:
+      - shared
+      - services
+      - stepvoke-cli
+    publicEntrypoints:
+      - packages/shared/src/worktree-env/index.ts
+      - packages/shared/src/worktree-env/contract.ts
+      - packages/services/src/worktree-env/index.ts
+      - packages/services/src/worktree-env/contract.ts
+      - packages/services/src/worktree-env/serviceContract.ts
+      - apps/stepvoke-cli/packages/bootstrap/src/app/worktree-state.ts
+      - apps/stepvoke-cli/packages/core/src/runtime/helpers/state-anchor.ts
+      - apps/stepvoke-cli/packages/bootstrap/src/stepvoke-protocol-v4/commands/handlers/worktree.ts
     layers:
       app: .
     owner: agent
@@ -982,6 +1066,18 @@ modules:
     publicEntrypoints:
       - packages/desktop/src/host/topic-resource-relay/contract.ts
       - packages/desktop/src/host/windowTopicResourceRelay.ts
+    layers: { adapters: . }
+    owner: desktop
+  # member-project-access-scoping：成员项目访问控制（2026-12-12，specs/multi-user.md §5.6）——
+  # 按 PersonPrincipal.allowedProjectIds 包装 web-remote attachment 的 Project/TaskGroups 通道。
+  - id: member-project-access-scoping
+    roots:
+      - packages/desktop/src/host/member-project-access
+      - packages/desktop/test/memberProjectAccessScoping.test.ts
+    managed: true
+    requires: [ services, shared ]
+    publicEntrypoints:
+      - packages/desktop/src/host/member-project-access/contract.ts
     layers: { adapters: . }
     owner: desktop
   - id: channel-reply-tool
@@ -1467,6 +1563,22 @@ modules:
     layers:
       adapters: .
     owner: remote
+  # multi-user-principal：由 architecture:adopt 登记
+  - id: multi-user-principal
+    roots:
+      - packages/shared/src/principal
+      - packages/ui/src/principal
+    managed: true
+    requires:
+      - shared
+    publicEntrypoints:
+      - packages/shared/src/principal/index.ts
+      - packages/shared/src/principal/contract.ts
+      # UI 侧 hook 入口（v4 会话气泡判定 / 侧栏成员过滤消费；2026-12-13 会话过滤起为
+      # project-sidebar 公开依赖——此前 v4 深引用属存量待整理面）。
+      - packages/ui/src/principal/PrincipalContext.tsx
+    layers:
+      app: .
 
 global:
   # 临时时间戳（2026-09-10）：unmanaged-new-file 只约束此日期之后首次入库的文件。
@@ -1572,6 +1684,10 @@ exceptions:
     rule: unmanaged-new-file
     paths: [ packages/ui/src/settings/LanRemoteControlSettingsSection.tsx ]
     reason: LAN 局域网远控设置分区组件（正身 docs/web-remote-control/lan-remote-control.md §1.1）只编排 useSettings 的共享设置读写、platform.getLanRemoteControlStatus 状态轮询与既有设置页 UI 原语；服务器状态唯一事实源在 desktop main 的 lanRemoteControl 模块，本组件不新增平行状态，接管整个 ui 目录不在本次范围内。
+  - id: v4-session-ownership-gate-new-file
+    rule: unmanaged-new-file
+    paths: [ packages/ui/src/v4/useSessionOwnershipGate.ts ]
+    reason: 会话按用户隔离的输入门 hook（2026-12-15 批 4，specs/multi-user.md §3.3/§12.17）只读两个既有事实源（sessions-index partner 身份 + 任务查询缓存 partnerPersonId 章）做布尔派生，不新增平行状态；权威执法在 services 连接门面 resolveSendTarget，接管整个 ui/src/v4 目录不在本次范围内。
   - id: settings-trigger-python-runtime-status-hook-new-file
     rule: unmanaged-new-file
     paths: [ packages/ui/src/settings/useTriggerPythonRuntimeStatus.ts ]

@@ -36,8 +36,10 @@ import {
   isHighspeedProviderId,
   isMainAgentGroupId,
   isRemoteWorkspaceIdentity,
+  isWorkerGroupId,
   STEPVOKE_AGENT_PROVIDER,
   workerGroupId,
+  workerIdFromWorkerGroupId,
 } from "@stepvoke/shared";
 import { TID_CHAT_EMPTY, TID_V4_SESSION_PANE, testId } from "@stepvoke/shared/test-ids";
 import type {
@@ -83,6 +85,7 @@ import { useCodingPlanBillingDiscountFromService } from "@/CodingPlanBillingDisc
 import { toast } from "@/components/ui/toast.js";
 import { cn } from "@/components/lib/utils.js";
 import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import { DEFAULT_CODE_PREVIEW_SETTINGS } from "@/lib/codePreviewSettings.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
 import type { OpenAutomationsMain } from "@/lib/taskNavigationHistory.js";
@@ -771,6 +774,9 @@ export function SessionPane({
     stepvokeTaskService,
   } = useServices();
   const { intl, locale } = useStepvokeIntl();
+  // 当前人类主体（specs/multi-user.md §3.3/§8.2 路径 B 入口）：成员草稿预热关闭
+  // （2026-12-14 回归十），首发走一步式 createSession（见 dispatchSendTextAfterConfig）。
+  const principal = usePrincipal();
   const slashCommands = useSlashCommands(workspacePath, workspaceIdentity);
   const baseWorkspaceServices = useBaseWorkspaceServices();
   const composerClientNamespace = useComposerClientNamespace();
@@ -4020,6 +4026,52 @@ export function SessionPane({
           return;
         }
       }
+      // 成员一步式首发（2026-12-15，specs/multi-user.md §3.3/§8.2 路径 B 入口）：成员
+      // 草稿预热关闭（2026-12-14 回归十——预热换代清理会误删路由复用出的成员真实会话），
+      // waitForDraftSession 对成员恒不可用。成员首发 = 直接 createSession 随带 firstInput
+      //（host 连接门面消费）：无 worker 目标 → partnerResolution 路由复用进本人用户代理；
+      // worker 分组草稿（draftTaskGroupId = stepvoke-worker-<id>）随带 targetWorkerId →
+      // ensureMemberWorkerSession 恒新建成员私有会话（cwd=成员环境，创建即归属章 + 激活章
+      // + workerId；2026-12-16 用户裁决「成员跟机主行为一致」——同人同 worker 可并存多个）。
+      if (sessionId === null && principal.role === "member" && !draftSlashCommand) {
+        const targetWorkerId =
+          taskGroupIdAtSend && isWorkerGroupId(taskGroupIdAtSend)
+            ? workerIdFromWorkerGroupId(taskGroupIdAtSend)
+            : undefined;
+        const ack = await dispatchSubmissionCommand(
+          "createSession",
+          {
+            workspaceId: workspaceKey,
+            firstInput: {
+              text,
+              ...submission,
+              ...(readyAttachments.length > 0 ? { attachments: readyAttachments } : {}),
+            },
+            ...(targetWorkerId ? { targetWorkerId } : {}),
+          },
+          null,
+          undefined,
+          undefined,
+          options?.telemetrySeed,
+        );
+        if (ack.reasonCode === "guard.heldQueueConfirmationStale") {
+          return "confirmationRequired" as const;
+        }
+        if (ack.status !== "accepted") {
+          throw new Error(ack.reasonCode ?? "createSession 被拒绝");
+        }
+        const createdSessionId =
+          ack.result?.type === "createSession" ? ack.result.sessionId : null;
+        if (createdSessionId) {
+          await handleDraftSessionCreated(
+            createdSessionId,
+            createSourceAtSend,
+            ack.commandId,
+            taskGroupIdAtSend,
+          );
+        }
+        return "sent" as const;
+      }
       // Bug 根因：首发曾把 binding=null 当成无预热，绕过 owner 再建一个会话。
       // 文本、附件/context 和 goal 都等待同一创建任务，创建失败或换代直接保留草稿。
       const draftBinding = sessionId === null ? await waitForDraftSession() : null;
@@ -4147,6 +4199,7 @@ export function SessionPane({
       prepareHighspeedTurnFrom,
       resolveInitialDraftConfig,
       createSubmissionFromComposer,
+      principal,
       sessionId,
       settleCurrentQueueInputs,
       waitForDraftSession,

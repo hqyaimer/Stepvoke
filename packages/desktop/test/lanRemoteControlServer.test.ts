@@ -304,3 +304,72 @@ describe("lanRemoteControlServer", () => {
     expect(pairingCodesMatch("abc", "abcd")).toBe(false);
   });
 });
+
+// 多用户按人鉴权（2026-12-11 批 2，specs/multi-user.md §5）：凭据即身份——机主配对码 →
+// owner、成员专属 token → 该成员（disabled/未知 401）；连接主体按 device_sid 反查供盖印链。
+describe("lanRemoteControlServer 按人鉴权", () => {
+  const members = new Map<string, { personId: string; role: "owner" | "member"; displayName?: string }>();
+  let server: ReturnType<typeof createLanRemoteControlServer>;
+  let port: number;
+  let staticRoot: string;
+
+  beforeAll(async () => {
+    staticRoot = makeStaticRoot();
+    members.set("member-token-1", {
+      personId: "m-1234abcd",
+      role: "member",
+      displayName: "测试成员",
+    });
+    server = createLanRemoteControlServer({
+      preferredPort: 0,
+      staticRoot,
+      getPairingCode: async () => "pair-code-owner",
+      resolveMemberPrincipal: async (credential) => members.get(credential),
+      logger,
+    });
+    port = (await server.start()).port;
+  });
+  afterAll(async () => {
+    await server.stop();
+    rmSync(staticRoot, { recursive: true, force: true });
+  });
+
+  it("机主配对码 → owner；成员 token → 该成员；均按 device_sid 可反查", async () => {
+    const ownerToken = (await issueToken(port, { role: "terminal" }, "pair-code-owner"))
+      .data!.token!;
+    const owner = await connectWs(port, ownerToken, { role: "terminal" });
+    owner.send({ type: "auth_init", device_sid: "lan-owner000000", client_ts: 1 });
+    expect((await owner.next()).type).toBe("auth_ack");
+    expect(server.getTerminalPrincipal("lan-owner000000")).toEqual({
+      personId: "owner",
+      role: "owner",
+    });
+    await owner.close();
+
+    const memberToken = (await issueToken(port, { role: "terminal" }, "member-token-1"))
+      .data!.token!;
+    const member = await connectWs(port, memberToken, { role: "terminal" });
+    member.send({ type: "auth_init", device_sid: "lan-member111111", client_ts: 1 });
+    expect((await member.next()).type).toBe("auth_ack");
+    expect(server.getTerminalPrincipal("lan-member111111")).toEqual({
+      personId: "m-1234abcd",
+      role: "member",
+      displayName: "测试成员",
+    });
+    await member.close();
+  });
+
+  it("未知成员凭据 → 401（不给 token）；disabled 拒绝在成员存储侧（skip disabled）", async () => {
+    for (const credential of ["unknown-credential", "disabled-token-placeholder"]) {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/remote/token`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${credential}`,
+        },
+        body: JSON.stringify({ role: "terminal" }),
+      });
+      expect(response.status).toBe(401);
+    }
+  });
+});

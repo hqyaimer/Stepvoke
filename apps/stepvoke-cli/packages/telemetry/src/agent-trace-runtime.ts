@@ -240,6 +240,10 @@ export class AgentExecutionTelemetryRuntime
             ...executionProjection(parent?.correlation, { includeActor: true }),
             "stepvoke.execution.tool_call_id": safeId(input.toolCallId),
             "stepvoke.tool_execution.tool_name": toolName,
+            // 多用户审计（specs/multi-user.md §7）：发起人人类身份，匿名输入缺席。
+            ...(input.requesterUserId
+              ? { "stepvoke.tool_execution.requester_user_id": safeId(input.requesterUserId) }
+              : {}),
             ...toolCompatibilityAttributes({
               toolCallId: input.toolCallId,
               toolName: input.registeredToolName,

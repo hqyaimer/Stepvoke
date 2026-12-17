@@ -222,7 +222,12 @@ export default defineConfig(({ command, mode }) => {
       },
       dedupe: ["react", "react-dom", "lucide-react"],
     },
-    server: { port: 5174, strictPort: true },
+    server: {
+      // dev 端口可用 STEPVOKE_DEV_VITE_PORT 覆盖：Windows 会把动态端口段划入排除范围
+      // （EACCES，listen 报权限拒绝），且排除段随重启漂移——5174 已实测中招（2026-12-13）。
+      port: Number(process.env.STEPVOKE_DEV_VITE_PORT) || 5174,
+      strictPort: true,
+    },
     define: {
       __STEPVOKE_VERSION__: JSON.stringify(buildMetadata.appVersion),
       __STEPVOKE_MIN_COMPATIBLE_VERSION__: JSON.stringify(buildMetadata.minCompatibleVersion),

@@ -21,6 +21,7 @@ import {
   type ExitPlanModeOutput,
   type ToolPermissionSpec,
 } from "@stepvoke/contracts";
+import { resolveProductStateAnchor } from "../../runtime/helpers/state-anchor.js";
 import type { ToolEntry, ToolExecutionContext, ToolHandler } from "../types.js";
 import { writeApprovedPlanFile } from "../../runtime/helpers/plan-file-continuity.js";
 import {
@@ -225,7 +226,7 @@ async function persistApprovedPlanFileBeforeExitPlanMode(input: {
       plan: input.plan,
       sessionId: context.sessionId,
       traceContext: createPlanModeToolTraceContext(context),
-      workspaceRoot: context.workspaceRoot,
+      workspaceRoot: resolveProductStateAnchor(context, context.workspaceRoot),
     });
   } catch (error) {
     if (isPlanFilePersistenceCancellation(error, context.abortSignal)) {

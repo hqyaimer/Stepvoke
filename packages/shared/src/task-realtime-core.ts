@@ -90,6 +90,31 @@ export function resolveWorkspaceKey(params: {
 }): string {
   return params.workspaceIdentity?.trim() || params.workspacePath;
 }
+
+/**
+ * wire workspace ref 的路由键解析（2026-12-16 真机回归，specs/multi-user.md §12.18）：
+ * 优先取显式 `workspaceKey`，回落 identity||path 旧推导。wire 契约里 workspaceKey 恒为
+ * Host 归属身份（两处 buildWorkspaceRef 都按 identity||path 派生），而 workspacePath 是
+ * 执行位置——受管 worktree 执行 ref（冷恢复把 workspacePath 换成持久化 cwd=成员环境路径、
+ * workspaceKey 保持项目主目录，specs/multi-user.md §8.2 执行面 I2）依赖此优先级：主机路由
+ * 若按 workspacePath 推导，worktree 路径在路由表查不到归属 → -32602「Request workspace is
+ * not owned by this CLI」，会话冷恢复 / runtime 偏好 / 权限应答等 host-bound 请求全链被拒
+ * （guard.runtimeInitializationFailed 的根因）。
+ */
+export function resolveWorkspaceRoutingKey(ref: {
+  workspaceKey?: unknown;
+  workspaceIdentity?: unknown;
+  workspacePath?: unknown;
+}): string | undefined {
+  if (typeof ref.workspaceKey === "string" && ref.workspaceKey.trim()) return ref.workspaceKey;
+  if (typeof ref.workspacePath === "string") {
+    return (
+      (typeof ref.workspaceIdentity === "string" && ref.workspaceIdentity.trim()) ||
+      ref.workspacePath
+    );
+  }
+  return undefined;
+}
 export const taskRealtimeReasonSchema = z.enum([
   "task_created",
   "user_message_saved",

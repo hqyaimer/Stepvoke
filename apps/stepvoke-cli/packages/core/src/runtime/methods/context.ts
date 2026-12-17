@@ -29,6 +29,7 @@ import {
   setReadFileStateEntry,
 } from "../../tool/read-file-state.js";
 import { resolveEnabledProjectMemoryRoot } from "../helpers/project-memory.js";
+import { resolveProductStateAnchor } from "../helpers/state-anchor.js";
 import { shouldUseMidConversationSystem } from "../helpers/runtime-provider-request-messages.js";
 import {
   pythonRuntimeStateSchema,
@@ -37,6 +38,7 @@ import {
 import { buildContextHistoryEntries } from "./context-history-entries.js";
 import { resolveRuntimeEmbeddedSearchEnabled } from "./embedded-search-branch.js";
 import { composeWorkerAgentPrompt } from "../../subagent/worker-prompt.js";
+import { composePartnerAgentPrompt, resolvePartnerPromptInput } from "../../subagent/partner-prompt.js";
 import { getContextSourceShellDisplayName } from "./session-shell-environment.js";
 import {
   ensureGenUiOutputDirectory,
@@ -86,17 +88,28 @@ export async function ensureContextInitialized(
   // 的 bullet 需要它），一次性 subagent 不注入。
   this.scriptRuntimeHint = this.config.subagentContext
     ? undefined
-    : await resolveScriptRuntimeHint(this, snapshot.projectRoot ?? snapshot.workingDirectory);
+    : await resolveScriptRuntimeHint(this, resolveProductStateAnchor(this, snapshot.projectRoot ?? snapshot.workingDirectory));
   // 注入分流（2026-11-20 worker 会话模型同构化，docs/worker-session-model.md §3）：
   // master 会话读 master agents.md；worker 会话按身份从名册解析 profile 并拼接 worker
   // 注入段（define.md → agents.md → 预定义段）；一次性 subagent（subagentContext）两者
   // 皆不注入。随快照缓存一次，会话级 sticky，压缩后仍在。
+  // 分管合伙人分支（2026-12-13，specs/partner-agents.md §3）：域层 + 用户层由
+  // partner-prompt.ts 拼接（域清单按名册 ownerId 过滤，用户层按 userPromptPath 读盘）；
+  // 管理通用层走 collaboration section 的 partner 变体（builder 分流）。
   if (this.config.workerIdentity) {
     this.masterInstructions = undefined;
+    this.partnerInstructions = undefined;
     this.workerInstructions = resolveWorkerInstructions(
       this,
-      snapshot.projectRoot ?? snapshot.workingDirectory,
+      resolveProductStateAnchor(this, snapshot.projectRoot ?? snapshot.workingDirectory),
       this.scriptRuntimeHint,
+    );
+  } else if (this.config.partnerIdentity && !this.config.subagentContext) {
+    this.masterInstructions = undefined;
+    this.workerInstructions = undefined;
+    this.partnerInstructions = await resolvePartnerInstructions(
+      this,
+      resolveProductStateAnchor(this, snapshot.projectRoot ?? snapshot.workingDirectory),
     );
   } else {
     // 主智能体个人规则（2026-11-19 /init 裁决，docs/init-flow.md §4）：随快照读盘缓存一次，
@@ -105,8 +118,9 @@ export async function ensureContextInitialized(
     // 写法（可能是嵌套子目录），/init 把文件写在项目根。
     this.masterInstructions = this.config.subagentContext
       ? undefined
-      : await loadMasterInstructions(this, snapshot.projectRoot ?? snapshot.workingDirectory);
+      : await loadMasterInstructions(this, resolveProductStateAnchor(this, snapshot.projectRoot ?? snapshot.workingDirectory));
     this.workerInstructions = undefined;
+    this.partnerInstructions = undefined;
   }
   this.sessionStartGitPrefetch = true;
   this.startMcpStartup(traceContext);
@@ -188,6 +202,50 @@ function resolveWorkerInstructions(
 }
 
 /**
+ * 分管注入段解析（2026-12-13，specs/partner-agents.md §3 域层 + 用户层）：按
+ * config.partnerIdentity 拼接 partner-prompt.ts（可访问集语义 + 用户层 =
+ * userPromptPath 读盘，失败降级不注入用户层并留 warn——与 worker 名册缺项降级同纪律）。
+ * 管理通用层不在此（collaboration section 的 partner 变体，builder 分流）。
+ * 域 worker 清单裁剪已随 2026-12-17「名册改工具获取 + 去产权」改判退役——名册不注入
+ * 上下文，可访问集以 ManageWorkers list 动作现查为唯一读取面（partner-prompt.ts 头注）。
+ */
+async function resolvePartnerInstructions(
+  runtime: AgentRuntimeInternal,
+  projectRoot: string,
+): Promise<{ personId: string; content: string } | undefined> {
+  const identity = runtime.config.partnerIdentity;
+  if (!identity) return undefined;
+  const { userPromptContent } = await resolvePartnerPromptInput({
+    identity,
+    projectRoot,
+    readFile: async (absolutePath) => {
+      if (!runtime.fileSystemPort) return null;
+      try {
+        const read = await runtime.fileSystemPort.readTextFile({ path: absolutePath });
+        return read.content;
+      } catch {
+        return null;
+      }
+    },
+  });
+  if (identity.userPromptPath?.trim() && !userPromptContent) {
+    runtime.logger?.warn("Partner user-prompt file unavailable for partner session", {
+      event: "context.partner_instructions.user_prompt_missing",
+      module: "core.runtime",
+      personId: identity.personId,
+      userPromptPath: identity.userPromptPath,
+    });
+  }
+  return {
+    personId: identity.personId,
+    content: composePartnerAgentPrompt({
+      identity,
+      ...(userPromptContent ? { userPromptContent } : {}),
+    }),
+  };
+}
+
+/**
  * 脚本触发器运行时提示（2026-11-22 python 主 + node 备选）：读引擎可用性状态文件
  * `<projectRoot>/.stepvoke/triggers/state/python-runtime.json` 投影为 "python"|"node"。
  * available → "python"（提示词只暴露 python 协议）；unavailable/probing/缺失/损坏 →
@@ -260,6 +318,10 @@ export function createContextBuilderFromSnapshot(
     userInstructions: snapshot.userInstructions,
     masterInstructions: this.masterInstructions,
     workerInstructions: this.workerInstructions,
+    ...(this.partnerInstructions
+      ? { partnerInstructions: this.partnerInstructions }
+      : {}),
+    ...(this.config.partnerIdentity ? { partnerIdentity: this.config.partnerIdentity } : {}),
     projectContext: snapshot.projectContext,
     memoryIndexContent: options.memoryIndexContent,
     memoryRoot,
@@ -327,7 +389,10 @@ export async function loadProjectMemoryRoot(
   this: AgentRuntimeInternal,
   traceContext: TraceContext,
 ): Promise<string | undefined> {
-  const memoryRoot = resolveEnabledProjectMemoryRoot(this.config, this.workspaceRoot);
+  const memoryRoot = resolveEnabledProjectMemoryRoot(
+    this.config,
+    resolveProductStateAnchor(this, this.workspaceRoot),
+  );
   if (!memoryRoot) {
     this.logMemorySkipped(traceContext, "disabled_or_excluded", {
       taskType: this.config.taskType,

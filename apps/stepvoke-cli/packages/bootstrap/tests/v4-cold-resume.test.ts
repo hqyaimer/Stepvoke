@@ -1020,6 +1020,10 @@ function createColdFakeApp(
     },
     runtime: {
       beginShutdown: () => undefined,
+      // 分管/worker 身份恢复链（2026-12-15 批 4）在 createRecord 读取最终身份；fake app
+      // 无身份 → 双 undefined（workerIdentity 缺席 + partnerIdentity 分支跳过）。
+      getWorkerIdentity: () => undefined,
+      getPartnerIdentity: () => undefined,
       // TTL pool 在 resident 未超水位时也要读取权威 idle facts；冷恢复 fake 必须和
       // 生产 runtime 一样显式声明没有前台或后台工作，不能再依赖旧容量分支短路。
       hasActiveOrQueuedTurnWork: () => false,

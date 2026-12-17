@@ -53,6 +53,28 @@ import {
   ProjectEnvRepo,
   ProjectEnvService,
 } from "#src/project-env/index.js";
+// 共享面文件登记表服务（2026-12-13，specs/partner-agents.md §6）：中央库 agent_files +
+// modifiers 子表；登记/可见性/对账机械步骤；对账 scheduled 订阅播种（§7）。
+import {
+  IAgentFilesService,
+  AgentFilesRepo,
+  AgentFilesService,
+  buildReconcileWakeupPrompt,
+  syncAgentReconcileSubscriptions,
+} from "#src/agent-files/index.js";
+// 成员用户代理目录服务（2026-12-13 二轮修订，specs/partner-agents.md §5）：预建/激活/
+// 复用查询/参与台账（描述符在 contract 文件——UI 可达面；工厂在此实现文件，node 侧）。
+import { IPartnerSessionDirectoryService } from "./session/partnerSessionDirectoryContract.js";
+import { createPartnerSessionDirectoryService } from "./session/partnerSessionDirectory.js";
+// 受管 worktree 环境服务（2026-12-15 批 4，specs/multi-user.md §8）：成员环境生命周期
+// 唯一执行者（描述符同款分文件纪律）。
+import { IWorktreeEnvService } from "./worktree-env/serviceContract.js";
+import { createWorktreeEnvService, createWorktreeRepo } from "./worktree-env/index.js";
+// worktreeCwd 能力探测信封（2026-12-15 批 4）：host 主动命令共用构造器。
+// **根入口不导出本模块**（stepvokeV4HostCommand 顶层 node:crypto，渲染进程不可达）；
+// node 侧消费方（desktop host 等）经本入口再导出取用。
+import { createHostCommandEnvelope } from "./stepvoke-agent/stepvokeV4HostCommand.js";
+export { createHostCommandEnvelope };
 import { IGenUiService } from "./gen-ui/contract.js";
 import { createGenUiService } from "./gen-ui/node.js";
 // import { channelReplyHostRequestSchema, channelReplyResultSchema } from "@stepvoke/shared";
@@ -75,6 +97,8 @@ import {
 } from "./onboarding/localUsageEvidence.js";
 import {
   buildLocalMediaPreviewUrl,
+  isAgentFileWriterIdentity,
+  LAN_MEMBER_VISIBLE_AGENT_MASTER,
   type DynamicWorkflowMode,
   type ProviderProvisioningSourceTrigger,
   stepvokeProtocolMethods,
@@ -468,7 +492,7 @@ import {
 import { createOnboardingRecordService } from "./onboarding/onboardingRecordService.js";
 import { createLegacyTeamOrganizationResolver } from "./model-provider/legacyTeamOrganizationResolver.js";
 import { createObservableSettingService } from "./setting/observableSettingService.js";
-import { resolveActiveModelPreset } from "./stepvoke-agent/model-preset-resolution/contract.js";
+import { resolveActiveModelPreset, readWorkerRosterOwnerId, readWorkerRosterOwnerIds } from "./stepvoke-agent/model-preset-resolution/contract.js";
 import { resolvePresetSlot } from "@stepvoke/shared";
 import { createCredentialService } from "./credential/credentialService.js";
 import { createBroadcastService } from "./broadcast/broadcastService.js";
@@ -2278,6 +2302,11 @@ export function createLocalServices(options: {
     purgeProjectEnv: async (projectId) => {
       await projectEnvService.deleteAllForProject(projectId);
     },
+    // 登记表清桶（2026-12-13，specs/partner-agents.md §6）：agentFilesService 在下方
+    // 创建；闭包只在彻底删除数据命令执行时取用（同款 purge 挂钩）。
+    purgeAgentFiles: async (projectId) => {
+      await agentFilesService.deleteAllForProject(projectId);
+    },
     // stepvokeAgentService 在下方创建；端口只在命令执行时取用它。
     data: {
       repository: () => taskIndexRepo.getProjectDataRepository(),
@@ -2364,6 +2393,30 @@ export function createLocalServices(options: {
       void broadcastService
         .send({ channel: "state:triggers", payload: { type: "project-env-changed" } })
         .catch(() => undefined);
+    },
+  });
+  // ---------------------------------------------------------------------------
+  // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6/§7）：中央库 agent_files
+  // （0015 迁移）+ modifiers 子表；登记 hook / ManageAgentFiles / 对账机械步骤经本服务面。
+  // 寻址统一 workspacePath，workspace→projectId 映射与 project-env 同源。登记表只在
+  // 合伙制项目有写入面（启用回填随首个分管配置；单 master 项目零写入零变化）。
+  // ---------------------------------------------------------------------------
+  const agentFilesLogger = createServiceLogger("agent-files");
+  const agentFilesRepo = new AgentFilesRepo();
+  const agentFilesService = new AgentFilesService({
+    repo: agentFilesRepo,
+    resolveProjectId: async (workspacePath) => {
+      const hostId = options?.projectStorageHostId ?? "local";
+      const tree = await projectService.readTree({ hostId, includeDeleted: false });
+      const project = tree.projects.find(
+        (candidate) =>
+          candidate.deleted !== true &&
+          candidate.roots.some((root) => root.rootPath === workspacePath),
+      );
+      return project?.id;
+    },
+    log: (message) => {
+      void agentFilesLogger.info(message);
     },
   });
   // python 供给日志独立 scope（下载/venv/pip 进度可追踪，不与引擎轮询日志混流）。
@@ -2481,6 +2534,61 @@ export function createLocalServices(options: {
     // 呈「不可用」，诚实暴露而非静默注入空值。
     resolveProjectEnv: async (workspacePath, envKeys) =>
       projectEnvService.resolveEnv({ workspacePath, envKeys }),
+    // system 型到点投递正文（2026-12-13 对账轮，specs/partner-agents.md §7）：master 视角
+    // 跑对账机械步骤（水位 diff + 自愈扫描已应用），有料才渲染唤醒正文（无 diff 静默跳过
+    // ——对账是定期消除盲区，不是例行播报）；水位推进归 master 消费后 mark_reconciled。
+    systemScheduleFire: async ({ workspacePath }) => {
+      const report = await agentFilesService.buildReconcileReport({
+        workspacePath,
+        actor: { personId: "owner", writer: "master" },
+      });
+      return buildReconcileWakeupPrompt({ workspacePath, report });
+    },
+  });
+  // 对账 scheduled 订阅播种（specs/partner-agents.md §7）：启动一次 + 成员/白名单/周期
+  // 设置变更时重播种（onDidUpdate 桥——幂等比对让周期改动即时生效）。settingService 缺席
+  // （测试形态）跳过播种（诚实缺席：无配置源即无合伙制项目判定面）。
+  const syncAgentReconcileSubscriptionsSafe = (): Promise<void> =>
+    syncAgentReconcileSubscriptions({
+      getSettings: async () => {
+        const settings = await settingService.get();
+        return {
+          lanRemoteControlPersons: settings.lanRemoteControlPersons,
+          lanRemoteControlPersonProjectAccess: settings.lanRemoteControlPersonProjectAccess,
+          agentReconcileSchedules: settings.agentReconcileSchedules,
+        };
+      },
+      listWorkspaces: async () => {
+        const hostId = options?.projectStorageHostId ?? "local";
+        const tree = await projectService.readTree({ hostId, includeDeleted: false });
+        return tree.projects
+          .filter((project) => project.deleted !== true)
+          .flatMap((project) => {
+            const root = project.roots.find((candidate) => candidate.isPrimary) ?? project.roots[0];
+            return root ? [{ workspacePath: root.rootPath, projectId: project.id }] : [];
+          });
+      },
+      ensureSystemSubscription: (params) => triggerEngineService.ensureSystemSubscription(params),
+      backfillWorkspace: async (workspacePath) => {
+        await agentFilesService.backfillWorkspace({
+          workspacePath,
+          actor: { personId: "owner", writer: "master" },
+        });
+      },
+      log: (message) => {
+        void agentFilesLogger.info(message);
+      },
+    }).catch(() => undefined);
+  void syncAgentReconcileSubscriptionsSafe();
+  settingService.onDidUpdate((event) => {
+    const keys = event.keys as string[];
+    if (
+      keys.includes("lanRemoteControlPersons") ||
+      keys.includes("lanRemoteControlPersonProjectAccess") ||
+      keys.includes("agentReconcileSchedules")
+    ) {
+      void syncAgentReconcileSubscriptionsSafe();
+    }
   });
   // 需求/审批/反馈面板服务（2026-11-24 MVP）：条目与串行唤醒队列落 tasks-index.sqlite
   // （0008 迁移）；系统特权订阅经触发器引擎幂等播种；唤醒投递端口由 desktop host 装配
@@ -2549,6 +2657,7 @@ export function createLocalServices(options: {
         projectId: target.projectId,
         creationCommand: target.creationCommand,
         additionalDirectories: target.additionalDirectories,
+        worktreeRoot: target.worktreeRoot,
       });
       return { sessionId: prepared.taskId, additionalDirectories: prepared.additionalDirectories };
     },
@@ -2603,6 +2712,82 @@ export function createLocalServices(options: {
           );
           return project?.id;
         },
+        // 分管联系人执法（2026-12-14 用户裁决，specs/partner-agents.md §5「可见智能体」
+        // 机制面传导）：source 是成员用户代理时，worker 目标必须在「机主勾选集 ∪ 本人
+        // 名册自有（ownerId 创建即归属）」内；master 恒可达（必要沟通契约）。每次派发
+        // 现查设置——机主改勾选即时生效，无会话快照陈旧。显式 sessionId 续聊按目标会话
+        // 真实身份判定（worker 会话 = 该 workerId；其他成员的用户代理会话 = 拒绝）。
+        resolvePartnerWorkerContact: async ({
+          workspacePath,
+          fromSessionId,
+          targetAgentId,
+          targetSessionId,
+        }) => {
+          if (!fromSessionId.trim()) return undefined;
+          const sourceMeta = await taskIndexRepo
+            .getTaskMeta({ workspacePath, taskId: fromSessionId })
+            .catch(() => undefined);
+          const personId = sourceMeta?.partnerPersonId;
+          if (!personId) return undefined; // 非分管来源（机主/worker/master）：不执法
+          let targetWorkerId = targetAgentId !== "master" ? targetAgentId : undefined;
+          if (targetSessionId) {
+            const targetMeta = await taskIndexRepo
+              .getTaskMeta({ workspacePath, taskId: targetSessionId })
+              .catch(() => undefined);
+            if (targetMeta?.partnerPersonId && targetMeta.partnerPersonId !== personId) {
+              return {
+                allowed: false,
+                reason: targetMeta.workerId
+                  ? "That worker session belongs to another member; sessions are isolated per user."
+                  : "That session belongs to another member's user agent; user agents do not contact each other directly.",
+              };
+            }
+            // 显式续聊归属门（2026-12-16 真机缺口修复，specs/multi-user.md §12.18）：
+            // worker 会话无归属章 = 机主共享会话，成员不可借显式地址把自己的输入写进
+            // 机主环境——与 UI 发送面 resolveSendTarget 终态（2026-12-15 用户裁决「只
+            // 判断会话是否本人创建的」）同一规则，两面执法对齐。
+            if (targetMeta?.workerId && !targetMeta.partnerPersonId) {
+              return {
+                allowed: false,
+                reason:
+                  "That worker session belongs to the project owner; sessions are isolated per user. Start your own private conversation with the worker instead.",
+              };
+            }
+            // 显式续聊落点以会话真实身份为准（防 target 与 sessionId 错配绕过勾选集）。
+            if (targetMeta?.workerId) targetWorkerId = targetMeta.workerId;
+          }
+          if (!targetWorkerId) return { allowed: true, partnerPersonId: personId }; // master：必要沟通契约恒可达
+          const settings = await settingService.get().catch(() => undefined);
+          const normalizedPath = workspacePath.replace(/[\\/]+$/, "");
+          const visibleAgents = settings?.lanRemoteControlMemberVisibleAgents?.[personId];
+          const checked =
+            visibleAgents?.[normalizedPath] ?? visibleAgents?.[workspacePath] ?? [];
+          if (checked.includes(targetWorkerId)) return { allowed: true, partnerPersonId: personId };
+          // 名册自有豁免（specs §4「创建即归属」）：本人创建/继承的 worker 恒在其域内。
+          const ownerId = await readWorkerRosterOwnerId(workspacePath, targetWorkerId).catch(
+            () => undefined,
+          );
+          if (ownerId === personId) return { allowed: true, partnerPersonId: personId };
+          // 拒因只陈述不可达事实，不引导改道 master（2026-12-14 用户裁决：用户代理本身
+          // 就是管理节点——master 的有效提示词它已具备，无需转 master；且 master 本身
+          // 也可以不被勾选，引导改道可能指向一个同样不可达的目标）。
+          return {
+            allowed: false,
+            reason: `Worker ${targetWorkerId} is not in your member's visible agent set (curated by the project owner) and is not owned by your domain — communication with it is not available.`,
+          };
+        },
+        // 成员派发环境接入（2026-12-16 真机缺口修复，specs/multi-user.md §12.18）：
+        // source=成员用户代理 + worker 目标新建时，创建走 partner 目录服务恒新建核心
+        // （cwd=成员受管 worktree + 三章同盖），不走默认 createTask（落主目录、无归属
+        // 章）。经晚绑定 holder 引用（目录服务创建晚于本装配点）；缺席/抛错由 dispatch
+        // 面 fail-closed 收口，不回落主目录默认创建。
+        createMemberDispatchSession: async ({ workspacePath, personId, workerId }) => {
+          const directory = lateBoundPartnerSessionDirectory;
+          if (!directory) {
+            throw new Error("Partner session directory is unavailable on this host.");
+          }
+          return directory.createMemberDispatchWorkerSession({ workspacePath, personId, workerId });
+        },
       }),
     // InterruptAgent 打断（2026-11-29）：stopSessionTurn 反向请求 → 任务服务（v4 stop
     // 链收口；与 agentContactDispatchExecutor 同款晚绑定 task service）。
@@ -2636,6 +2821,24 @@ export function createLocalServices(options: {
         triggerId,
         ...(url !== undefined ? { url } : {}),
       }),
+    // 成员名册可见集（2026-12-16 名单裁剪，specs/partner-agents.md §5）：partnerRosterScope
+    // 反向请求 → 「勾选集 ∪ 名册自有」现查（每次请求现读设置与名册——机主改勾选即时
+    // 生效，无快照陈旧；"master" 哨兵是 UI 授权语义不是名册 id，不进集合）。消费方 =
+    // 成员会话的 Agent 工具名册投影与 partner 域清单（枚举面裁剪）。
+    partnerRosterScopeExecutor: async ({ workspacePath, personId }) => {
+      const settings = await settingService.get().catch(() => undefined);
+      const normalizedPath = workspacePath.replace(/[\\/]+$/, "");
+      const visibleAgents = settings?.lanRemoteControlMemberVisibleAgents?.[personId];
+      const checked = visibleAgents?.[normalizedPath] ?? visibleAgents?.[workspacePath] ?? [];
+      const allowed = new Set(
+        checked.filter((id) => id !== LAN_MEMBER_VISIBLE_AGENT_MASTER),
+      );
+      const roster = await readWorkerRosterOwnerIds(workspacePath).catch(() => []);
+      for (const worker of roster) {
+        if (worker.ownerId === personId) allowed.add(worker.id);
+      }
+      return { allowedAgentIds: [...allowed] };
+    },
     // 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族 → 面板
     // 服务（闭包直引，服务在 agent service 之前创建）。权限矩阵 + worker 可见性过滤
     // 都在面板服务层；getEntry 是 list 视图上的服务端单条投影（worker 过滤后不可见的
@@ -2767,6 +2970,86 @@ export function createLocalServices(options: {
           }
           await projectEnvService.deleteVar({ workspacePath: request.workspacePath, key: request.key });
           return { ok: true as const };
+        }
+      }
+    },
+    // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6/§7）：agentFiles/* 反向
+    // 请求族 → 登记服务（可见性/墓碑/改名配对在服务层；对账动作服务层仅放行 master）。
+    // 域归属（request.actor.domain）由 CLI 会话身份派生随请求携带，登记时盖章；
+    // writer 经词表校验收窄（线上字符串 → AgentFileWriterIdentity，不合按 user 收口）。
+    agentFilesExecutor: async (request) => {
+      const actorWriter = isAgentFileWriterIdentity(request.actor.writer)
+        ? request.actor.writer
+        : "user";
+      const actor = {
+        personId: request.actor.personId,
+        writer: actorWriter,
+        ...(request.actor.domain !== undefined ? { domain: request.actor.domain } : {}),
+      };
+      switch (request.method) {
+        case stepvokeProtocolMethods.agentFilesList:
+          return {
+            entries: await agentFilesService.listEntries({
+              workspacePath: request.workspacePath,
+              viewer: actor,
+            }),
+          };
+        case stepvokeProtocolMethods.agentFilesRegister: {
+          if (request.relPath === undefined) {
+            throw new Error(`Protocol violation: ${request.method} requires relPath`);
+          }
+          return {
+            entry: await agentFilesService.registerWrite({
+              workspacePath: request.workspacePath,
+              personId: actor.personId,
+              writer: actor.writer,
+              domain: actor.domain ?? null,
+              relPath: request.relPath,
+            }),
+          };
+        }
+        case stepvokeProtocolMethods.agentFilesSetStatus: {
+          if (request.status === undefined) {
+            throw new Error(`Protocol violation: ${request.method} requires status`);
+          }
+          await agentFilesService.setStatus({
+            workspacePath: request.workspacePath,
+            personId: actor.personId,
+            writer: actor.writer,
+            status: request.status,
+            ...(request.fileId !== undefined ? { fileId: request.fileId } : {}),
+            ...(request.relPath !== undefined ? { relPath: request.relPath } : {}),
+          });
+          return { ok: true as const };
+        }
+        case stepvokeProtocolMethods.agentFilesSetAllowedUsers: {
+          if (request.personIds === undefined) {
+            throw new Error(`Protocol violation: ${request.method} requires personIds`);
+          }
+          return {
+            entry: await agentFilesService.setAllowedUsers({
+              workspacePath: request.workspacePath,
+              personId: actor.personId,
+              writer: actor.writer,
+              personIds: request.personIds,
+              ...(request.fileId !== undefined ? { fileId: request.fileId } : {}),
+              ...(request.relPath !== undefined ? { relPath: request.relPath } : {}),
+            }),
+          };
+        }
+        case stepvokeProtocolMethods.agentFilesReconcileReport: {
+          const report = await agentFilesService.buildReconcileReport({
+            workspacePath: request.workspacePath,
+            actor,
+          });
+          return report;
+        }
+        case stepvokeProtocolMethods.agentFilesMarkReconciled: {
+          const reconciledAtMs = await agentFilesService.markReconciled(
+            request.workspacePath,
+            actor,
+          );
+          return { ok: true as const, reconciledAtMs };
         }
       }
     },
@@ -3029,6 +3312,10 @@ export function createLocalServices(options: {
   // agentContactDispatchExecutor（worker 会话同构化）需要 task service，但其创建晚于 agent
   // service；executor 是请求期回调，这里用晚绑定持有者，注册后指向 adapter。
   let lateBoundStepvokeTaskService: IStepvokeTaskService | undefined;
+  // 成员派发会话创建（2026-12-16 真机缺口修复，specs/multi-user.md §12.18）晚绑定：
+  // ContactAgent 派发装配点（agentContactDispatchExecutor）早于 partner 目录服务创建，
+  // 闭包经 holder 引用——成员用户代理派发的新建 worker 会话走成员环境创建核心。
+  let lateBoundPartnerSessionDirectory: IPartnerSessionDirectoryService | undefined;
   const stepvokeTaskService = createStepvokeTaskServiceAdapter({
     stepvokeAgentService,
     taskIndexRepo,
@@ -3163,9 +3450,15 @@ export function createLocalServices(options: {
   const sqliteReposToClose: Array<{ close(): void }> = [];
   // ops-panel 仓库（需求/审批/反馈面板）：进程退出随集合统一关闭。
   sqliteReposToClose.push(opsPanelRepo);
+  // agent-files 登记表仓库（specs/partner-agents.md §6）：同上，随集合统一关闭。
+  sqliteReposToClose.push(agentFilesRepo);
   const marketingAssets = createMarketingAssetRegistry({
     allowLoopback: STEPVOKE_ENV === "test" || process.env.NODE_ENV === "development",
   });
+  // 受管 worktree 环境服务（2026-12-15 批 4，specs/multi-user.md §8）：实例先建后注册
+  // （成员用户代理目录的环境解析口复用同一实例）；能力探测缓存 per workspace 一轮。
+  const worktreeEnvService = createWorktreeEnvService({ repo: createWorktreeRepo() });
+  const worktreeCwdCapabilityByWorkspace = new Map<string, boolean>();
   const services = new ServiceCollection()
     .register(
       IMarketingTouchService,
@@ -3203,6 +3496,101 @@ export function createLocalServices(options: {
     .register(ITriggerEngineService, triggerEngineService)
     .register(IOpsPanelService, opsPanelService)
     .register(IProjectEnvService, projectEnvService)
+    .register(IAgentFilesService, agentFilesService)
+    .register(
+      IWorktreeEnvService,
+      // 忙守卫（specs/multi-user.md §12.14 同步守卫第一道）：忙判定面（在途交互/排队
+      // 命令/活动轮次）需要 CLI 驻留事实，随片 4 环境列表/删除 UI 接线（届时经 tasks
+      // worktree_root + 会话状态或 CLI residency 命令）；缺席 = 只剩 dirty 守卫。
+      worktreeEnvService,
+    )
+    .register(
+      IPartnerSessionDirectoryService,
+      (lateBoundPartnerSessionDirectory = createPartnerSessionDirectoryService({
+        taskIndexRepo,
+        // 原始 agentService（host 真值路径）：预建不经连接门面 scope，owner 设置页直调。
+        createPartnerSession: (params) => stepvokeAgentService.createSession(params),
+        // CLI 会话在场探测（specs/partner-agents.md §5 空会话内存态自愈）：两步判定——
+        // 显式 sessionIds 只读持久化身份（无上限，覆盖已发言会话）；再查运行时合并视图
+        // （持久库限 50 + 内存态无上限，覆盖未落库的空会话）。两者皆缺席才判丢失重建。
+        hasPartnerCliSession: async ({ workspacePath, sessionId }) => {
+          const persisted = await stepvokeAgentService.listSessions({
+            workspacePath,
+            sessionIds: [sessionId],
+          });
+          if (persisted.length > 0) return true;
+          const runtime = await stepvokeAgentService.listSessions({ workspacePath });
+          return runtime.some((session) => session.sessionId === sessionId);
+        },
+        // 成员环境解析（2026-12-15 批 4）：路径 B 私有 worker 会话 / 用户代理重建的
+        // cwd 数据面——ensureEnvironment + worktreeCwd 能力探测（per workspace 缓存；
+        // 旧 CLI 未知命令 → ACK failed → 抛错拒建，fail-closed）。
+        resolveMemberWorktree: async ({ personId, workspacePath }) => {
+          let capability = worktreeCwdCapabilityByWorkspace.get(workspacePath);
+          if (capability === undefined) {
+            try {
+              const envelope = createHostCommandEnvelope({
+                type: "runtimeCapabilities",
+                payload: {},
+                sessionId: null,
+              });
+              const ack = await stepvokeAgentService.sendConversationCommandV4({
+                workspacePath,
+                envelope,
+              });
+              capability =
+                (ack.status === "accepted" || ack.status === "duplicate") &&
+                ack.result?.type === "runtimeCapabilities" &&
+                ack.result.worktreeCwd === true;
+              if (!capability) {
+                // ACK 校验失败（rejected / result 缺 worktreeCwd）必须留痕：capability=false
+                // 会被缓存，没有这条日志排障就是盲猜（2026-12-15 真机
+                // worktreeEnvCliCapabilityMissing 排障教训——inbox 全局命令白名单漏放行，
+                // ACK rejected 静默，日志里只有 ensure failed 无 probe 详情）。
+                agentFilesLogger.warn(
+                  `worktreeCwd capability probe: ack ${ack.status}${ack.reasonCode ? ` (${ack.reasonCode})` : ""} result=${ack.result ? ack.result.type : "none"}`,
+                );
+              }
+            } catch (error) {
+              agentFilesLogger.warn(
+                `worktreeCwd capability probe failed: ${error instanceof Error ? error.message : String(error)}`,
+              );
+              capability = false;
+            }
+            worktreeCwdCapabilityByWorkspace.set(workspacePath, capability);
+          }
+          if (!capability) {
+            throw new Error("fault.command.worktreeEnvCliCapabilityMissing");
+          }
+          const ensured = await worktreeEnvService.ensureEnvironment({
+            personId,
+            projectPath: workspacePath,
+          });
+          return { cwd: ensured.cwd, worktreeRoot: ensured.worktreeRoot };
+        },
+        // 可见智能体勾选集现查（specs/partner-agents.md §5「可见智能体」）：路径 B 准入
+        // 判据——勾选集 ∪ 名册自有（ownerId 创建即归属）。
+        resolveVisibleAgents: async ({ workspacePath, personId, agentId }) => {
+          const settings = await settingService.get().catch(() => undefined);
+          const normalizedPath = workspacePath.replace(/[\\/]+$/, "");
+          const visibleAgents = settings?.lanRemoteControlMemberVisibleAgents?.[personId];
+          const checked =
+            visibleAgents?.[normalizedPath] ?? visibleAgents?.[workspacePath] ?? [];
+          if (checked.includes(agentId)) return { allowed: true };
+          const ownerId = await readWorkerRosterOwnerId(workspacePath, agentId).catch(
+            () => undefined,
+          );
+          if (ownerId === personId) return { allowed: true };
+          return {
+            allowed: false,
+            reason: `Worker ${agentId} is not in your member's visible agent set (curated by the project owner) and is not owned by your domain — communication with it is not available.`,
+          };
+        },
+        log: (message) => {
+          void agentFilesLogger.info(message);
+        },
+      })),
+    )
     .register(IRemoteProjectService, remoteProjectService)
     .register(ICuaPermissionService, cuaPermissionService)
     .register(ICuaPipSessionService, cuaPipSessionService)
@@ -3727,11 +4115,14 @@ export async function migrateApplicationStorage(
   const tasks = new TaskIndexRepo(settings, hostId);
   // ops-panel（需求/审批/反馈面板）：同库迁移屏障，开放 RPC 前就绪（2026-11-24 MVP）。
   const opsPanel = new OpsPanelRepo();
+  // agent-files 登记表（2026-12-13，specs/partner-agents.md §6）：同库迁移屏障（0015）。
+  const agentFiles = new AgentFilesRepo();
   try {
     await automations.ensureReady();
     await offPeak.ensureReady();
     await tasks.ensureReady();
     await opsPanel.ensureReady();
+    await agentFiles.ensureReady();
     return {
       backupSkipped:
         tasks.migrationBackupSkipped ||
@@ -3743,6 +4134,7 @@ export async function migrateApplicationStorage(
     offPeak.close();
     automations.close();
     opsPanel.close();
+    agentFiles.close();
   }
 }
 

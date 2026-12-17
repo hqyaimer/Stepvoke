@@ -9,8 +9,10 @@ import {
   TRIGGER_ID_PREFIX,
   WORKER_ID_PATTERN,
   isMainAgentGroupId,
+  isPartnerGroupId,
   isWorkerGroupId,
   mainAgentGroupId,
+  partnerGroupId,
   resolveWorkspaceKey,
   workerGroupId,
 } from "@stepvoke/shared";
@@ -277,6 +279,53 @@ export class TaskGroupRepository {
       return group;
     });
   }
+  /**
+   * 成员用户代理组（2026-12-13，specs/partner-agents.md §5）：确定性 id
+   * （stepvoke-partner-<projectId>-<personId>）幂等——worker 组同款镜像。title 由调用方
+   * 传（「用户代理-成员名」，机主全量视图可分辨多成员；成员本人视图在 UI 层覆盖为
+   * 「用户代理」）；已存在仅同步 title。颜色
+   * 固定紫色（2026-12-14 用户裁决：与机主侧随机色区分，存量组幂等同步）。用户代理
+   * 是身份锚定投影（分管 = 成员天然身份），不是用户可建可散的普通组。
+   */
+  ensurePartnerGroup(input: { projectId: string; personId: string; title?: string }): TaskGroup {
+    return this.transaction(() => {
+      const id = partnerGroupId(input.projectId, input.personId);
+      const existing = this.read().groups.find((group) => group.id === id);
+      const title = input.title?.trim();
+      if (existing) {
+        if ((title !== undefined && title !== existing.title) || existing.color !== "purple") {
+          const updatedAt = this.now();
+          this.db
+            .prepare("UPDATE task_groups SET title=?,color=?,updated_at=? WHERE group_id=?")
+            .run(title ?? existing.title, "purple", updatedAt, id);
+          return { ...existing, ...(title !== undefined ? { title } : {}), color: "purple" as const, updatedAt };
+        }
+        return existing;
+      }
+      const now = this.now();
+      const group: TaskGroup = {
+        id,
+        title: title || "用户代理",
+        color: "purple",
+        projectId: input.projectId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.db
+        .prepare(
+          "INSERT INTO task_groups(group_id,title,color,project_id,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+        )
+        .run(group.id, group.title, group.color, group.projectId, group.createdAt, group.updatedAt);
+      this.writeOrder(
+        [
+          { type: "group", key: group.id },
+          ...this.children(null).filter((node) => node.key !== group.id),
+        ],
+        null,
+      );
+      return group;
+    });
+  }
   ungroup(id: string): void {
     this.transaction(() => {
       // 主智能体是项目标配（ACD 裁决：禁止删除），服务层/UI 均不提供入口，仓储兜底拒绝。
@@ -284,6 +333,9 @@ export class TaskGroupRepository {
       // worker 组是编制投影（2026-11-16 裁决）：身份归 workers.json，禁止从 UI 解散，
       // 否则下一次名册同步会重建空组、历史会话脱管。
       if (isWorkerGroupId(id)) throw new Error("task-group.protected");
+      // 用户代理组是身份锚定投影（specs/partner-agents.md §5）：同款保护，解散无意义
+      // （下一次成员连接自建即重建）。
+      if (isPartnerGroupId(id)) throw new Error("task-group.protected");
       if (!this.hasGroup(id)) return;
       const members = this.children(id);
       const root = this.children(null).flatMap((node) =>
@@ -515,22 +567,41 @@ export class TaskGroupRepository {
             );
           }
         }
-        if (placement && groupTaskKey(placement.task) === key && admission.creation_id === null) {
-          if (!admission.user_organized)
+        if (placement && groupTaskKey(placement.task) === key) {
+          if (admission.creation_id === null) {
+            if (!admission.user_organized)
+              this.moveInside(
+                {
+                  node: { type: "task", task },
+                  sourceGroupId: this.parent(task),
+                  groupId:
+                    placement.groupId && this.hasGroup(placement.groupId)
+                      ? placement.groupId
+                      : null,
+                },
+                true,
+              );
+            this.db
+              .prepare(
+                "UPDATE task_group_admissions SET creation_id=? WHERE workspace_key=? AND task_id=?",
+              )
+              .run(placement.creationId, workspaceKey, task.taskId);
+          } else if (placement.repairMembership && this.parent(task) === null) {
+            // 回归十二（2026-12-14）：删除事实会 DELETE 成员关系并留 user_organized 墓碑
+            // （markOrganized），而 creation_id 非空后 placement 恒被跳过——确定性组准入
+            // 无法补回丢失的组成员关系，恢复/重建的任务落进"未分组"。伙伴组归属是 meta
+            // 派生的系统事实（非用户整理），允许"补洞"语义：仅当任务无组时补挂，任务已在
+            // 任何组（含用户手动移出）时绝不覆盖。
             this.moveInside(
               {
                 node: { type: "task", task },
-                sourceGroupId: this.parent(task),
+                sourceGroupId: null,
                 groupId:
                   placement.groupId && this.hasGroup(placement.groupId) ? placement.groupId : null,
               },
-              true,
+              false,
             );
-          this.db
-            .prepare(
-              "UPDATE task_group_admissions SET creation_id=? WHERE workspace_key=? AND task_id=?",
-            )
-            .run(placement.creationId, workspaceKey, task.taskId);
+          }
         }
       }
     });

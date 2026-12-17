@@ -63,8 +63,10 @@ interface AgentContactWaiterHandle {
 }
 
 interface AgentContactSide {
-  kind: "master" | "worker";
-  /** worker = 任务 agentId；master = master 会话 id（两侧 id 空间不相交）。 */
+  // partner = 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）：管理节点
+  // 会话的第三种身份（agentId = 会话 id，同 master 侧空间）。
+  kind: "master" | "worker" | "partner";
+  /** worker = 任务 agentId；master/partner = 会话 id（两侧 id 空间不相交）。 */
   agentId: string;
   /** 会话地址：发送方=异步回复注入地址；接收方=轮终态捕获匹配键。 */
   sessionId: string;
@@ -691,6 +693,14 @@ export interface MasterAgentContactPortOptions {
    * 缺席 = 台账未装配（独立 CLI），跳过销账。窄接口见 {@link AgentContactPendingReplySink}。
    */
   pendingReplyLedger?: AgentContactPendingReplySink;
+  /**
+   * 分管用户代理覆盖（2026-12-14 回归九，specs/partner-agents.md §5）：partnerIdentity
+   * 在场的会话复用本端口（管理节点工具面同构），但发送方身份是 partner 而非 master——
+   * senderKind=partner / senderId=personId / senderName=「用户代理-<名>」进接收方
+   * <system-status>（此前误标 master，worker 侧徽章显示「主智能体」失真）；同时放开
+   * target=master（分管的必要沟通契约——master 自身的自指拒绝只对 master 生效）。
+   */
+  senderOverride?: { kind: "partner"; personId: string; displayName: string };
 }
 
 /**
@@ -740,14 +750,17 @@ export function createMasterAgentContactPort(
   // 会话（sender 携带 worker 身份、fromSessionId = worker 会话即回复来源）；worker
   // 发起方 → 投回 worker 会话（sender=master）。正文一律裸回复原文。
   options.contacts.addUnwaitedReplySubscriber((entry, reply) => {
-    if (entry.sender.kind === "master") {
+    // 管理节点发起（master 或分管用户代理，2026-12-14 回归九）：回复以**接收方**身份
+    // 回注发起方会话——receiver=worker → worker 口吻（senderKind/senderId/显示名）；
+    // receiver=master（分管联络 master 的回复）→ master 口吻。
+    if (entry.sender.kind === "master" || entry.sender.kind === "partner") {
       void options.dispatch
         .dispatch({
           targetAgentId: "master",
           ...(entry.sender.sessionId ? { targetSessionId: entry.sender.sessionId } : {}),
           fromSessionId: entry.receiver.sessionId,
-          senderKind: "worker",
-          senderId: entry.receiver.agentId,
+          senderKind: entry.receiver.kind === "worker" ? "worker" : "master",
+          ...(entry.receiver.kind === "worker" ? { senderId: entry.receiver.agentId } : {}),
           senderDisplayName: entry.receiver.displayName,
           message: reply.text,
           needReply: false,
@@ -793,7 +806,12 @@ export function createMasterAgentContactPort(
 
   return {
     async submit(request: AgentContactSubmitRequest): Promise<AgentContactSubmitResult> {
-      if (request.target === "master" || request.target === options.sessionId) {
+      // 自指拒绝只对 master 生效：分管用户代理 target=master 是必要沟通契约的正路
+      //（specs/partner-agents.md §5），不得误拒（此前复用 master 端口把这条路堵死了）。
+      if (
+        request.target === options.sessionId ||
+        (request.target === "master" && !options.senderOverride)
+      ) {
         return {
           status: "failed",
           requestId: request.requestId,
@@ -820,10 +838,15 @@ export function createMasterAgentContactPort(
           targetAgentId: request.target,
           ...(request.sessionId ? { targetSessionId: request.sessionId } : {}),
           fromSessionId: options.sessionId,
-          senderKind: "master",
-          senderDisplayName: "master",
+          // 发送方身份：分管覆盖（senderKind=partner + senderId=personId + 显示名
+          // 「用户代理-<名>」）优先；缺省 master（2026-12-14 回归九）。
+          senderKind: options.senderOverride ? "partner" : "master",
+          ...(options.senderOverride ? { senderId: options.senderOverride.personId } : {}),
+          senderDisplayName: options.senderOverride?.displayName ?? "master",
           // 回复绑定（2026-11-29）：请求 id 随投递进接收方 <system-status>，一问一答结算。
           ...(request.needReply ? { requestId: request.requestId } : {}),
+          // 人类发起人（2026-12-11 specs/multi-user.md §7）：随投递进接收方 systemStatus。
+          ...(request.userId ? { userId: request.userId } : {}),
           message: request.message,
           needReply: request.needReply,
           trace: request.trace,
@@ -863,11 +886,11 @@ export function createMasterAgentContactPort(
           requestId: request.requestId,
           message: request.message,
           sender: {
-            kind: "master",
+            kind: options.senderOverride ? "partner" : "master",
             agentId: options.sessionId,
             sessionId: options.sessionId,
-            agentType: "master",
-            displayName: "master",
+            agentType: options.senderOverride ? "partner" : "master",
+            displayName: options.senderOverride?.displayName ?? "master",
           },
           receiver: {
             kind: "worker",
@@ -961,6 +984,8 @@ export function createWorkerAgentContactPort(
           senderDisplayName: options.workerName,
           // 回复绑定（2026-11-29）：同 master port。
           ...(request.needReply ? { requestId: request.requestId } : {}),
+          // 人类发起人（2026-12-11 specs/multi-user.md §7）：同 master port。
+          ...(request.userId ? { userId: request.userId } : {}),
           message: request.message,
           needReply: request.needReply,
         });

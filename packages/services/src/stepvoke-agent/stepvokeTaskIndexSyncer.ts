@@ -727,6 +727,76 @@ export function createStepvokeTaskIndexSyncer(
     }
   }
 
+  /**
+   * 成员用户代理会话准入（2026-12-13，specs/partner-agents.md §5）：partner 会话首见
+   * （sessions-index summary 携带 partner 身份）时物化确定性用户代理组
+   * （stepvoke-partner-<projectId>-<personId>）并把任务行放入组内——admitWorkerSessionTask
+   * 同款镜像（确定性 id + 幂等 upsert + 事件首见准入）。成员连接自建的会话与后续消息轮
+   * 都从这里收敛到组投影，成员侧栏「连上即见用户代理」由此成立。
+   */
+  async function admitPartnerSessionTask(
+    target: StepvokeAgentWorkspaceTarget,
+    summary: SessionSummary,
+  ): Promise<void> {
+    const partner = summary.partner;
+    if (!partner) return;
+    // 本机事实准入；远程工作区行不在本机组投影内（同 admitWorkerSessionTask 门槛）。
+    if (target.workspaceIdentity?.trim()) return;
+    try {
+      await taskIndexRepo.ensureReady();
+      const db = await taskIndexRepo.getOrganizationDatabase();
+      const repository = new TaskGroupRepository(db);
+      const projectRepository = await taskIndexRepo.getProjectRepository();
+      const workspaceKey = resolveWorkspaceKey(target);
+      const taskEntry = projectRepository
+        .readTree({ includeTasks: true })
+        .tasks.find(
+          (task) =>
+            task.taskId === summary.sessionId &&
+            (task.workspaceIdentity?.trim() || task.workspacePath) === workspaceKey,
+        );
+      const projectId = taskEntry?.projectId;
+      if (!projectId) {
+        logger.warn(
+          undefined,
+          `用户代理会话缺少项目归属，跳过组准入 personId=${partner.personId} taskId=${summary.sessionId}`,
+        );
+        return;
+      }
+      const group = repository.ensurePartnerGroup({
+        projectId,
+        personId: partner.personId,
+        ...(partner.partnerName ? { title: `用户代理-${partner.partnerName}` } : {}),
+      });
+      const taskFact = {
+        taskId: summary.sessionId,
+        workspacePath: target.workspacePath,
+        hostId: "local",
+        createdAt: summary.createdAt,
+      } as const;
+      repository.admit([taskFact], {
+        task: taskFact,
+        groupId: group.id,
+        // placement.creationId 取 partner 专属锚点，与 UI 草稿流/worker 锚点不冲突。
+        creationId: `partner-session:${summary.sessionId}`,
+        // repairMembership（2026-12-14 回归十二）：creation_id 已登记时补挂丢失的成员
+        // 关系（删除事实的墓碑不再挡自愈）；任务已在任何组时不覆盖。
+        repairMembership: true,
+      });
+      logger.info(undefined, "用户代理会话已准入 partner 组", {
+        personId: partner.personId,
+        groupId: group.id,
+        taskId: summary.sessionId,
+      });
+    } catch (error) {
+      logger.warn(
+        undefined,
+        `用户代理会话准入失败 taskId=${summary.sessionId} personId=${partner.personId}`,
+        error,
+      );
+    }
+  }
+
   /** phase 终态迁移 → sqlite status 收敛 + 广播 + 回源正文索引。 */
   function applyTerminalTransition(
     target: StepvokeAgentSessionTarget,
@@ -835,6 +905,7 @@ export function createStepvokeTaskIndexSyncer(
       void mirrorSummary(target, next)
         .then(async (meta) => {
           if (next.worker) await admitWorkerSessionTask(state.target, next);
+          else if (next.partner) await admitPartnerSessionTask(state.target, next);
           else await admitTriggerSubscriberSessionTask(state.target, next);
           if (meta) emitWorkspaceTaskListChanged(broadcastTargetFrom(target), meta, "task_created");
         })
@@ -871,7 +942,10 @@ export function createStepvokeTaskIndexSyncer(
         batch.map(async (summary) => {
           await mirrorSummary(state.target, summary);
           // 基线补齐同样覆盖 worker 会话（如 host 重订时 worker 仍在运行），准入幂等。
+          // 用户代理会话同批覆盖（specs/partner-agents.md §5）——冷启动/重订后凭 summary
+          // 的 partner 身份重建组准入，幂等。
           if (summary.worker) await admitWorkerSessionTask(state.target, summary);
+          else if (summary.partner) await admitPartnerSessionTask(state.target, summary);
           else await admitTriggerSubscriberSessionTask(state.target, summary);
         }),
       );

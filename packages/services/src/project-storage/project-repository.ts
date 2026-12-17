@@ -585,16 +585,20 @@ export class ProjectRepository implements ProjectRepositoryContract, ProjectData
           if (project.deleted && input.additionalDirectories === undefined)
             throw new Error("project.deleted");
           if (project.hostId !== host) throw new Error("project.cross-host-move");
+          // 受管 worktree 会话（specs/multi-user.md §8.2）：task.workspacePath 是成员环境
+          // cwd，不在项目 roots 内是预期形态——worktreeRoot 在场即豁免（环境归属合法性
+          // 由 worktree-env 服务按 resolver 严格映射保证，Host 编排层先建环境后预留）。
           if (
             input.additionalDirectories === undefined &&
+            input.worktreeRoot === undefined &&
             !project.roots.some((root) => root.rootPath === task.workspacePath)
           )
             throw new Error("project.cwd-not-in-roots");
         }
         // 创建归属必须先于 CLI 首发；空事实不是假会话，列表只读取已有 CLI 事实的行。
         this.db
-          .prepare(`INSERT INTO tasks(workspace_key,workspace_path,workspace_identity,task_id,created_at,updated_at,host_id,root_path,project_id,handoff_pending,execution_directories)
-          VALUES(?,?,?,?,0,0,?,?,?,?,?)`)
+          .prepare(`INSERT INTO tasks(workspace_key,workspace_path,workspace_identity,task_id,created_at,updated_at,host_id,root_path,project_id,handoff_pending,execution_directories,worktree_root)
+          VALUES(?,?,?,?,0,0,?,?,?,?,?,?)`)
           .run(
             key,
             task.workspacePath,
@@ -607,6 +611,7 @@ export class ProjectRepository implements ProjectRepositoryContract, ProjectData
             input.additionalDirectories === undefined
               ? null
               : JSON.stringify(executionDirectoriesSchema.parse(input.additionalDirectories)),
+            input.worktreeRoot ?? null,
           );
       }
       const directories = resolveDirectories(this.db, task, this.ownerHostId);

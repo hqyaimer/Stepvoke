@@ -90,17 +90,30 @@ import {
   stepvokeTriggerRuntimeRouteEventsResultSchema,
   stepvokeTriggerRuntimeOpenLoginParamsSchema,
   stepvokeTriggerRuntimeOpenLoginResultSchema,
+  stepvokePartnerRosterScopeParamsSchema,
+  stepvokePartnerRosterScopeResultSchema,
   stepvokeProjectEnvListParamsSchema,
   stepvokeProjectEnvListResultSchema,
   stepvokeProjectEnvSetParamsSchema,
   stepvokeProjectEnvSetResultSchema,
   stepvokeProjectEnvDeleteParamsSchema,
   stepvokeProjectEnvDeleteResultSchema,
+  stepvokeAgentFilesListParamsSchema,
+  stepvokeAgentFilesListResultSchema,
+  stepvokeAgentFilesRegisterParamsSchema,
+  stepvokeAgentFilesEntryResultSchema,
+  stepvokeAgentFilesSetStatusParamsSchema,
+  stepvokeAgentFilesSetAllowedUsersParamsSchema,
+  stepvokeAgentFilesOkResultSchema,
+  stepvokeAgentFilesReconcileReportParamsSchema,
+  stepvokeAgentFilesReconcileReportResultSchema,
+  stepvokeAgentFilesMarkReconciledParamsSchema,
   stepvokeSubagentsReadRuntimeConfigParamsSchema,
   type SubagentRuntimeConfig,
   STEPVOKE_SESSION_RUNTIME_PREFERENCES_REQUEST_TIMEOUT_MS,
   formatLogPrefix,
   resolveWorkspaceKey,
+  resolveWorkspaceRoutingKey,
   type TraceId,
   STEPVOKE_AGENT_PROVIDER,
   STEPVOKE_AGENT_PROVIDER_NOT_READY_CODE,
@@ -703,6 +716,79 @@ function dispatchOpsPanelRequest(
   );
 }
 
+// agentFiles/* 反向请求族（2026-12-13，specs/partner-agents.md §6/§7）：六方法共用一条
+// 表驱动分发路径（parse params → executor → result schema 校验 → respond）——opsPanel
+// 同款范式。新增方法只需扩 params schema 表。
+const stepvokeAgentFilesParamsSchemas: Record<string, { parse(input: unknown): unknown }> = {
+  [stepvokeProtocolMethods.agentFilesList]: stepvokeAgentFilesListParamsSchema,
+  [stepvokeProtocolMethods.agentFilesRegister]: stepvokeAgentFilesRegisterParamsSchema,
+  [stepvokeProtocolMethods.agentFilesSetStatus]: stepvokeAgentFilesSetStatusParamsSchema,
+  [stepvokeProtocolMethods.agentFilesSetAllowedUsers]: stepvokeAgentFilesSetAllowedUsersParamsSchema,
+  [stepvokeProtocolMethods.agentFilesReconcileReport]: stepvokeAgentFilesReconcileReportParamsSchema,
+  [stepvokeProtocolMethods.agentFilesMarkReconciled]: stepvokeAgentFilesMarkReconciledParamsSchema,
+};
+
+type StepvokeAgentAgentFilesExecutor = NonNullable<
+  CreateStepvokeAgentServiceOptions["agentFilesExecutor"]
+>;
+
+function dispatchAgentFilesRequest(
+  request: StepvokeProtocolRequest,
+  client: Pick<StepvokeProtocolClient, "respond" | "respondError">,
+  workspace: StepvokeAgentWorkspaceTarget,
+  options: CreateStepvokeAgentServiceOptions | undefined,
+): void {
+  void (async () => {
+    // hasOwn 而非裸键查找：线上方法名字符串会命中 Object.prototype 成员（opsPanel 同款守卫）。
+    const schema: { parse(input: unknown): unknown } | undefined =
+      stepvokeAgentFilesParamsSchemas[request.method];
+    if (schema === undefined) {
+      throw new Error(`Unexpected agent files method ${request.method}`);
+    }
+    const params = schema.parse(request.params) as {
+      actor: { personId: string; writer: string; domain?: string | null };
+      relPath?: string;
+      fileId?: string;
+      status?: "active" | "deleted";
+      personIds?: string[];
+    };
+    const executor: StepvokeAgentAgentFilesExecutor | undefined = options?.agentFilesExecutor;
+    if (!executor) throw new Error("Agent files registry is unavailable on this Host");
+    const result = await executor({
+      method: request.method as Parameters<StepvokeAgentAgentFilesExecutor>[0]["method"],
+      workspacePath: workspace.workspacePath,
+      actor: params.actor,
+      ...(params.relPath !== undefined ? { relPath: params.relPath } : {}),
+      ...(params.fileId !== undefined ? { fileId: params.fileId } : {}),
+      ...(params.status !== undefined ? { status: params.status } : {}),
+      ...(params.personIds !== undefined ? { personIds: params.personIds } : {}),
+      ...(request.trace !== undefined ? { trace: request.trace } : {}),
+    });
+    // 返回形状按数据判别（list / entry / ok / reconcile report 扁平形状）。
+    const listParsed = stepvokeAgentFilesListResultSchema.safeParse(result);
+    const entryParsed = stepvokeAgentFilesEntryResultSchema.safeParse(result);
+    const okParsed = stepvokeAgentFilesOkResultSchema.safeParse(result);
+    const reportParsed = stepvokeAgentFilesReconcileReportResultSchema.safeParse(result);
+    const validated = reportParsed.success
+      ? reportParsed.data
+      : listParsed.success
+        ? listParsed.data
+        : entryParsed.success
+          ? entryParsed.data
+          : okParsed.success
+            ? okParsed.data
+            : (() => {
+                throw new Error("agentFiles executor returned an unexpected result shape");
+              })();
+    await client.respond(request.id, validated);
+  })().catch((error: unknown) =>
+    client.respondError(request.id, {
+      code: -32603,
+      message: error instanceof Error ? error.message : "Agent files request failed",
+    }),
+  );
+}
+
 // 已保存工作流的 target 是否带 workspace：项目档、以及
 // GUI 项目组里明说 `scope:"global"` 的动作都带 workspacePath；只给 `{ scope: "global" }` 的
 // 全局组动作不带，交给 services 自选载体。
@@ -885,6 +971,10 @@ function buildSessionCreateParams(
     sessionId: params.sessionId,
     additionalDirectories: params.additionalDirectories,
     workspace: buildWorkspaceRef(params),
+    // 受管 worktree 执行 cwd（2026-12-15 批 4，specs/multi-user.md §8.2）：host 服务侧
+    // createSession（路径 B 成员私有 worker 会话 / 用户代理重建）经 legacy session/create
+    // 独立通道下发；旧 app-server strict schema 不认时由兼容重试降级省略（回落主目录）。
+    ...(params.cwd !== undefined ? { cwd: params.cwd } : {}),
     parentSessionId: params.parentSessionId,
     // 创建来源（P2.5）：cron/off-peak 派发在 createTask 入口标记；CLI 缺省补 user。
     ...(params.creationOrigin !== undefined && !omittedFields.has("creationOrigin")
@@ -1267,6 +1357,8 @@ interface CreateStepvokeAgentServiceBaseOptions extends Omit<
       projectId: string | null;
       creationCommand?: { clientId: string; commandId: string };
       additionalDirectories?: string[];
+      /** 受管 worktree 环境根（specs/multi-user.md §8.2）；undefined = 普通新建。 */
+      worktreeRoot?: string;
     },
   ) => Promise<{ sessionId: string; additionalDirectories: string[] }>;
   /** fork 提交后、ACK 返回前完成 Host 归属交接；duplicate 重放须幂等。 */
@@ -1325,13 +1417,16 @@ interface CreateStepvokeAgentServiceBaseOptions extends Omit<
     targetAgentId: string;
     targetSessionId?: string;
     fromSessionId: string;
-    senderKind: "master" | "worker";
+    /** 发起方身份（<system-status> sender；partner = 分管用户代理，2026-12-14 回归九）。 */
+    senderKind: "master" | "worker" | "partner";
     senderId?: string;
     senderDisplayName: string;
     /** 请求 id（2026-11-29 回复绑定）：needReply=true 携带，随 systemStatus 进接收方。 */
     requestId?: string;
     /** 回复注入连线锚点（2026-12-09 消息流看板配套）：回复注入投递携带，随 systemStatus 进发起方。 */
     replyToRequestId?: string;
+    /** 人类发起人（2026-12-11 specs/multi-user.md §7）：随投递进接收方 systemStatus.userId。 */
+    userId?: string;
     message: string;
     needReply: boolean;
     trace?: StepvokeProtocolTrace;
@@ -1387,6 +1482,17 @@ interface CreateStepvokeAgentServiceBaseOptions extends Omit<
     error?: string;
   }>;
   /**
+   * 成员名册可见集现查（2026-12-16 名单裁剪，specs/partner-agents.md §5「可见智能体」）：
+   * partnerRosterScope 反向请求落到 host——「勾选集 ∪ 名册自有」worker id 全集（配置
+   * 事实源在 host AppSettings，CLI 不可达）。消费方 = Agent 工具名册投影 + partner 域
+   * 清单（枚举面裁剪：未授权 worker 在成员侧名单中根本不出现）。desktop host 装配时
+   * 注入；缺省（纯 CLI/旧装配）报错——CLI 侧 port 失败 fail-open 不过滤。
+   */
+  partnerRosterScopeExecutor?: (request: {
+    workspacePath: string;
+    personId: string;
+  }) => Promise<{ allowedAgentIds: string[] }>;
+  /**
    * 有头登录会话（2026-11-25 登录闭环，specs/trigger-browser-hosting.md §3.4）：
    * ManageTriggers open_login 经反向请求落到触发器引擎 openTriggerLogin——引擎拉起有头
    * 登录窗口（注入档案登录态），用户登录完成关闭窗口即落档。分钟级人工操作，请求在途
@@ -1427,6 +1533,37 @@ interface CreateStepvokeAgentServiceBaseOptions extends Omit<
     | { vars: unknown[] }
     | { envVar: unknown }
     | { ok: true }
+  >;
+  /**
+   * 共享面文件登记表（2026-12-13，specs/partner-agents.md §6/§7）：agentFiles/* 反向请求
+   * 族 → host 登记服务（IAgentFilesService，可见性并集读面过滤 + 墓碑/改名配对语义在
+   * 服务层；对账与可访问人设置服务层仅放行 master/owner）。actor（personId + writer +
+   * domain）由 CLI 机制层随请求携带。desktop host 装配时注入；缺省（纯 CLI）报错引导。
+   */
+  agentFilesExecutor?: (request: {
+    method:
+      | typeof stepvokeProtocolMethods.agentFilesList
+      | typeof stepvokeProtocolMethods.agentFilesRegister
+      | typeof stepvokeProtocolMethods.agentFilesSetStatus
+      | typeof stepvokeProtocolMethods.agentFilesSetAllowedUsers
+      | typeof stepvokeProtocolMethods.agentFilesReconcileReport
+      | typeof stepvokeProtocolMethods.agentFilesMarkReconciled;
+    workspacePath: string;
+    actor: { personId: string; writer: string; domain?: string | null };
+    relPath?: string;
+    fileId?: string;
+    status?: "active" | "deleted";
+    personIds?: string[];
+    trace?: unknown;
+  }) => Promise<
+    | { entries: unknown[] }
+    | { entry: unknown }
+    | { ok: true; reconciledAtMs?: number }
+    | {
+        watermarkMs: number;
+        diff: Array<{ entry: unknown; changedBy: Array<{ personId: string; writer: string; at: string }> }>;
+        selfHeal: { registered: string[]; tombstoned: string[]; renamed: Array<{ from: string; to: string }> };
+      }
   >;
   /**
    * 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族 → host
@@ -1819,11 +1956,13 @@ export function createStepvokeAgentService(
     const data = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
     let key: string | undefined;
     if (data.workspace && typeof data.workspace === "object") {
-      const ref = data.workspace as { workspacePath?: unknown; workspaceIdentity?: unknown };
-      if (typeof ref.workspacePath === "string")
-        key =
-          (typeof ref.workspaceIdentity === "string" && ref.workspaceIdentity.trim()) ||
-          ref.workspacePath;
+      // 路由键优先取 wire ref 的显式 workspaceKey（2026-12-16 真机回归，
+      // specs/multi-user.md §12.18）：受管 worktree 执行 ref 的 workspacePath 是成员环境
+      // 路径（冷恢复执行面 I2 改写），workspaceKey 恒为 Host 归属身份（项目主目录）——
+      // 按 workspacePath 推导会在路由表查不到 → -32602「Request workspace is not owned
+      // by this CLI」，冷恢复 / runtime 偏好等 host-bound 请求全链被拒
+      // （guard.runtimeInitializationFailed 根因）。helper 内回落 identity||path 旧推导。
+      key = resolveWorkspaceRoutingKey(data.workspace);
     }
     if (!key && typeof data.workspacePath === "string") {
       key =
@@ -3142,6 +3281,7 @@ export function createStepvokeAgentService(
               ...(params.replyToRequestId
                 ? { replyToRequestId: params.replyToRequestId }
                 : {}),
+              ...(params.userId ? { userId: params.userId } : {}),
               message: params.message,
               needReply: params.needReply,
               trace: request.trace,
@@ -3253,6 +3393,28 @@ export function createStepvokeAgentService(
           );
           return;
         }
+        if (request.method === stepvokeProtocolMethods.partnerRosterScope) {
+          // 成员名册可见集（2026-12-16 名单裁剪，specs/partner-agents.md §5）：现查
+          // 「勾选集 ∪ 名册自有」——机主改勾选即时生效，无会话快照陈旧问题。
+          void (async () => {
+            const params = stepvokePartnerRosterScopeParamsSchema.parse(request.params);
+            if (!options?.partnerRosterScopeExecutor)
+              throw new Error("Partner roster scope is unavailable on this Host");
+            const result = stepvokePartnerRosterScopeResultSchema.parse(
+              await options.partnerRosterScopeExecutor({
+                workspacePath: workspace.workspacePath,
+                personId: params.personId,
+              }),
+            );
+            await client.respond(request.id, result);
+          })().catch((error: unknown) =>
+            client.respondError(request.id, {
+              code: -32603,
+              message: error instanceof Error ? error.message : "Partner roster scope failed",
+            }),
+          );
+          return;
+        }
         if (
           request.method === stepvokeProtocolMethods.projectEnvList ||
           request.method === stepvokeProtocolMethods.projectEnvSet ||
@@ -3323,6 +3485,12 @@ export function createStepvokeAgentService(
           // 需求/审批/反馈面板（2026-11-24 MVP）：opsPanel/* 方法族统一分发（表驱动，
           // parse → 面板服务 executor → result 校验）。新增方法只需扩 params schema 表。
           dispatchOpsPanelRequest(request, client, workspace, options);
+          return;
+        }
+        if (Object.hasOwn(stepvokeAgentFilesParamsSchemas, request.method)) {
+          // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 方法族
+          // 统一分发（表驱动，opsPanel 同款范式）。
+          dispatchAgentFilesRequest(request, client, workspace, options);
           return;
         }
         if (request.method === stepvokeProtocolMethods.channelReply) {

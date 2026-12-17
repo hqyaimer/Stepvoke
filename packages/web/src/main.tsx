@@ -65,6 +65,7 @@ import type {
   WebRemoteControlAppPayload,
   WebRemoteControlExternalWorkspaceBridge,
   ServerRemoteInfo,
+  PersonPrincipal,
 } from "@stepvoke/shared";
 
 import {
@@ -73,6 +74,7 @@ import {
   type WebRemoteControlEntryConnection,
   createWebRemoteControlV2TokenClient,
   readKnownDevices,
+  readWebRemoteControlLanPairingCode,
   createWebRemoteControlDeviceClient,
   createWebRemoteControlBridgeRecoveryRunner,
   acceptWebRemoteControlBridgeInvalidation,
@@ -848,17 +850,24 @@ async function bootstrapExternalRelayWebRemoteControl(
       : undefined,
   };
   // 只由入口 owner 负责取消连接并选设备；不能重启 start()，否则会自动连回最近设备。
-  const deviceNavigation = {
-    deviceName: relayParams.deviceName,
-    devicePlatform: connectingDevice.platform,
-    chooseOtherDevice: () => {
-      if (!connection.signal.aborted) void remoteEntry.chooseOtherDevice();
-    },
-  };
+  // LAN 自托管页（链接带 pair 参数，机主配对码与成员 token 同形状）只有一台电脑，
+  // 「切换设备」没有意义（点了也只是按原链接重连一次），整行隐藏（2026-12-13 用户裁决，
+  // specs/multi-user.md §5.6）；Relay V2 云远控多设备场景保留。
+  const deviceNavigation = readWebRemoteControlLanPairingCode(new URL(window.location.href))
+    ? undefined
+    : {
+        deviceName: relayParams.deviceName,
+        devicePlatform: connectingDevice.platform,
+        chooseOtherDevice: () => {
+          if (!connection.signal.aborted) void remoteEntry.chooseOtherDevice();
+        },
+      };
 
   let bootstrapping = false;
   let ready = false;
   let terminated = false;
+  /** 连接主体（specs/multi-user.md §5）：bootstrap 回填，Root 渲染统一消费。 */
+  let connectionPrincipal: PersonPrincipal | undefined;
   let terminalTransportState: UiWebRemoteControlTerminalTransportState = "idle";
   let currentWorkspaceKey: string | undefined;
   let currentTaskId: string | undefined;
@@ -897,6 +906,10 @@ async function bootstrapExternalRelayWebRemoteControl(
   let activeBridgeServiceRegistration:
     | WebRemoteControlWorkspaceBridgeServiceRegistration
     | undefined;
+  // 回归十二（2026-12-14）：当前就绪 bridge 及其 services 的壳层引用，供草稿意图复用
+  // （openProjectDraft 同工作区本地 bridge 不再重建，见该函数注释）。
+  let activeBridge: WebRemoteControlExternalWorkspaceBridge | undefined;
+  let activeBridgeServices: Awaited<ReturnType<typeof connectViaProtocol>> | undefined;
   let sendMobileDiagnosticPayload:
     | ((payload: WebRemoteControlAppPayload & { stepvoke_type: "mobile-diagnostic" }) => void)
     | undefined;
@@ -991,6 +1004,8 @@ async function bootstrapExternalRelayWebRemoteControl(
     disposeVersionNotice?.();
     activeBridgeServiceRegistration?.dispose();
     activeBridgeServiceRegistration = undefined;
+    activeBridge = undefined;
+    activeBridgeServices = undefined;
     activeRelayProtocol?.dispose();
     activeRelayProtocol = undefined;
     pendingBridgeAbort?.abort();
@@ -1193,6 +1208,8 @@ async function bootstrapExternalRelayWebRemoteControl(
           // 显示断线横幅并保留草稿，不能让旧 services 继续被当作 ready。
           activeBridgeServiceRegistration?.dispose();
           activeBridgeServiceRegistration = undefined;
+          activeBridge = undefined;
+          activeBridgeServices = undefined;
           acceptWebRemoteControlBridgeInvalidation(
             activeRelayProtocol,
             payload.bridgeSessionId,
@@ -1532,6 +1549,10 @@ async function bootstrapExternalRelayWebRemoteControl(
     currentTaskId = response.bridge.initialTaskId;
     await updateMobileViewState(response.bridge.workspaceKey, response.bridge.initialTaskId);
     if (!isCurrent()) throw new Error("Workspace bridge request was superseded.");
+    // 回归十二：过 superseded 检查后才登记壳层复用引用，避免并发 open 交错时把已废弃
+    // 的 bridge/services 留给 openProjectDraft 复用。
+    activeBridge = response.bridge;
+    activeBridgeServices = services;
     return { bridge: response.bridge, services, relayProtocol };
   };
 
@@ -1584,6 +1605,8 @@ async function bootstrapExternalRelayWebRemoteControl(
             initialSidebarFileTreeOpen={initialSidebarFileTreeOpen}
             initialWebRemoteControlMobileNavigationIntent={initialNavigationIntent}
             webRemoteControlTerminalTransportState={terminalTransportState}
+            // 连接主体（specs/multi-user.md §5）：机主/成员由 LAN token 决定；缺省 owner。
+            principal={connectionPrincipal}
             initialWorkspaceLoadingFallback={
               <WebRemoteControlLoadingScreen
                 state="paired"
@@ -1648,6 +1671,28 @@ async function bootstrapExternalRelayWebRemoteControl(
             projectId: null,
           })
         : null;
+    // 回归十二（2026-12-14，specs/partner-agents.md §5）：草稿目标就是当前已就绪的本地
+    // bridge 工作区时复用 bridge——重建会拆掉全部 workspace 服务订阅并整树重挂（Root
+    // key = bridgeSessionId），远控页每点一次侧栏「新建会话」闪一次。守卫从紧：仅带
+    // projectId 的本地草稿（远控侧栏/继承路径的 projectId 恒为当前 bridge 工作区项目，
+    // 跨工作区派发走 targetWorkspace / 远程 hostId，不满足即保持重建路径）；bridge 降级
+    // 或已被失效通知拆除时也保持重建。
+    if (
+      projectId !== null &&
+      activeBridge?.kind === "local" &&
+      activeBridgeServices &&
+      activeRelayProtocol &&
+      !activeRelayProtocol.isDegraded() &&
+      (!request.hostId || request.hostId === "local") &&
+      !(typeof request === "object" && request !== null && request.targetWorkspace) &&
+      request.remoteProjectMembershipId === undefined
+    ) {
+      renderExternalRelayRoot(activeBridgeServices, activeBridge, "chat", {
+        ...request,
+        projectId,
+      });
+      return;
+    }
     const result = await openWorkspaceBridge(currentWorkspaceKey ?? "project-navigation", {
       project: {
         projectId,
@@ -1703,6 +1748,7 @@ async function bootstrapExternalRelayWebRemoteControl(
             initialTaskId={taskId}
             initialWebRemoteControlMobileNavigationIntent={undefined}
             webRemoteControlTerminalTransportState={terminalTransportState}
+            principal={connectionPrincipal}
             initialWorkspaceLoadingFallback={
               <WebRemoteControlLoadingScreen
                 state="paired"
@@ -1756,6 +1802,9 @@ async function bootstrapExternalRelayWebRemoteControl(
   }) => {
     const bootstrapResult = await checkDesktopVersion();
     if (!bootstrapResult || terminated || versionGuard.isBlocked()) return;
+    // 连接主体（specs/multi-user.md §5）：bootstrap 回给「我是谁」，后续每次 Root 渲染
+    // （含 switchWorkspace 重挂）都带上；旧桌面缺省 = 按 owner 口径处理。
+    connectionPrincipal = bootstrapResult.principal;
     const selectedWorkspace = resolveWebRemoteControlRecoveryTarget(bootstrapResult, options);
     if (!selectedWorkspace) {
       throw toWebRemoteControlFailure(

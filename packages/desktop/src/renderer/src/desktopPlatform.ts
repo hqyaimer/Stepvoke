@@ -117,6 +117,27 @@ export function createDesktopPlatform(options: {
     rotateLanRemoteControlPairingCode: window.stepvoke.rotateLanRemoteControlPairingCode
       ? () => window.stepvoke.rotateLanRemoteControlPairingCode!()
       : undefined,
+    // LAN 多用户成员 CRUD（specs/multi-user.md §4）：旧 preload 缺桥时按缺省处理。
+    listLanRemoteControlPersons: window.stepvoke.listLanRemoteControlPersons
+      ? () => window.stepvoke.listLanRemoteControlPersons!()
+      : undefined,
+    createLanRemoteControlPerson: window.stepvoke.createLanRemoteControlPerson
+      ? (displayName: string) => window.stepvoke.createLanRemoteControlPerson!(displayName)
+      : undefined,
+    setLanRemoteControlPersonDisabled: window.stepvoke.setLanRemoteControlPersonDisabled
+      ? (personId: string, disabled: boolean) =>
+          window.stepvoke.setLanRemoteControlPersonDisabled!(personId, disabled)
+      : undefined,
+    // 成员项目访问白名单写面（specs/multi-user.md §5.6）：旧 preload 缺桥时按缺省处理。
+    setLanRemoteControlPersonProjectAccess: window.stepvoke.setLanRemoteControlPersonProjectAccess
+      ? (personId: string, projectPaths: string[]) =>
+          window.stepvoke.setLanRemoteControlPersonProjectAccess!(personId, projectPaths)
+      : undefined,
+    // 编辑成员改名写面（specs/multi-user.md §5.6）：旧 preload 缺桥时按缺省处理。
+    setLanRemoteControlPersonDisplayName: window.stepvoke.setLanRemoteControlPersonDisplayName
+      ? (personId: string, displayName: string) =>
+          window.stepvoke.setLanRemoteControlPersonDisplayName!(personId, displayName)
+      : undefined,
     onWebRemoteControlReconnectWorkspace: (handler) =>
       window.stepvoke.onWebRemoteControlReconnectWorkspace?.(handler) ?? (() => {}),
     onWebRemoteControlRendererAction: (handler) =>

@@ -555,6 +555,26 @@ export async function executeTurnCommand(
                   : {}),
               }
             : {}),
+          // 多用户人类身份（2026-12-11 批 1，specs/multi-user.md §5.4）：sender=user 且
+          // 带 host 盖印的 userId 才随 TurnStarted 下发（投影进 originMeta.senderUserId，
+          // UI 据此区分「本人/他人」消息）；匿名输入与旧行缺席，不回填。注意不下发
+          // inputSender（保持真实用户行 origin=realUser 的既有归类，左右侧由 UI 按
+          // principal 判定），与上方 agent 来源门互斥。
+          ...(options?.systemStatus &&
+          options.systemStatus.sender === "user" &&
+          options.systemStatus.userId
+            ? {
+                inputUserId: options.systemStatus.userId,
+                ...(options.systemStatus.userRole
+                  ? { inputUserRole: options.systemStatus.userRole }
+                  : {}),
+                // 成员显示名（batch 2 注入 displayName 时随行）：他人用户块显示「谁发的」；
+                // 机主/匿名缺席（UI 按角色回退）。
+                ...(options.systemStatus.senderName
+                  ? { inputSenderLabel: options.systemStatus.senderName }
+                  : {}),
+              }
+            : {}),
           ...(inputOrigin ? { inputOrigin } : {}),
           inputVisibility: options?.inputVisibility,
           originMeta: options?.originMeta,
@@ -872,6 +892,9 @@ export async function executeTurnCommand(
           ...(options?.automationId ? { automationId: options.automationId } : {}),
           // 闲时派发轮的身份进入 loop state，供工具执行边界 deny OffPeakCreate。
           ...(options?.offPeakTaskId ? { offPeakTaskId: options.offPeakTaskId } : {}),
+          // 本轮发起人的人类身份（specs/multi-user.md §7）：随 loop state 进工具执行
+          // 边界（审计用，不进模型上下文/工具入参）；匿名输入缺席。
+          ...(options?.systemStatus?.userId ? { requesterUserId: options.systemStatus.userId } : {}),
           ...(options?.offPeakExecutionId
             ? { offPeakExecutionId: options.offPeakExecutionId }
             : {}),

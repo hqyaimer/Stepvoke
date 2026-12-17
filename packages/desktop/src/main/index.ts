@@ -143,7 +143,7 @@ import {
   resolveExplicitStartupWorkspaceBootstrap,
 } from "./startupWorkspaceDeepLinkGate.js";
 import { createWebRemoteControlManager } from "./webRemoteControlManager.js";
-import { createLanRemoteControlController } from "./lanRemoteControl/index.js";
+import { buildLanRemoteControlPersonSid, createLanRemoteControlController } from "./lanRemoteControl/index.js";
 import {
   createMobileLogSink,
   createWebRemoteControlDeviceStorage,
@@ -971,6 +971,9 @@ const webRemoteControlAppVersion = STEPVOKE_VERSION || app.getVersion();
 const lanRemoteControlController = createLanRemoteControlController({
   loadCredential: (key) => webRemoteControlCredentialService.load(key),
   saveCredential: (key, value) => webRemoteControlCredentialService.save(key, value),
+  // 多用户成员注册表（specs/multi-user.md §4）：名单落 AppSettings，token 落 credential。
+  loadSettings: async () => mainSettingService.get(),
+  patchSettings: (patch) => mainSettingService.update(patch),
   logger,
   resourcesPath: process.resourcesPath,
   deviceMid,
@@ -1059,6 +1062,31 @@ const webRemoteControlManager = createWebRemoteControlManager({
     const userId = await loadRemoteControlUserId();
     const authorization = await loadRemoteControlAuthorization(userId);
     return authorization ? { userId, jwt: authorization.slice("Bearer ".length) } : undefined;
+  },
+  // 多用户（specs/multi-user.md §5）：terminal 连接主体反查（LAN 服务器按 token 绑定），
+  // bridge-open 建 attachment 与 bootstrap-response 都据此区分机主/成员。
+  // 成员项目访问白名单（§5.6）随 principal.allowedProjectPaths 携带，manager 直接消费。
+  getTerminalPrincipal: (deviceSid) => lanRemoteControlController.getTerminalPrincipal(deviceSid),
+  // 成员项目白名单现查（§5.6 即时生效）：manager 每帧/每次列表过滤都查这份缓存，
+  // main 在白名单写盘后调用 refreshLanMemberProjectAccess 驱动它刷新。
+  loadLanMemberAllowedProjectPaths: async (personId) => {
+    try {
+      return await lanRemoteControlController.getPersonProjectAccess(personId);
+    } catch {
+      return undefined;
+    }
+  },
+  // LAN 成员会话宿主窗口（specs/multi-user.md §5.2）：成员 device 连接没有真实窗口，
+  // host 面调用统一落到有 workspace 快照的首个应用窗口（快照缺失时退首个可用窗口）。
+  getLanMemberHostWindowId: () => {
+    const windows = getApplicationWindowsExcludingCuaIndicator().filter(
+      (win) => !win.isDestroyed(),
+    );
+    return (
+      windows.find(
+        (win) => (lastSyncedWebRemoteControlWorkspaces.get(win.id)?.length ?? 0) > 0,
+      ) ?? windows[0]
+    )?.id;
   },
   deviceStorage: createWebRemoteControlDeviceStorage({
     deleteLegacyCredential: () =>
@@ -1296,6 +1324,32 @@ async function getAutoUpdatePreferences() {
   };
 }
 
+/**
+ * LAN 多用户成员 device 会话对账（specs/multi-user.md §5.2，2026-12-11 真机修复）：
+ * 每个启用成员一条 device 连接，device_sid = 成员专属 sid（`lan-u-<personId>`），与成员
+ * 链接里的 sid 配对——此前成员页面 auth_init 后永远 waiting（无 device 连接），页面超时
+ * 报「桌面端离线」。吊销/停用/关开关即停对应会话（成员页面立即离线）。
+ */
+async function syncLanMemberRemoteControlSessions(): Promise<void> {
+  if (!lanRemoteControlController.isLanModeActive()) {
+    webRemoteControlManager.syncLanMemberSessions([]);
+    return;
+  }
+  try {
+    const persons = await lanRemoteControlController.listPersons();
+    webRemoteControlManager.syncLanMemberSessions(
+      persons
+        .filter((person) => !person.disabled)
+        .map((person) => ({
+          deviceSid: buildLanRemoteControlPersonSid(person.personId),
+          displayName: person.displayName,
+        })),
+    );
+  } catch (error) {
+    logger.warn("[lan-remote-control] sync member sessions failed", error);
+  }
+}
+
 /** LAN 远控设置联动：启停本地 mini-relay，并在 OFF→ON 边沿标记待自动开启。 */
 async function reconcileLanRemoteControlSettings(
   patch: Pick<
@@ -1306,6 +1360,13 @@ async function reconcileLanRemoteControlSettings(
   const settings = await mainSettingService.get();
   const enabled = patch.lanRemoteControlEnabled ?? settings.lanRemoteControlEnabled ?? false;
   const wasActive = lanRemoteControlController.isLanModeActive();
+  const portChanged =
+    patch.lanRemoteControlPort !== undefined &&
+    patch.lanRemoteControlPort !== settings.lanRemoteControlPort;
+  if (portChanged && wasActive) {
+    // 换端口：成员会话的 relay URL 已失效，先全停再由 applySettings 后的对账重建。
+    webRemoteControlManager.syncLanMemberSessions([]);
+  }
   try {
     await lanRemoteControlController.applySettings({
       lanRemoteControlEnabled: enabled,
@@ -1315,6 +1376,8 @@ async function reconcileLanRemoteControlSettings(
     logger.warn("[lan-remote-control] apply settings failed", error);
     return;
   }
+  // 成员 device 会话随开关/端口/成员名单对账（ON→按启用名单拉起、OFF→全停）。
+  void syncLanMemberRemoteControlSessions();
   if (enabled && !wasActive) {
     lanRemoteControlAutoStartPending = true;
     // Bugfix（2026-11-29 真机实测）：workspace 同步 IPC 只在 tab 变化时才从 renderer 发来，
@@ -2402,6 +2465,9 @@ app.whenReady().then(async () => {
     ) {
       lanRemoteControlAutoStartPending = true;
     }
+    // LAN 已开启时对账成员 device 会话；宿主窗口未就绪会延迟，首个 workspace 快照
+    // 到达后由 syncWebRemoteControlWorkspaces 再对账（specs/multi-user.md §5.2）。
+    void syncLanMemberRemoteControlSessions();
   } catch (error) {
     logger.warn("[lan-remote-control] initialize failed", error);
   }
@@ -2675,6 +2741,9 @@ app.whenReady().then(async () => {
       // reconcileLanRemoteControlSettings 的 OFF→ON 边沿要用它立即拉起远控 runtime。
       lastSyncedWebRemoteControlWorkspaces.set(windowId, workspaces);
       webRemoteControlManager.syncAvailableWorkspaces(windowId, workspaces);
+      // 成员会话宿主窗口就绪后的对账入口：启动时窗口未就绪而延迟的成员 device 会话
+      // 在首个 workspace 快照到达后拉起（specs/multi-user.md §5.2）。
+      void syncLanMemberRemoteControlSessions();
       void (async () => {
         const restored = await webRemoteControlManager.restorePreviouslyEnabled(
           windowId,
@@ -2706,6 +2775,55 @@ app.whenReady().then(async () => {
       return lanRemoteControlController.buildLanRemoteControlStatus(
         (await mainSettingService.get()).lanRemoteControlEnabled ?? false,
       );
+    },
+    // LAN 多用户成员 CRUD（specs/multi-user.md §4）：token 只在创建应答出现一次；
+    // 列表按已存 token 重拼链接（与创建应答同暴露面，均为机主设置页专用查询）。
+    listLanRemoteControlPersons: async () => {
+      const persons = await lanRemoteControlController.listPersons();
+      return Promise.all(
+        persons.map(async (person) => ({
+          ...person,
+          ...(await lanRemoteControlController.buildStoredPersonConnectUrl(person.personId)
+            .then((connectUrl) => (connectUrl ? { connectUrl } : {}))),
+        })),
+      );
+    },
+    createLanRemoteControlPerson: async (displayName: string) => {
+      const person = await lanRemoteControlController.createPerson(displayName);
+      // 新成员立即可连：对账拉起该成员的 device 会话（specs/multi-user.md §5.2）。
+      void syncLanMemberRemoteControlSessions();
+      const connectUrl = await lanRemoteControlController.buildPersonConnectUrl(
+        person.personId,
+        person.token,
+      );
+      return {
+        person: {
+          personId: person.personId,
+          displayName: person.displayName,
+          createdAt: person.createdAt,
+          ...(person.disabled ? { disabled: true } : {}),
+        },
+        ...(connectUrl ? { connectUrl } : {}),
+      };
+    },
+    setLanRemoteControlPersonDisabled: async (personId: string, disabled: boolean) => {
+      await lanRemoteControlController.setPersonDisabled(personId, disabled);
+      // 吊销/恢复立即对账：吊销后成员 device 会话即停（页面立即离线，token 已失效）。
+      void syncLanMemberRemoteControlSessions();
+    },
+    // 成员项目访问控制（specs/multi-user.md §5.6）：写面（勾选列表数据源由设置页直读
+    // projectService——与项目树同源，避免 launcher 注册表 id 脱节）。改配置在成员
+    // 重连/刷新后生效（principal 连接时固化），这里不做热更新。
+    setLanRemoteControlPersonProjectAccess: async (personId: string, projectPaths: string[]) => {
+      await lanRemoteControlController.setPersonProjectAccess(personId, projectPaths);
+      // 收回即时生效（specs/multi-user.md §5.6）：现查缓存刷新 → 已收回的进行中 bridge
+      // 立即降级踢出 + 工作区列表强制重推（rpc-frame 每帧现查兜底窗口期）。
+      await webRemoteControlManager.refreshLanMemberProjectAccess(personId);
+    },
+    // 编辑成员（2026-12-12 用户裁决：改名与项目白名单同弹窗）。改名生效同白名单 = 成员
+    // 重连/页面刷新（principal 连接时固化）；旧消息 senderName 是发送时刻快照，不变。
+    setLanRemoteControlPersonDisplayName: async (personId: string, displayName: string) => {
+      await lanRemoteControlController.setPersonDisplayName(personId, displayName);
     },
     syncAppSettings: syncImmediateAppSettings,
     // 设置页置灰查询：monitor 带 stale 缓存，装完 AppIndicator 扩展重开设置页即可刷新。

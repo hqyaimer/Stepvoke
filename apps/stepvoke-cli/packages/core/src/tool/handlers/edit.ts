@@ -29,6 +29,7 @@ import {
 } from "@stepvoke/contracts";
 import { createStructuredPatch } from "../diff.js";
 import { stampMemoryOriginSessionId } from "../../memory/origin-session.js";
+import { registerAgentFileWriteAfterTool } from "./agent-files-hook.js";
 import {
   findEditMatch,
   normalizeLineEndings,
@@ -520,6 +521,10 @@ async function writeEditResult(input: {
     { signal: input.context.abortSignal },
   );
   const fsWriteMs = elapsedMsSince(writeStartedAt);
+
+  // 共享面文件自动登记（2026-12-13，specs/partner-agents.md §6 三层覆盖之①层主路径）：
+  // Edit 落盘成功即 fire-and-forget 登记（与 Write 同款 hook；失败由对账自愈兜底）。
+  registerAgentFileWriteAfterTool(input.context, input.filePath);
 
   const readFileStateEntry = updateReadFileStateAfterEdit(
     input.context.readFileState,

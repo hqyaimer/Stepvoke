@@ -40,7 +40,8 @@ export interface AgentContactDispatchTaskService {
     content: string;
     clientMode: "desktop-continuous";
     systemStatus: {
-      sender: "master" | "worker";
+      /** partner = 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）。 */
+      sender: "master" | "worker" | "partner";
       senderId?: string;
       senderName?: string;
       fromSessionId: string;
@@ -50,6 +51,8 @@ export interface AgentContactDispatchTaskService {
       requestId?: string;
       /** 回复注入连线锚点（2026-12-09 消息流看板配套，specs/message-flow-board.md §5）。 */
       replyToRequestId?: string;
+      /** 人类发起人（2026-12-11 specs/multi-user.md §7）：随投递进接收方输入。 */
+      userId?: string;
     };
   }): Promise<void>;
 }
@@ -61,13 +64,17 @@ export interface AgentContactDispatchHostRequest {
   targetAgentId: string;
   targetSessionId?: string;
   fromSessionId: string;
-  senderKind: "master" | "worker";
+  /** 发起方身份（<system-status> sender；partner = 分管用户代理，2026-12-14 回归九）。 */
+  senderKind: "master" | "worker" | "partner";
+  /** 发起方身份 id（worker = wkr-id，partner = 成员 personId）；master 缺省。 */
   senderId?: string;
   senderDisplayName: string;
   /** 请求 id（2026-11-29 回复绑定）：needReply=true 的请求投递携带。 */
   requestId?: string;
   /** 回复注入连线锚点（2026-12-09 消息流看板配套）：回复注入投递携带。 */
   replyToRequestId?: string;
+  /** 发起轮的人类发起人（2026-12-11 specs/multi-user.md §7）：随投递进接收方 systemStatus。 */
+  userId?: string;
   message: string;
   needReply: boolean;
   trace?: unknown;
@@ -79,7 +86,9 @@ export type AgentContactDispatchHostResult = {
   error?: string;
 };
 
-/** host 装配层注入的解析依赖（协议零改动：项目归属由 host 侧自行解析，模型无感）。 */
+/**
+ * host 装配层注入的解析依赖（协议零改动：项目归属由 host 侧自行解析，模型无感）。
+ */
 export interface AgentContactDispatchDeps {
   /**
    * 工作区 → 项目 id（host 项目树解析，与触发器引擎 listWorkspaces 同源）。
@@ -87,6 +96,36 @@ export interface AgentContactDispatchDeps {
    * 解析失败/未匹配返回 undefined，会话退回未归属态，不阻断投递。
    */
   resolveProjectId?(workspacePath: string): Promise<string | undefined>;
+  /**
+   * 分管联系人执法（2026-12-14 用户裁决，specs/partner-agents.md §5「可见智能体」机制
+   * 面传导；2026-12-17 去产权改判——ownerId 只作创建来源记账，无产权语义）：source
+   * 会话是成员用户代理时，ContactAgent 的 worker 目标必须在
+   * 「机主勾选集 ∪ 本人自建」内；master 恒可达（必要沟通
+   * 契约）。返回 undefined = 非分管来源/解析缺席（机主与 worker 来源不执法）；allowed
+   * = false 时投递在寻址前拒绝（不给未勾选目标建会话的机会），reason 进工具面 failed
+   * 输出。host 每次派发现查设置——机主改勾选即时生效，无会话快照陈旧问题。
+   */
+  resolvePartnerWorkerContact?(params: {
+    workspacePath: string;
+    fromSessionId: string;
+    targetAgentId: string;
+    targetSessionId?: string;
+  }): Promise<{ allowed: boolean; reason?: string; partnerPersonId?: string } | undefined>;
+  /**
+   * 成员派发会话创建（2026-12-16 真机缺口修复，specs/multi-user.md §12.18）：source 是
+   * 成员用户代理且目标为新建 worker 会话时，创建必须落成员受管环境 + 三章同盖——
+   * 此前走默认 createTask 落机主主目录（真机实锤：worker 回复 pwd=主目录 master、任务行
+   * worktree_root=null、无归属章），成员派发的 worker 在机主目录读写 = 跨环境泄漏，且
+   * 会话无主（成员树不可见、反投影进机主 worker 组）。实现 = partner 目录服务的
+   * createMemberDispatchWorkerSession（恒新建核心，跳过勾选集复查——本执法面已完成
+   * 「勾选集 ∪ 名册自有」更宽判定）。创建失败由调用方按 failed 收口（fail-closed，
+   * 绝不回落主目录默认创建）。
+   */
+  createMemberDispatchSession?(params: {
+    workspacePath: string;
+    personId: string;
+    workerId: string;
+  }): Promise<{ sessionId: string }>;
 }
 
 /**
@@ -102,12 +141,62 @@ export async function dispatchAgentContactToTaskService(
     return { status: "failed", error: "Stepvoke task service is unavailable on this host." };
   }
   try {
+    // 0. 分管联系人执法（2026-12-14）：先于寻址拒绝——未勾选目标连会话都不建。解析
+    // 面异常按不执法放行（fail-open：执法面自身故障不能瘫痪所有人的 ContactAgent）。
+    // verdict.partnerPersonId（2026-12-16）：source 为成员用户代理时回带发起人，供
+    // 新建分支路由成员环境创建（createMemberDispatchSession）。
+    let contactVerdict:
+      | { allowed: boolean; reason?: string; partnerPersonId?: string }
+      | undefined;
+    if (deps?.resolvePartnerWorkerContact) {
+      contactVerdict = await deps
+        .resolvePartnerWorkerContact({
+          workspacePath: request.workspacePath,
+          fromSessionId: request.fromSessionId,
+          targetAgentId: request.targetAgentId,
+          ...(request.targetSessionId ? { targetSessionId: request.targetSessionId } : {}),
+        })
+        .catch(() => undefined);
+      if (contactVerdict && !contactVerdict.allowed) {
+        return {
+          status: "failed",
+          // 拒因缺省只陈述不可达事实；不引导改道 master（用户裁决：用户代理本身即管理
+          // 节点，且 master 可被不勾选——改道引导可能指向同样不可达的目标）。
+          error:
+            contactVerdict.reason ??
+            `Worker ${request.targetAgentId} is not in your member's visible agent set (curated by the project owner) and is not owned by your domain — communication with it is not available.`,
+        };
+      }
+    }
     // 1. 寻址（2026-11-21 实测裁决）：显式 sessionId = 续聊该会话；缺省 = 一定新建
     //（worker 会话带 agentIdentity；master 缺席 = 普通 master 会话）。不给"目标最新
     // 会话"回退——续聊地址必须来自"之前被联系过"（发起方显式给出）。
     let taskId: string;
     if (request.targetSessionId) {
       taskId = request.targetSessionId;
+    } else if (
+      contactVerdict?.partnerPersonId &&
+      request.targetAgentId !== "master" &&
+      deps?.createMemberDispatchSession
+    ) {
+      // 成员派发环境接入（2026-12-16 真机缺口修复，specs/multi-user.md §12.18）：成员
+      // 用户代理经 ContactAgent 新建 worker 会话必须落成员受管环境（cwd=worktree）+
+      // 三章同盖——走 partner 目录服务的恒新建核心，不走下方默认 createTask。fail-closed：
+      // 创建失败按 failed 收口，绝不静默回落主目录默认创建（跨环境泄漏正是本次修复对象）。
+      try {
+        const memberCreated = await deps.createMemberDispatchSession({
+          workspacePath: request.workspacePath,
+          personId: contactVerdict.partnerPersonId,
+          workerId: request.targetAgentId,
+        });
+        taskId = memberCreated.sessionId;
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        return {
+          status: "failed",
+          error: `Member session creation failed: ${detail}`,
+        };
+      }
     } else {
       // 新建会话补项目归属（2026-11-21 实测修复）：host 按工作区解析 projectId——缺失
       // 时任务行无法归入项目主智能体组（落"未分组"），worker 会话的组准入也会被跳过。
@@ -167,6 +256,9 @@ export async function dispatchAgentContactToTaskService(
         // 回注/合成回复注入进发起方会话时随 systemStatus 透传——发起方忙时排队同样
         // 保真（systemStatus 是唯一全链保真通道），看板据此把回复线钉死到请求线。
         ...(request.replyToRequestId ? { replyToRequestId: request.replyToRequestId } : {}),
+        // 人类发起人（2026-12-11 specs/multi-user.md §7）：master 派发时把发起人带给
+        // 接收方会话——接收方轮的参与者数据面与本轮工具审计（loop state 收集）都靠它。
+        ...(request.userId ? { userId: request.userId } : {}),
       },
     });
     return { status: "delivered", sessionId: taskId };

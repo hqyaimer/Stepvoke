@@ -199,6 +199,29 @@ function serializeMetaJson(meta: StepvokeTaskMeta): string {
   return JSON.stringify(meta);
 }
 
+/**
+ * host 管理侧 partner 字段提取（specs/partner-agents.md §5；CLI facts 永不携带）。用于
+ * applyCliFacts 预留行分支的 writeRecord 全量替换前，从既有行 meta_json 原样取回
+ * partner 章/激活标志/参与台账——这些字段可能先于首条 CLI 事实落库（成员创建时预建、
+ * 连接时激活、发消息记账），漏保留会在首个 facts 快照被整包覆盖打掉。
+ */
+function readPartnerManagedMetaFields(metaJson: string | undefined): Partial<StepvokeTaskMeta> {
+  if (!metaJson) return {};
+  try {
+    const parsed = stepvokeTaskMetaSchema.safeParse(JSON.parse(metaJson));
+    if (!parsed.success) return {};
+    const meta = parsed.data as StepvokeTaskMeta;
+    return {
+      ...(meta.partnerPersonId ? { partnerPersonId: meta.partnerPersonId } : {}),
+      ...(meta.partnerName ? { partnerName: meta.partnerName } : {}),
+      ...(meta.partnerActivated !== undefined ? { partnerActivated: meta.partnerActivated } : {}),
+      ...(meta.relatedUserIds ? { relatedUserIds: meta.relatedUserIds } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 function normalizeLimit(limit: number | undefined): number | null {
   return typeof limit === "number" && Number.isFinite(limit) && limit > 0
     ? Math.floor(limit)
@@ -356,8 +379,13 @@ export class TaskIndexRepo {
     ]);
   }
 
-  /** 项目树 root 反查工作区归属项目（projects 表很小，同步查询即可；异常按未归属收口）。 */
-  private resolveProjectIdForAdmission(workspacePath: string): string | null | undefined {
+  /**
+   * 项目树 root 反查工作区归属项目（projects 表很小，同步查询即可；异常按未归属收口）。
+   * admit 内部消费；2026-12-13 起对成员用户代理目录服务（partnerSessionDirectory）开放——
+   * ensure 预建用户代理会话时据此把 projectId 带进 createSession（预建窗口内确定性归属，
+   * 不依赖行预留时的路径发现；激活分支依赖行上 projectId，缺了会整段跳过）。
+   */
+  resolveProjectIdForAdmission(workspacePath: string): string | null | undefined {
     try {
       const tree = projectStorage
         .repository(this.getDatabase(), this.storageHostId)
@@ -1026,6 +1054,11 @@ export class TaskIndexRepo {
             meta: {
               ...params.meta,
               ...(existing?.title_overridden === 1 ? { title: existing.title } : {}),
+              // host 管理侧 partner 字段原样保留（2026-12-13 真机回归修复）：预建/激活/
+              // 参与台账先于首条 CLI 事实落章，而 writeRecord 是 meta_json 全量替换——
+              // 不带此保留块，首个 facts 快照会把 partnerActivated/relatedUserIds 打掉
+              // （实测 sess_10311630 激活章消失 → 幂等查询扑空 → 复制出第二个用户代理）。
+              ...readPartnerManagedMetaFields(existing?.meta_json),
             },
             pinned: existing?.pinned === 1,
             archived: existing?.archived === 1,
@@ -1092,6 +1125,23 @@ export class TaskIndexRepo {
           );
           persisted = this.getTaskRow(params.meta)!;
         }
+        // 分管合伙人（用户代理）身份合并（specs/partner-agents.md §5）：同 worker 补漏
+        // 纪律——CLI meta 携带 partner 身份且行上缺失/不一致时合并回 meta_json；host 管理
+        // 侧字段（partnerActivated/relatedUserIds）CLI facts 永不携带，persisted 值原样
+        // 保留（spread 顺序保证 CLI 覆盖身份、持久化保留管理态）。
+        if (params.meta.partnerPersonId && persistedMeta.partnerPersonId !== params.meta.partnerPersonId) {
+          const merged = {
+            ...persistedMeta,
+            partnerPersonId: params.meta.partnerPersonId,
+            ...(params.meta.partnerName ? { partnerName: params.meta.partnerName } : {}),
+          };
+          db.prepare("UPDATE tasks SET meta_json=? WHERE workspace_key=? AND task_id=?").run(
+            serializeMetaJson(merged),
+            workspaceKey(params.meta),
+            params.meta.taskId,
+          );
+          persisted = this.getTaskRow(params.meta)!;
+        }
         this.admitTaskGroup(
           rowToMeta(persisted),
           persisted.archived === 1,
@@ -1104,6 +1154,154 @@ export class TaskIndexRepo {
         throw error;
       }
     });
+  }
+
+  /**
+   * 任务行 meta_json 字段合并（2026-12-13 伙伴目录专用，specs/partner-agents.md §5）：
+   * 预建盖章（partnerPersonId/partnerName）、激活翻标志（partnerActivated）、参与台账
+   * （relatedUserIds 并集）。行不存在返回 undefined（会话行未落库——调用方用返回值判定
+   * 是否需要重试，典型时序：预建直创的行由 applyCliFacts 首见补齐后才有落点）。
+   */
+  async mergeTaskMetaFields(params: {
+    workspacePath: string;
+    workspaceIdentity?: string;
+    taskId: string;
+    fields: Partial<StepvokeTaskMeta>;
+  }): Promise<StepvokeTaskMeta | undefined> {
+    await this.ensureReady();
+    return this.enqueueWrite(params, () => {
+      const db = this.getDatabase();
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const row = this.getTaskRow(params);
+        if (!row) {
+          db.exec("COMMIT");
+          return undefined;
+        }
+        const merged: StepvokeTaskMeta = { ...rowToMeta(row), ...params.fields };
+        db.prepare("UPDATE tasks SET meta_json=? WHERE workspace_key=? AND task_id=?").run(
+          serializeMetaJson(merged),
+          workspaceKey(params),
+          params.taskId,
+        );
+        db.exec("COMMIT");
+        return merged;
+      } catch (error) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        throw error;
+      }
+    });
+  }
+
+  /** 按成员查用户代理任务行（预建查重 / 路由复用 / 激活遍历的查询面）。已归档行排除
+   * （2026-12-15 批 4 存量一律重建，specs/multi-user.md §8.2 裁决 2：归档 = 只读、不再
+   * 路由复用/ensure 查重——新行由 ensure 落地后接管）。 */
+  async listPartnerTaskRows(params: {
+    personId: string;
+    workspacePath?: string;
+    workspaceIdentity?: string;
+  }): Promise<
+    Array<{
+      taskId: string;
+      workspacePath: string;
+      workspaceIdentity?: string;
+      projectId?: string;
+      partnerName?: string;
+      activated: boolean;
+      /** 该会话落库的成员环境根（tasks.worktree_root）；NULL = 批 4 前 cwd=主目录。 */
+      worktreeRoot?: string;
+    }>
+  > {
+    await this.ensureReady();
+    const readPartnerMeta = (
+      metaJson: string,
+    ): { personId: string; partnerName?: string; activated: boolean; archived: boolean } | undefined => {
+      try {
+        const parsed = stepvokeTaskMetaSchema.safeParse(JSON.parse(metaJson));
+        if (!parsed.success) return undefined;
+        const meta = parsed.data as StepvokeTaskMeta;
+        const partnerPersonId = meta.partnerPersonId;
+        if (typeof partnerPersonId !== "string") return undefined;
+        // 成员私有 worker 会话行排除（2026-12-16 真机回归，specs/multi-user.md §12.18）：
+        // meta 同时携带 partnerPersonId 与 workerId 的行不是用户代理行。本查询四个消费方
+        // （findPartnerSession 路由复用 / ensurePartnerSession 查重 / activateMemberPartners
+        // 激活遍历 / listActivatedPartnerGroupIds）全是 UA 语义——不排除的话激活遍历会把
+        // 成员私有 worker 会话误挂进用户代理确定性组（成员重连即复现），复用/查重也存在
+        // 按创建序误拾 worker 行的时序面。
+        if (typeof meta.workerId === "string" && meta.workerId.length > 0) return undefined;
+        return {
+          personId: partnerPersonId,
+          ...(meta.partnerName ? { partnerName: meta.partnerName } : {}),
+          activated: meta.partnerActivated === true,
+          archived: meta.partnerArchived === true,
+        };
+      } catch {
+        return undefined;
+      }
+    };
+    const toEntry = (row: {
+      task_id: string;
+      workspace_path: string;
+      workspace_identity: string | null;
+      project_id: string | null;
+      worktree_root: string | null;
+      meta_json: string;
+    }) => {
+      const partner = readPartnerMeta(row.meta_json);
+      // personId 精判（2026-12-13 真机回归修复）：workspace 分支按键取行，同工作区并存
+      // 多个成员的用户代理行；不比对会把别人的会话当自己的——ensure 幂等误跳过（实测
+      // 新成员建不出用户代理），路由重定向更是跨成员串人。LIKE 预筛只是预筛，判定以
+      // meta.partnerPersonId 精确相等为准。
+      if (!partner || partner.personId !== params.personId || partner.archived) return [];
+      return [
+        {
+          taskId: row.task_id,
+          workspacePath: row.workspace_path,
+          ...(row.workspace_identity ? { workspaceIdentity: row.workspace_identity } : {}),
+          ...(row.project_id ? { projectId: row.project_id } : {}),
+          ...(partner.partnerName ? { partnerName: partner.partnerName } : {}),
+          activated: partner.activated,
+          ...(row.worktree_root ? { worktreeRoot: row.worktree_root } : {}),
+        },
+      ];
+    };
+    const database = this.getDatabase();
+    if (params.workspacePath !== undefined) {
+      const rows = database
+        .prepare(
+          // created_at 升序：同人并存多行（历史复制）时 findPartnerSession/ensure 的
+          // rows[0] 稳定取最初的用户代理会话，重定向目标不漂移。
+          "SELECT task_id, workspace_path, workspace_identity, project_id, worktree_root, meta_json FROM tasks WHERE workspace_key=? AND deleted=0 ORDER BY created_at ASC",
+        )
+        .all(
+          workspaceKey({
+            workspacePath: params.workspacePath,
+            workspaceIdentity: params.workspaceIdentity,
+          }),
+        ) as Array<{
+        task_id: string;
+        workspace_path: string;
+        workspace_identity: string | null;
+        project_id: string | null;
+        worktree_root: string | null;
+        meta_json: string;
+      }>;
+      return rows.flatMap(toEntry);
+    }
+    // 全库扫（成员名册体量小；LIKE 预筛 + JS 精判，避免 JSON 函数兼容面）。
+    const rows = database
+      .prepare(
+        "SELECT task_id, workspace_path, workspace_identity, project_id, worktree_root, meta_json FROM tasks WHERE deleted=0 AND meta_json LIKE ? ORDER BY created_at ASC",
+      )
+      .all(`%${params.personId}%`) as Array<{
+      task_id: string;
+      workspace_path: string;
+      workspace_identity: string | null;
+      project_id: string | null;
+      worktree_root: string | null;
+      meta_json: string;
+    }>;
+    return rows.flatMap(toEntry);
   }
 
   async clearTaskUnreadIfMatches(params: {

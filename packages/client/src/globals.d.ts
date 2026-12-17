@@ -113,6 +113,16 @@ declare global {
       getLanRemoteControlStatus?(): Promise<import("@stepvoke/shared").LanRemoteControlStatus>;
       /** 轮换 LAN 远控配对码并返回刷新后的状态（旧收藏链接立即失效） */
       rotateLanRemoteControlPairingCode?(): Promise<import("@stepvoke/shared").LanRemoteControlStatus>;
+      /** 成员项目访问白名单写面（2026-12-12，specs/multi-user.md §5.6） */
+      setLanRemoteControlPersonProjectAccess?(
+        personId: string,
+        projectPaths: string[],
+      ): Promise<void>;
+      /** 改成员显示名（2026-12-12「编辑成员」弹窗；归属链全按 personId） */
+      setLanRemoteControlPersonDisplayName?(
+        personId: string,
+        displayName: string,
+      ): Promise<void>;
       /** 订阅当前窗口 Web 远程控制状态变化 */
       onWebRemoteControlStatusChanged?(
         handler: (status: WebRemoteControlStatus) => void,

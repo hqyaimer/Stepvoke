@@ -94,6 +94,8 @@ export interface AgentRuntimeInternal
   modelIoDir?: string;
   providerRuntimeHeadersPort?: ProviderRuntimeHeadersPort;
   browserControlPort?: AgentRuntimeDeps["browserControlPort"];
+  /** 成员名册可见集（2026-12-16 名单裁剪，specs/partner-agents.md §5）：缺席 = 不过滤。 */
+  partnerRosterScopePort?: AgentRuntimeDeps["partnerRosterScopePort"];
   modelRequestAdmission?: AgentRuntimeDeps["modelRequestAdmission"];
   sessionModelSelection: ModelSelection | undefined;
   messageHistory: MessageHistory;
@@ -122,6 +124,13 @@ export interface AgentRuntimeInternal
    * project instructions），会话级 sticky。仅 worker 会话在场，与 masterInstructions 互斥。
    */
   workerInstructions?: { workerId: string; content: string };
+  /**
+   * 分管合伙人注入段（2026-12-13，specs/partner-agents.md §3 域层 + 用户层）：
+   * context 初始化时由 partner-prompt.ts 拼接缓存（域边界/自治/锚定/沟通契约/防漂移 +
+   * 用户提示词；管理通用层走 collaboration section，第④段项目 AGENTS.md 走 builder
+   * 通用 project instructions），会话级 sticky。仅分管会话在场，与前两者互斥。
+   */
+  partnerInstructions?: { personId: string; content: string };
   // 新会话初始化时刚读过的 Git 尚未用于宣告；第一次判断后清除，恢复的会话不设。
   sessionStartGitPrefetch?: boolean;
   // 本 runtime 已确认不是 Git 仓库的目录；同一目录不再检查（目录里 git init 后由新 runtime 发现）。
@@ -211,6 +220,8 @@ export interface AgentRuntimeInternal
   skillLoadOutcome?: SkillLoadOutcome;
   workingDirectory: string;
   workspaceRoot: string;
+  /** 产品状态锚（specs/multi-user.md §8.3）；与 AgentRuntime.stateRoot 同源投影。 */
+  stateRoot: string;
   sessionStore?: SessionStorePort;
   sessionMailboxPort?: SessionMailboxPort;
   sessionPersisted: boolean;

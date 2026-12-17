@@ -105,6 +105,8 @@ export function useRootPlatformEffects({
   stepvokeProjects?: StepvokeProjectEntry[] | null;
 }) {
   const didBootstrapInitialWorkspaceRef = useRef(false);
+  // 回归十二（2026-12-14）：远控壳的草稿意图增量消费（见下方 effect 注释）。
+  const consumedInitialTaskDraftRef = useRef<CreateTaskOptions | undefined>(undefined);
   const baseServices = useOptionalBaseWorkspaceServices();
   const pendingShareImportRef = useRef<ShareImportIntent | null>(null);
   const [shareImportRevision, setShareImportRevision] = useState(0);
@@ -122,6 +124,8 @@ export function useRootPlatformEffects({
     }
 
     didBootstrapInitialWorkspaceRef.current = true;
+    // 挂载路径消费掉壳层注入的初始草稿意图；后续同引用不再由增量 effect 重复应用。
+    consumedInitialTaskDraftRef.current = initialTaskDraft;
     if (
       isDesktop &&
       initialWorkspaceAbsPath &&
@@ -206,6 +210,33 @@ export function useRootPlatformEffects({
     initialWorkspaceIdentity,
     initialWorkspacePurpose,
     setIsBootstrappingInitialWorkspace,
+    startDraftInWorkspace,
+  ]);
+
+  // 回归十二（2026-12-14，specs/partner-agents.md §5）：远控壳（web-remote-replayable）
+  // 的草稿意图原本只能在 Root 挂载时消费（initialTaskDraft 走上方挂载守卫块）——成员页
+  // 每点一次「新建会话」都被迫重开 workspace bridge（新 bridgeSessionId）并整树重挂
+  // （Root key = bridgeSessionId），侧栏订阅全部重建，表现为列表闪一下。bridge 复用后
+  // 壳层会在 Root 存活期间再次投递草稿意图，这里做增量消费：与已消费意图同引用跳过
+  // （含挂载路径已消费的那份），新引用 = 壳层新投递，直接落 startDraftInWorkspace，
+  // 与挂载路径同一归宿；跨工作区派发仍走壳层重建路径（壳层不投递，不受此 effect 影响）。
+  useEffect(() => {
+    if (clientMode !== "web-remote-replayable") return;
+    if (consumedInitialTaskDraftRef.current === initialTaskDraft) return;
+    consumedInitialTaskDraftRef.current = initialTaskDraft;
+    if (
+      !didBootstrapInitialWorkspaceRef.current ||
+      !initialWorkspaceAbsPath ||
+      !initialTaskDraft
+    ) {
+      return;
+    }
+    startDraftInWorkspace(initialWorkspaceAbsPath, initialWorkspaceIdentity, initialTaskDraft);
+  }, [
+    clientMode,
+    initialTaskDraft,
+    initialWorkspaceAbsPath,
+    initialWorkspaceIdentity,
     startDraftInWorkspace,
   ]);
 

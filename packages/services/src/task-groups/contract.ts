@@ -58,7 +58,13 @@ export interface ITaskGroupService {
   /** Host 验证存在性和类型后首次登记；读取结构本身不写数据。 */
   admit(input: {
     tasks: GroupTaskRef[];
-    placement?: { task: GroupTaskRef; groupId: string | null; creationId: string };
+    placement?: {
+      task: GroupTaskRef;
+      groupId: string | null;
+      creationId: string;
+      /** 回归十二（2026-12-14）：确定性伙伴组准入补洞——任务无组时补挂，已有组不覆盖。 */
+      repairMembership?: boolean;
+    };
   }): Promise<void>;
   /**
    * 项目标配主智能体：确定性 id（stepvoke-main-agent-<projectId>）幂等自举，已存在直接返回。
@@ -73,6 +79,16 @@ export interface ITaskGroupService {
   ensureWorkerGroup(input: {
     projectId: string;
     workerId: string;
+    title?: string;
+  }): Promise<TaskGroup>;
+  /**
+   * 成员用户代理组（2026-12-13，specs/partner-agents.md §5）：确定性 id
+   * （stepvoke-partner-<projectId>-<personId>）幂等物化，已存在仅同步标题。由 host 在
+   * 成员连接进入项目时随用户代理会话创建调用；分管 = 成员天然身份，组只是会话组织投影。
+   */
+  ensurePartnerGroup(input: {
+    projectId: string;
+    personId: string;
     title?: string;
   }): Promise<TaskGroup>;
 }

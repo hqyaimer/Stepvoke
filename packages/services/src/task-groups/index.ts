@@ -88,6 +88,23 @@ export function createTaskGroupService(options: {
       await options.afterChange();
       return result;
     },
+    async ensurePartnerGroup(input) {
+      // 成员用户代理组（specs/partner-agents.md §5）：确定性 id 幂等物化，host 在成员
+      // 连接进入项目时调用（与用户代理会话创建同批）。
+      const parsed = z
+        .object({
+          projectId: z.string().min(1),
+          // 用户代理只归成员（owner 恒直连 master，无用户代理）；形状与成员 id 一致。
+          personId: z.string().regex(/^m-[0-9a-f]{8}$/),
+          title: z.string().trim().min(1).max(200).optional(),
+        })
+        .strict()
+        .parse(input);
+      const result = (await repository()).ensurePartnerGroup(parsed);
+      // 幂等（含标题同步路径）；广播无副作用，UI 侧刷新一遍结构即可。
+      await options.afterChange();
+      return result;
+    },
     async move(input) {
       const parsed = z
         .object({
@@ -126,14 +143,16 @@ export function createTaskGroupService(options: {
       const parsed = z
         .object({
           tasks: z.array(taskSchema).max(10000),
-          placement: z
-            .object({
-              task: taskSchema,
-              groupId: z.string().min(1).nullable(),
-              creationId: z.string().min(1),
-            })
-            .strict()
-            .optional(),
+            placement: z
+              .object({
+                task: taskSchema,
+                groupId: z.string().min(1).nullable(),
+                creationId: z.string().min(1),
+                // 回归十二（2026-12-14）：确定性伙伴组准入的补洞开关，见 repository.admit 分支注释。
+                repairMembership: z.boolean().optional(),
+              })
+              .strict()
+              .optional(),
         })
         .strict()
         .parse(input);

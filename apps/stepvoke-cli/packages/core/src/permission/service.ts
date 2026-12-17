@@ -185,6 +185,22 @@ export class PermissionService {
       );
     }
 
+    // 名册查询免审批（2026-12-17 名册改工具获取，specs/partner-agents.md §5 名单裁剪）：
+    // ManageWorkers list 是只读查询（名册唯一读取面——注入清单退役后模型按需查名册），
+    // 不因工具整体的 needsApproval/sideEffectScope 而弹批准窗。放在 project ask 之后的
+    // 前例位（ReplyToChannel/CronPauseSelf 同款）：显式 deny/ask 规则仍优先。
+    if (
+      context.toolName === "ManageWorkers" &&
+      (context.input as { action?: string } | null)?.action === "list"
+    ) {
+      return this.allow(
+        context,
+        capability,
+        "tool.manageWorkersList.preapproved",
+        "Roster list is a read-only query",
+      );
+    }
+
     // 原会话回复的接收范围由 Host 再次校验；network 副作用不能让这个免审批契约重新弹窗。
     // 放在显式 deny/ask 之后，且同时匹配内置工具名和能力，不能扩大其他网络工具的权限。
     if (

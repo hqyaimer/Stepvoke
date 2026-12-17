@@ -6,6 +6,8 @@ import {
 
 const BUILTIN_PROMPT_COMMAND_PATTERN = /^\/([^\s]+)(?:\s+([\s\S]*))?$/;
 const INIT_COMMAND_NAME = "init";
+/** 手动同步命令（2026-12-13，specs/partner-agents.md §7）：master 会话内立即执行对账例程。 */
+const SYNC_COMMAND_NAME = "sync";
 
 export interface ResolveStepvokeBuiltinPromptCommandOptions {
   /**
@@ -50,6 +52,10 @@ export function resolveStepvokeBuiltinPromptCommandInvocation(
         workingDirectory,
       }),
     };
+  }
+
+  if (invocation.name === SYNC_COMMAND_NAME) {
+    return { name: SYNC_COMMAND_NAME, prompt: buildSyncPrompt() };
   }
 
   if (invocation.name === BUILTIN_WORKFLOW_COMMAND_NAME) {
@@ -139,5 +145,24 @@ function buildInitAgentsPrompt(params: {
     "- Write your own management rules: your identity — the project's general manager (项目总管), overall owner responsible for everything in the project; you may act in functions the roster leaves uncovered yourself, but your standing title is always 项目总管, never a single functional role; roster management rules (a worker is for a duty that will recur; when the roster or a worker's duties change, update the affected worker's define.md); dispatch strategy (worker vs one-off subagent, foreground vs background); review loop orchestration (outbound actions reviewed before publishing, media content goes to the user for manual review — record a todo item for them, keep the action ledger); pacing control (reply frequency, daily caps); major-decision threshold (write a todo item for the user before executing); file maintenance (keep AGENTS.md a briefing — anti-bloat self-check at session wrap-up); a knowledge/ index (user preferences, major decision log).",
     "",
     "After finishing, summarize: the sections you wrote in AGENTS.md, the workers you created with their duties and wkr-ids, the master agents.md path, and how the files are injected (every agent gets the project AGENTS.md in its system prompt; each worker additionally gets its define.md and its own agents.md, in that order).",
+  ].join("\n");
+}
+
+/**
+ * /sync 手动同步（2026-12-13，specs/partner-agents.md §7）：master 会话内立即执行与
+ * 定时轮同一套对账例程（覆盖「特别重要的规则更新」场景）。正文钉固定流程与
+ * 「清单是视野，不是任务清单」契约，与定时唤醒 prompt（reconcileScheduler.ts）同款纪律。
+ */
+function buildSyncPrompt(): string {
+  return [
+    "You are running Stepvoke's built-in /sync command — an immediate reconciliation pass (对账) of the shared-face file registry, identical to the scheduled routine (specs/partner-agents.md §7).",
+    "",
+    "Run the fixed routine:",
+    "1. Call ManageAgentFiles with action `reconcile_report` — it returns the registry diff since the watermark (who changed what) plus a self-heal scan that has ALREADY been applied (auto-registered misses, tombstones, hash-paired renames).",
+    "2. Skim the diff; deep-read only what matters (shared-face rule changes, cross-domain conflicts, integration risks). The list is a VIEW for closing your blind spots, NOT a task list — never micro-manage a partner's domain because of what you see.",
+    "3. Write a short reconciliation note under `.stepvoke/agents/shared/coord/` (what you learned; follow-ups on YOUR plate only).",
+    "4. Call ManageAgentFiles with action `mark_reconciled` to advance the watermark.",
+    "",
+    "If the report shows no changes at all, say so and stop — the watermark is already current; steps 2-4 apply only when there is a diff. Keep this turn short.",
   ].join("\n");
 }

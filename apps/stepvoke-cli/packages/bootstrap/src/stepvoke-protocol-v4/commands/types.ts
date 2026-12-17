@@ -87,6 +87,8 @@ export interface V4SessionRecordView {
   /** 恢复失败告警：存在时拒绝新 turn（历史损坏不能静默续写）。 */
   restoreWarning?: { message: string; type: string };
   taskType?: SessionTaskType;
+  /** 分管用户代理身份（2026-12-14 回归十一）：partner 会话创建即持久化的判据。 */
+  partnerIdentity?: { personId: string; partnerName?: string };
 }
 
 export interface V4CommandCoreHost {
@@ -293,6 +295,16 @@ export interface V4CommandCoreHost {
    */
   deleteSession?(sessionId: string): Promise<void>;
   /**
+   * 删除成员环境前的驻留卸载（2026-12-15 批 4，specs/multi-user.md §8.2）：选 cwd 位于
+   * directory 内的全部驻留会话，任一忙（在途交互/排队命令/活动轮次，readResidencyFacts
+   * 判定）→ 全部不卸载返回 busy；否则逐个驻留去激活（不删除持久会话）返回 released。
+   * 实现在 v4-bridge（residency/deactivate 是旧协议宿主机器）。
+   */
+  releaseSessionsUnderDirectory?(directory: string): Promise<{
+    released: string[];
+    busy: string[];
+  }>;
+  /**
    * 会话记录创建（createSession 的执行面：record 建立/事件接线/模型 catalog 同步/
    * 失败清理，全部与旧协议宿主纠缠）。binder 实现调旧 createSession op；
    * v4 自持会话注册表后由原生实现取代本钩子。
@@ -302,6 +314,13 @@ export interface V4CommandCoreHost {
     sessionId?: string;
     additionalDirectories?: string[];
     workspaceId: string;
+    /**
+     * 受管 worktree 环境会话的执行 cwd（2026-12-15 批 4，specs/multi-user.md §8.2）：
+     * 缺席 = cwd 即 workspaceId。带 cwd 时 workspace ref 的 workspacePath 覆盖为 cwd、
+     * workspaceKey 恒为 workspaceId（项目主目录）——runtime workingDirectory = cwd，
+     * 权限/记忆派生与 sessions-index 归属仍走 key（状态归属三分表，§8.3）。
+     */
+    cwd?: string;
     permissionScope?: "session";
     mcpServers?: CommandPayloadMap["createSession"]["mcpServers"];
     /** host 判定的 Off-Peak 工具面门禁；缺省不注册工具。 */
@@ -313,6 +332,14 @@ export interface V4CommandCoreHost {
     dynamicWorkflowEnabled?: boolean;
     /** 与布尔同行的灰度 mode（launch.md「On demand: activation」）；缺省按 alwaysOn。 */
     dynamicWorkflowMode?: DynamicWorkflowMode;
+    /**
+     * agent 会话身份（2026-12-13 合伙人制路由，specs/partner-agents.md §5）：host 连接
+     * 门面按 principal + 分管配置注入（成员连接的 createSession → partner 身份）；
+     * 缺席 = master 会话。worker 分支保留 wire 同形（未来桌面侧建 worker 会话可用）。
+     */
+    agentIdentity?:
+      | { kind: "worker"; workerId: string; workerName?: string }
+      | { kind: "partner"; personId: string; partnerName?: string; userPromptPath?: string };
   }): Promise<{ sessionId: string }>;
   /** 从父会话稳定落盘边界创建隐藏 selection_side_chat child。 */
   createSelectionSideSession?(

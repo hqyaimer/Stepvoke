@@ -1,7 +1,8 @@
 // P2.6 验收修复第四轮（2026-11-18）：会话区按 agent 分块的统一容器。
 // 每个 agent 的发言 = 全宽块（半透明灰底 + 放大块头「组色圆 Bot 头像 + 名称」+ 全宽正文）。
 // 第四轮修正（验收反馈）：块底不用组色淡底（蓝色太抢），统一半透明灰；agent 身份靠
-// 块头的组色头像区分。真实用户消息不走本组件（右侧气泡不变）。
+// 块头的组色头像区分。真实用户消息不走本组件（右侧气泡不变）——例外：他人用户消息
+//（多用户批 1，specs/multi-user.md §6.2）复用本容器，icon 换人形（icon prop）。
 import { memo } from "react";
 import { BotIcon } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
@@ -17,6 +18,11 @@ export interface ConversationAgentBlockProps {
   surfaces?: ConversationAgentBlockSurfaces;
   /** 块头行是否渲染；延续块（同轮后续 agent run）可关掉只保留底色。 */
   header?: boolean;
+  /**
+   * 块头图标覆盖（2026-12-11 多用户批 1）：他人用户块传人形图标与 agent 块区分；
+   * 缺省保持 Bot 图标（既有行为零回归）。
+   */
+  icon?: React.ReactNode;
   className?: string;
   children?: React.ReactNode;
 }
@@ -30,6 +36,7 @@ export const ConversationAgentBlock = memo(function ConversationAgentBlock({
   label,
   surfaces,
   header = true,
+  icon,
   className,
   children,
 }: ConversationAgentBlockProps) {
@@ -56,7 +63,11 @@ export const ConversationAgentBlock = memo(function ConversationAgentBlock({
                 surfaces.avatarClass,
               )}
             >
-              <BotIcon aria-hidden="true" className="size-3" />
+              {icon ?? <BotIcon aria-hidden="true" className="size-3" />}
+            </span>
+          ) : icon ? (
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+              {icon}
             </span>
           ) : (
             <BotIcon aria-hidden="true" className="size-4 shrink-0 text-foreground-subtle" />

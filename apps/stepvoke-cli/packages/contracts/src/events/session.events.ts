@@ -545,6 +545,14 @@ export interface TurnStartedPayloadBase {
    * 为 fromSessionId+时间推断，不伪造。
    */
   inputReplyToRequestId?: string;
+  /**
+   * 人类发送者身份（2026-12-11 多用户批 1，specs/multi-user.md §5.4）：systemStatus
+   * .userId/userRole——盖印过的真实用户输入轮携带，随行投影进 userInput 行
+   * originMeta.senderUserId/senderUserRole（live 与冷恢复同形）；旧行/未盖印输入缺席
+   * = 按 owner 处理，不回填。与 inputSender 的既有门一致：sender=user 且带身份才下发。
+   */
+  inputUserId?: string;
+  inputUserRole?: "owner" | "member";
   inputVisibility?: MessageVisibility;
   /**
    * 中枢直接启动已保存工作流的启动轮元数据（`inputSource === "workflow_launch"` 时在场）。

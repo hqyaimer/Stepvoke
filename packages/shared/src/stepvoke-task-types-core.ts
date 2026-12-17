@@ -362,6 +362,30 @@ export interface StepvokeTaskMeta {
   /** 派发时名册 worker 的显示名（改名不回填历史会话，快照式事实）。 */
   workerName?: string;
   /**
+   * 分管合伙人（用户代理）会话身份标记（2026-12-13，specs/partner-agents.md §5）：
+   * 该 session 是某成员在此项目的用户代理。syncer 从 SessionSummary.partner 回填
+   * （meta_json 承载，跨重启有效）；机主设置页预建用户代理时直接盖章。
+   * partnerActivated/relatedUserIds 是 host 管理侧字段（CLI facts 永不携带，
+   * applyCliFacts 合并时以持久化值为准）。
+   */
+  partnerPersonId?: string;
+  /** 预建时的成员显示名快照（组标题「用户代理-成员名」用；成员本人视图 UI 层覆盖为「用户代理」）。 */
+  partnerName?: string;
+  /** 未激活 = 创建成员时预建、尚未有成员连接；激活后侧栏才可见（全角色一致门控）。 */
+  partnerActivated?: boolean;
+  /**
+   * 只读归档标记（2026-12-15 批 4，specs/multi-user.md §8.2 裁决 2「存量一律重建」）：
+   * 成员环境落地时旧 cwd 的用户代理会话换新重建，旧行盖本章——只读归档、不再路由
+   * 新消息（listPartnerTaskRows 路由复用查询排除；数据保留，归属历史不抹）。
+   */
+  partnerArchived?: boolean;
+  /**
+   * 会话参与台账（specs/multi-user.md §6.1「与我相关」）：创建者 + 直接发过言的人
+   * personId 集合（host scope 在 sendText/createSession 时记账，meta_json 持久化）。
+   * 经 master ContactAgent 转派的间接参与暂不入账（随批 3 派发链接入）。
+   */
+  relatedUserIds?: string[];
+  /**
    * 会话创建来源（P2.5，2026-11-16）：CLI session 表是唯一事实源，创建时必带；
    * syncer 从 SessionSummary.creationOrigin 镜像到 meta_json（内部处理机制，UI 不展示）。
    */

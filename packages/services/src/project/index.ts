@@ -181,6 +181,11 @@ export function createProjectService(options: {
    * createProjectDataCommands（env 服务在装配处晚于本服务创建，闭包运行期取值）。
    */
   purgeProjectEnv?(projectId: string): Promise<void>;
+  /**
+   * 共享面文件登记表清桶（2026-12-13，specs/partner-agents.md §6）：经 spread 直达
+   * createProjectDataCommands（登记服务在装配处晚于本服务创建，闭包运行期取值）。
+   */
+  purgeAgentFiles?(projectId: string): Promise<void>;
 }): IProjectService {
   const route = async (hostId?: string) => {
     if (!hostId || hostId === (options.ownerHostId ?? "local")) return null;

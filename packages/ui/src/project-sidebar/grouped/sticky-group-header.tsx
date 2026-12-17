@@ -4,7 +4,7 @@ import type {
   StepvokeTaskGroupColor,
 } from "@/project-sidebar/grouped/types.js";
 
-import { Bot, ChevronDownIcon, ChevronRightIcon, MessageCirclePlus } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, MessageCirclePlus } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
 import {
@@ -29,6 +29,7 @@ import {
   CRON_DEFAULT_GROUP_ID,
   OFF_PEAK_DEFAULT_GROUP_ID,
   isMainAgentGroupId,
+  isPartnerGroupId,
   isWorkerGroupId,
 } from "@stepvoke/shared";
 import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
@@ -38,12 +39,14 @@ import {
   TASK_GROUP_COLORS,
   TaskGroupColorDot,
   TaskGroupColorMark,
+  groupAvatarIcon,
 } from "@/project-sidebar/grouped/shared.js";
 
 type StickyGroupNode = Extract<StepvokeGroupedTaskViewNode, { type: "group" }>;
 
 export function StickyGroupHeader({
   node,
+  viewerPersonId,
   collapsed,
   tooltipsDisabled,
   onCreateTask,
@@ -52,6 +55,8 @@ export function StickyGroupHeader({
   onUngroupGroup,
 }: {
   node: StickyGroupNode;
+  /** 当前观看者 personId（成员角色才传）：本人用户代理组标题覆盖为「用户代理」。 */
+  viewerPersonId?: string;
   collapsed: boolean;
   tooltipsDisabled?: boolean;
   onCreateTask: () => void;
@@ -63,6 +68,9 @@ export function StickyGroupHeader({
   const taskCount = node.tasks.length;
   // 系统分组/主智能体/未分组伪组的标题按语言环境本地化展示，与 GroupItem 保持一致。
   const isUngroupedGroup = node.group.id === UNGROUPED_AGENT_ID;
+  // 用户代理组（2026-12-14 用户裁决）：身份锚定投影——改色/解散入口收起，标题本人视图
+  // 覆盖为「用户代理」（与 GroupItem 同口径）。
+  const isPartnerGroup = isPartnerGroupId(node.group.id);
   const displayTitle = getTaskGroupDisplayTitle(node.group, {
     cron: intl.formatMessage({ id: "taskGroup.cronGroupName" }),
     offPeak: intl.formatMessage({ id: "offPeak.sidebar.groupTitle" }),
@@ -70,6 +78,12 @@ export function StickyGroupHeader({
       ? { mainAgent: intl.formatMessage({ id: "taskGroup.mainAgent" }) }
       : {}),
     ...(isUngroupedGroup ? { ungrouped: intl.formatMessage({ id: "taskGroup.ungrouped" }) } : {}),
+    ...(isPartnerGroup && viewerPersonId
+      ? {
+          partnerSelfTitle: intl.formatMessage({ id: "taskGroup.partnerAgent" }),
+          viewerPersonId,
+        }
+      : {}),
   });
   // sticky header 的右键菜单要和 GroupItem 一样裁剪保护组的「解散」项：
   // cron/闲时/主智能体/worker 组滚动吸顶时不可被误解散；伪组额外隐藏改色与新建入口。
@@ -130,7 +144,13 @@ export function StickyGroupHeader({
               handleToggle();
             }}
           >
-            {isUngroupedGroup ? null : (
+            {/* 未分组伪组不渲染标记；用户代理组只渲染静态身份标记（人形头像，不可点），
+                不提供改色菜单（2026-12-14 回归五：收起改色入口时不能把头像标记一起藏掉）。 */}
+            {isUngroupedGroup ? null : isPartnerGroup ? (
+              <span className="flex size-5 shrink-0 items-center justify-center">
+                <TaskGroupColorMark color={node.group.color} icon={groupAvatarIcon(node.group.id)} />
+              </span>
+            ) : (
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -142,14 +162,7 @@ export function StickyGroupHeader({
                     onPointerDown={(event) => event.stopPropagation()}
                     onTouchStart={(event) => event.stopPropagation()}
                   >
-                    <TaskGroupColorMark
-                      color={node.group.color}
-                      icon={
-                        isMainAgentGroupId(node.group.id) || isWorkerGroupId(node.group.id)
-                          ? Bot
-                          : undefined
-                      }
-                    />
+                    <TaskGroupColorMark color={node.group.color} icon={groupAvatarIcon(node.group.id)} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -208,25 +221,29 @@ export function StickyGroupHeader({
               {intl.formatMessage({ id: "taskGroup.newTask" })}
             </ContextMenuItem>
           )}
-          <ContextMenuSeparator />
-          <ContextMenuSub>
-            <ContextMenuSubTrigger>
-              {intl.formatMessage({ id: "taskGroup.changeColor" })}
-            </ContextMenuSubTrigger>
-            <ContextMenuSubContent
-              className="w-40"
-              onClick={(event) => event.stopPropagation()}
-              onPointerDown={(event) => event.stopPropagation()}
-            >
-              {TASK_GROUP_COLORS.map((color) => (
-                <ContextMenuItem key={color} onSelect={() => handleGroupColorChange(color)}>
-                  <TaskGroupColorDot color={color} />
-                  <span>{intl.formatMessage({ id: `taskGroup.color.${color}` })}</span>
-                </ContextMenuItem>
-              ))}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-          {isSystemGroup ? null : (
+          {isUngroupedGroup || isPartnerGroup ? null : (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuSub>
+                <ContextMenuSubTrigger>
+                  {intl.formatMessage({ id: "taskGroup.changeColor" })}
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent
+                  className="w-40"
+                  onClick={(event) => event.stopPropagation()}
+                  onPointerDown={(event) => event.stopPropagation()}
+                >
+                  {TASK_GROUP_COLORS.map((color) => (
+                    <ContextMenuItem key={color} onSelect={() => handleGroupColorChange(color)}>
+                      <TaskGroupColorDot color={color} />
+                      <span>{intl.formatMessage({ id: `taskGroup.color.${color}` })}</span>
+                    </ContextMenuItem>
+                  ))}
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+            </>
+          )}
+          {isSystemGroup || isPartnerGroup ? null : (
             <>
               <ContextMenuSeparator />
               <ContextMenuItem onSelect={() => onUngroupGroup(node.group.id)}>

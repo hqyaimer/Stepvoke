@@ -5,7 +5,7 @@
  */
 export const workerRosterModule = {
   id: "worker-roster",
-  requires: ["shared", "services", "stepvoke-cli"],
+  requires: ["shared", "services", "stepvoke-cli", "worktree-env"],
   provides: ["worker-roster"],
   publicEntrypoints: ["index.ts", "contract.ts"],
 } as const;

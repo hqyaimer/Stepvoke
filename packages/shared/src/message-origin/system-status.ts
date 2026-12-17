@@ -14,11 +14,16 @@ import { z } from "zod";
  */
 export const SYSTEM_STATUS_TAG = "system-status";
 
-/** 词表（裁决 13）：master = 主智能体；worker = 工作者；subagent = 上游一次性子智能体。 */
+/**
+ * 词表（裁决 13）：master = 主智能体；worker = 工作者；subagent = 上游一次性子智能体；
+ * partner = 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）——用户代理
+ * 经 ContactAgent 派发/沟通时以此身份进接收方 <system-status>（此前误标 master）。
+ */
 export const SYSTEM_STATUS_SENDERS = [
   "user",
   "master",
   "worker",
+  "partner",
   "subagent",
   "trigger",
   "system",
@@ -34,7 +39,7 @@ export const SYSTEM_STATUS_NAME_MAX_CHARS = 80;
 
 export const systemStatusPayloadSchema = z.object({
   sender: z.enum(SYSTEM_STATUS_SENDERS),
-  /** 发送方身份 id：worker = wkr-id；subagent = 类型名。 */
+  /** 发送方身份 id：worker = wkr-id；subagent = 类型名；partner = 成员 personId。 */
   senderId: z.string().min(1).max(200).optional(),
   /** 发送方显示名（已清洗）。 */
   senderName: z.string().min(1).max(SYSTEM_STATUS_NAME_MAX_CHARS).optional(),
@@ -75,6 +80,15 @@ export const systemStatusPayloadSchema = z.object({
    * 正常请求投递与 trigger/user/system 来源不携带。
    */
   replyToRequestId: z.string().min(1).max(200).optional(),
+  /**
+   * 人类发送者身份（2026-12-11 多用户批 1，specs/multi-user.md §5.4）：sender = "user"
+   * 时由 host 在 sendText 信封重建处按连接 principal 盖印（只认 host 注入值，客户端
+   * 传值不采信）；ContactAgent 派发投递则携带发起人的 userId（回路由/参与者数据面）。
+   * 缺席 = 旧消息/未盖印输入（读取侧一律按 owner 处理，不回填历史）。
+   */
+  userId: z.string().min(1).max(200).optional(),
+  /** 人类发送者角色（与 userId 同批盖印）；机制层用途（服务暴露/审计），UI 显示层不用。 */
+  userRole: z.enum(["owner", "member"]).optional(),
 });
 
 export type SystemStatusPayload = z.infer<typeof systemStatusPayloadSchema>;

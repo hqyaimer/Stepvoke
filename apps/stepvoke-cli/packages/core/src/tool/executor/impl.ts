@@ -77,6 +77,9 @@ export class ToolExecutorImpl implements ToolExecutor {
       // 2026-12-10 实测 ManageProjectEnv 恒 ConfigurationError 即第三次漏抄本清单——
       // 三处转发点（runtime-tools / impl / call-runner）必须逐一核对，不能只加类型。
       projectEnvRuntimePort: options.projectEnvRuntimePort,
+      // 共享面文件登记表端口（2026-12-13，specs/partner-agents.md §6）：同上抄写清单纪律。
+      agentFilesRuntimePort: options.agentFilesRuntimePort,
+      partnerRosterScopePort: options.partnerRosterScopePort,
       workflowSubmitPort: options.workflowSubmitPort,
       workflowEscalatePort: options.workflowEscalatePort,
       artifactStore: options.artifactStore,
@@ -105,6 +108,9 @@ export class ToolExecutorImpl implements ToolExecutor {
           options.getWorkingDirectory?.() ??
           options.workingDirectory ??
           "."),
+      // 产品状态锚（specs/multi-user.md §8.3）：runtime 透传，缺席 = 未注入（handlers
+      // 经 resolveProductStateAnchor 回落 workspaceRoot / workingDirectory）。
+      getStateRoot: options.getStateRoot,
       workspaceIdentity: options.workspaceIdentity,
       remoteSessionId: options.remoteSessionId,
       clientMode: options.clientMode,
@@ -113,6 +119,8 @@ export class ToolExecutorImpl implements ToolExecutor {
       runtimeScope: options.runtimeScope ?? "main",
       // worker 身份透传（订阅者=创建者的机制层依据）；缺席 = master/subagent 会话。
       workerIdentity: options.workerIdentity,
+      // 分管身份透传（登记域盖章 / ManageWorkers 域写面的机制层依据）。
+      partnerIdentity: options.partnerIdentity,
       traceContext: options.traceContext,
       getMode: options.getMode ?? (() => options.mode ?? "build"),
       maxConcurrency: options.maxConcurrency ?? 10,

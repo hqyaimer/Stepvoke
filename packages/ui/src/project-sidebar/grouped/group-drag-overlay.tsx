@@ -9,19 +9,29 @@ type GroupNode = Extract<StepvokeGroupedTaskViewNode, { type: "group" }>;
 
 function GroupDragOverlay({
   node,
+  viewerPersonId,
   className,
   style,
 }: {
   node: GroupNode;
+  /** 当前观看者 personId（成员角色才传）：本人用户代理组标题覆盖为「用户代理」。 */
+  viewerPersonId?: string;
   className?: string;
   style?: CSSProperties;
 }) {
   const { intl } = useStepvokeIntl();
   // cron 在存储层使用 `cron` 占位名；拖拽浮层曾绕过普通 header 的本地化逻辑，
   // 导致拖动时从“定时任务”闪回内部值。三种 header 统一走同一个标题格式化入口。
+  // 用户代理组本人视图覆盖（2026-12-14 用户裁决）与 GroupItem/sticky header 同口径。
   const displayTitle = getTaskGroupDisplayTitle(node.group, {
     cron: intl.formatMessage({ id: "taskGroup.cronGroupName" }),
     offPeak: intl.formatMessage({ id: "offPeak.sidebar.groupTitle" }),
+    ...(viewerPersonId
+      ? {
+          partnerSelfTitle: intl.formatMessage({ id: "taskGroup.partnerAgent" }),
+          viewerPersonId,
+        }
+      : {}),
   });
 
   return (

@@ -1375,6 +1375,8 @@ function backgroundWakeSenderFieldsOfMessage(
   inputSenderLabel?: string;
   inputSenderSessionId?: string;
   inputReplyToRequestId?: string;
+  inputUserId?: string;
+  inputUserRole?: "owner" | "member";
 } | {} {
   const systemStatus = systemStatusOfMessage(message);
   if (!systemStatus || systemStatus.sender === "user") return {};
@@ -1390,6 +1392,10 @@ function backgroundWakeSenderFieldsOfMessage(
     ...(systemStatus.replyToRequestId
       ? { inputReplyToRequestId: systemStatus.replyToRequestId }
       : {}),
+    // 人类发起人（2026-12-11 specs/multi-user.md §5.4）：派发轮（sender=master/worker）
+    // 携带的 userId 冷恢复同形回填；user 来源不进本函数（见可见轮回填分支）。
+    ...(systemStatus.userId ? { inputUserId: systemStatus.userId } : {}),
+    ...(systemStatus.userRole ? { inputUserRole: systemStatus.userRole } : {}),
   };
 }
 
@@ -2078,6 +2084,21 @@ export function synthesizeEventsFromMessages(
     // 回退泛称「工作者」。与 backgroundWakeSenderFieldsOfMessage（通知轮）同字段回填，
     // 明细都在持久 metadata.systemStatus 上。
     const hydratedSystemStatus = systemStatusOfMessage(message);
+    // 人类发送者身份（2026-12-11 specs/multi-user.md §5.4）：盖印用户轮（sender=user 且
+    // 带 userId）冷恢复只回填身份字段——不下发 inputSource/inputSender（真实用户行
+    // origin 保持 realUser，与活投影同门）；旧行/未盖印缺席（按 owner 处理，不回填）。
+    const hydratedUserFields =
+      hydratedSystemStatus && hydratedSystemStatus.sender === "user" && hydratedSystemStatus.userId
+        ? {
+            inputUserId: hydratedSystemStatus.userId,
+            ...(hydratedSystemStatus.userRole
+              ? { inputUserRole: hydratedSystemStatus.userRole }
+              : {}),
+            ...(hydratedSystemStatus.senderName
+              ? { inputSenderLabel: hydratedSystemStatus.senderName }
+              : {}),
+          }
+        : {};
     const hydratedSenderFields =
       hydratedSystemStatus && hydratedSystemStatus.sender !== "user"
         ? {
@@ -2097,8 +2118,14 @@ export function synthesizeEventsFromMessages(
             ...(hydratedSystemStatus.replyToRequestId
               ? { inputReplyToRequestId: hydratedSystemStatus.replyToRequestId }
               : {}),
+            // 人类发起人（2026-12-11 specs/multi-user.md §5.4）：派发轮（sender=master/worker
+            // + userId）同形回填，与活投影 originMeta 合并语义一致。
+            ...(hydratedSystemStatus.userId ? { inputUserId: hydratedSystemStatus.userId } : {}),
+            ...(hydratedSystemStatus.userRole
+              ? { inputUserRole: hydratedSystemStatus.userRole }
+              : {}),
           }
-        : {};
+        : hydratedUserFields;
     push(
       SessionEventType.TurnStarted,
       {

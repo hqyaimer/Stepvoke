@@ -29,6 +29,11 @@ import { V4ConversationProvider } from "@/v4/V4ConversationContext.js";
 import { SessionPane } from "@/v4/SessionPane.js";
 // worker 会话事实（P2.5）：isWorkerSession + running（见 hook 头注释）。
 import { useWorkerSession } from "@/v4/useWorkerSession.js";
+// 会话按用户隔离输入门（2026-12-15 批 4，specs/multi-user.md §3.3/§12.17）：他人归属
+// 会话输入禁用（owner 只读围观 / member 不入他人会话）；服务面 resolveSendTarget 是权威。
+import { useSessionOwnershipGate } from "@/v4/useSessionOwnershipGate.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import type { SessionOpenTrigger } from "@/lib/sessionOpenArmsTelemetry.js";
 import type {
   ChatSearchResultHighlightRequest,
@@ -145,8 +150,24 @@ export function V4ChatPane({
     workspaceIdentity,
     sessionId,
   });
-  const effectiveReadOnly = Boolean(readOnly);
-  const effectiveReadOnlyReason = readOnlyReason;
+  // 会话按用户隔离（2026-12-15 批 4）：他人归属会话与成员侧共享会话 → 只读围观
+  // （composer 移除 + 原因提示；成员侧三态文案见 useSessionOwnershipGate 注）。
+  const { intl } = useStepvokeIntl();
+  const principal = usePrincipal();
+  const ownershipGate = useSessionOwnershipGate({ workspacePath, workspaceIdentity, sessionId });
+  const effectiveReadOnly = Boolean(readOnly) || ownershipGate.locked;
+  const effectiveReadOnlyReason = readOnlyReason
+    ? readOnlyReason
+    : ownershipGate.locked
+      ? intl.formatMessage({
+          id:
+            principal.role === "owner"
+              ? "v4.sessionOwnership.ownerSpectating"
+              : ownershipGate.ownerPersonId == null
+                ? "v4.sessionOwnership.sharedSessionReadOnly"
+                : "v4.sessionOwnership.otherMemberSession",
+        })
+      : undefined;
   return (
     <V4ConversationProvider
       sessionId={sessionId ?? null}

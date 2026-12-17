@@ -38,7 +38,7 @@ const listingMessages = (request: ModelRequest) =>
   request.messages.filter(
     (m) =>
       typeof m.content === "string" &&
-      /(?:Available agent types|New agent types|The following agent types)/u.test(m.content),
+      /(?:Available agent types \(|New agent types are now available|The following agent types)/u.test(m.content),
   );
 const result = {
   finishReason: "stop" as const,
@@ -125,7 +125,7 @@ describe("runtime agent listing", () => {
     expect(requests).toHaveLength(3);
     expect(listingMessages(requests[0]!)).toHaveLength(1);
     const description = requests[0]!.tools?.find((tool) => tool.name === "Agent")?.description;
-    expect(description).toContain("Available agent types are listed in <system-reminder>");
+    expect(description).toContain("Available subagent types are listed in <system-reminder>");
     expect(description).not.toContain("Description A");
     const notices = listingMessages(requests[1]!);
     expect(notices).toHaveLength(2);

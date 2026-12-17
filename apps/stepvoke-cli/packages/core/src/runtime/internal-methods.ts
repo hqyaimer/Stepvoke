@@ -86,7 +86,7 @@ export interface AgentRuntimeCoreMethods {
   setWorkingDirectory(cwd: string): void;
   ensureSessionPersistedForExternalActivity(
     input: string,
-    options?: { traceContext?: TraceContext },
+    options?: { traceContext?: TraceContext; placeholderTitle?: string },
   ): Promise<void>;
   maybeStartSessionTitleGenerationFromExternalInput(
     input: string,

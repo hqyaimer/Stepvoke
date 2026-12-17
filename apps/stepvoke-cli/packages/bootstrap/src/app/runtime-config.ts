@@ -47,9 +47,21 @@ export function resolveAppRuntimeConfig(input: {
   subagentProfiles?: readonly AgentProfile[];
   /** create-app 已按名册解析校验的 worker 会话身份；覆盖 options.runtimeConfig 的部分请求。 */
   workerIdentity?: { workerId: string; workerName?: string };
+  /**
+   * 分管合伙人会话身份（2026-12-13，specs/partner-agents.md §5）：host 按分管配置校验后
+   * 随 options.runtimeConfig 传入，这里显式落位（与 workerIdentity 同款：master 会话
+   * 显式清空防透传残留，spread 继承不算显式）。
+   */
+  partnerIdentity?: { personId: string; partnerName?: string; userPromptPath?: string };
   storageRoot?: string;
   workingDirectory: string;
   workspaceIdentity?: string;
+  /**
+   * 产品状态目录（2026-12-15 批 4，specs/multi-user.md §8.3）：create-app 经 shared
+   * resolver 解析的源仓库主目录（受管 worktree 会话）；直通 runtimeConfig 供 core
+   * stateRoot 消费。缺席 = workingDirectory 本身（非 worktree 会话零变化）。
+   */
+  stateDirectory?: string;
 }): ResolvedAppRuntimeConfig {
   const {
     cliStorageRoot,
@@ -62,6 +74,7 @@ export function resolveAppRuntimeConfig(input: {
     subagentOutputRootDir,
     subagentProfiles = [],
     workerIdentity,
+    partnerIdentity,
     workingDirectory,
     workspaceIdentity,
   } = input;
@@ -137,6 +150,9 @@ export function resolveAppRuntimeConfig(input: {
     // worker 会话身份以 create-app 的名册解析结果为准（覆盖请求侧的部分形态：
     // 只有 workerId 没有显示名），master 会话显式清空，避免透传残留。
     workerIdentity,
+    // 分管合伙人身份显式落位（specs/partner-agents.md §5）：与 workerIdentity 同款
+    // 显式语义——master 会话（两者都缺席）清空防透传残留。
+    partnerIdentity,
     genUiOutputRoot: (options.env ?? process.env)[GEN_UI_OUTPUT_ROOT_ENV],
     bashTimeoutPolicy:
       options.runtimeConfig?.bashTimeoutPolicy ??
@@ -200,6 +216,7 @@ export function resolveAppRuntimeConfig(input: {
         ? { presetSubtaskModelSelection: input.presetSubtaskModelSelection }
         : {}),
     },
+    stateDirectory: input.stateDirectory,
     memory: {
       cliStorageRoot,
       enabled: options.runtimeConfig?.memory?.enabled ?? configResult.config.features.memory,

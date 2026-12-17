@@ -9,6 +9,7 @@ export const projectSidebarModule = {
     "shared",
     "ui",
     "conversation-workspace-target",
+    "multi-user-principal",
     "web-remote-control-ui",
     "remote-connection-flow",
     "data-sync",

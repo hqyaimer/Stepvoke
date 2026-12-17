@@ -113,6 +113,12 @@ export interface AgentStepTraceStart {
 export interface ToolTraceStart {
   registeredToolName: string;
   toolCallId: string;
+  /**
+   * 本轮发起人的人类身份（2026-12-11 多用户批 1，specs/multi-user.md §7）：落
+   * `stepvoke.tool_execution.requester_user_id` span 属性，供后续权限管理/审计归因。
+   * 匿名输入（未盖印）缺席；与 tool.call.started 日志字段同源（loop state）。
+   */
+  requesterUserId?: string;
 }
 
 export type CommandCategory =

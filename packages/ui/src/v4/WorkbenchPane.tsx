@@ -32,6 +32,11 @@ import type {
   SyncSubagentSessionTabsRequest,
 } from "@/lib/workspaceSidePane.js";
 import { SessionPane } from "@/v4/SessionPane.js";
+// 会话按用户隔离输入门（2026-12-15 批 4，specs/multi-user.md §3.3/§12.17）：他人归属
+// 会话只读围观（owner 看成员会话 / member 看他人会话）。
+import { useSessionOwnershipGate } from "@/v4/useSessionOwnershipGate.js";
+import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import type { PaneWorkspaceBadge } from "@/v4/ConversationHeader.js";
 import type { ConversationDropTargetController } from "@/v4/composer/conversationDropTarget.js";
 import { V4PaneConversationProvider } from "@/v4/V4ConversationContext.js";
@@ -371,10 +376,34 @@ export function WorkbenchLeafPane({
   const sessionId = isPrimary
     ? (primaryBinding?.sessionId ?? shell.sessionId)
     : (binding?.sessionId ?? null);
+  // 会话按用户隔离（2026-12-15 批 4，specs/multi-user.md §3.3/§12.17）：他人归属会话
+  // 只读围观（owner 看成员会话 / member 看他人会话；composer 移除 + 原因提示）。
+  const { intl: workbenchIntl } = useStepvokeIntl();
+  const principal = usePrincipal();
+  const ownershipGate = useSessionOwnershipGate({
+    workspacePath: scope.workspacePath,
+    workspaceIdentity: scope.workspaceIdentity,
+    sessionId,
+  });
+  const ownershipLocked = ownershipGate.locked;
   const readOnly = Boolean(
     (isPrimary ? primaryBinding?.readOnly : binding?.readOnly) ||
-    (isShellWorkspace && shell.readOnly),
+    (isShellWorkspace && shell.readOnly) ||
+    ownershipLocked,
   );
+  // 归属门三态文案（与 V4ChatPane 同口径）：owner 围观 / 成员看他人会话 / 成员看共享会话。
+  const ownershipReasonId =
+    principal.role === "owner"
+      ? "v4.sessionOwnership.ownerSpectating"
+      : ownershipGate.ownerPersonId == null
+        ? "v4.sessionOwnership.sharedSessionReadOnly"
+        : "v4.sessionOwnership.otherMemberSession";
+  const readOnlyReason = isShellWorkspace
+    ? (shell.readOnlyReason ??
+      (ownershipLocked ? workbenchIntl.formatMessage({ id: ownershipReasonId }) : undefined))
+    : ownershipLocked
+      ? workbenchIntl.formatMessage({ id: ownershipReasonId })
+      : undefined;
   const shouldUseShellStatusPanel = isShellWorkspace;
   const paneSearchResultHighlightRequest =
     sessionId === shell.searchResultHighlightRequest?.taskId
@@ -409,7 +438,7 @@ export function WorkbenchLeafPane({
         <SessionPane
           paneId={paneId}
           readOnly={readOnly}
-          readOnlyReason={isShellWorkspace ? shell.readOnlyReason : undefined}
+          readOnlyReason={readOnlyReason}
           sessionId={sessionId}
           openTrigger={isPrimary ? "sidebar" : "split"}
           activeSelectionSideChatSessionId={resolvePaneActiveSelectionSideChatSessionId(

@@ -123,7 +123,10 @@ import type {
   AgentContactPort,
   AgentSessionControlPort,
   AgentSessionDispatchPort,
+  AgentFilesRuntimePort,
   OpsPanelRuntimePort,
+  PartnerRosterScopeRuntimePort,
+  PartnerSessionIdentity,
   ProjectEnvRuntimePort,
   TriggerRuntimePort,
   WorkerSessionIdentity,
@@ -140,6 +143,14 @@ import type { WorkspaceHookRuntimeAdmissionPort } from "../hooks/workspace-hook-
 // -----------------------------------------------
 
 export interface AgentRuntimeConfig {
+  /**
+   * 产品状态目录（2026-12-15 批 4，specs/multi-user.md §8.3）：受管 worktree 会话的
+   * 源仓库主目录（bootstrap 经 shared resolver 严格映射后注入）。runtime 内
+   * master agents.md / workers.json / 触发器注册表 / agent memory / 计划文件等产品
+   * 状态以此为锚（stateRoot）；执行面仍走 workingDirectory。缺席 = workingDirectory
+   * 本身（owner / 非 worktree 会话零变化，单人回归底线）。
+   */
+  stateDirectory?: string;
   toolSearch?: { mode?: ToolSearchMode };
   /** shared-host CUA request routing metadata; desktop is the safe default. */
   clientMode?: "desktop-continuous" | "web-remote-replayable";
@@ -244,8 +255,18 @@ export interface AgentRuntimeConfig {
    * 身份由本字段承载（缺席 = master 会话）。在场时：注入 worker 注入段而非
    * masterInstructions 与 master 协作段，名册投影不进本会话，ManageWorkers 不可用。
    * 创建时由 bootstrap 按名册解析校验（workerId 必须已注册），冷恢复随会话记录回填。
+   * 分管合伙人会话（partnerIdentity 在场）本字段恒缺席——管理节点工具面门对分管
+   * 天然点亮（specs/partner-agents.md §2/§5）。
    */
   workerIdentity?: WorkerSessionIdentity;
+  /**
+   * 分管合伙人身份（2026-12-13，specs/partner-agents.md §3/§5）：在场 = 本会话是绑定
+   * person 的管理节点（域 = workers.json ownerId 归属该 person 的 worker 集合）。
+   * 提示词走「管理通用层 + 域层 + 用户层」（与总管层互斥），工具面与 master 同构；
+   * ManageWorkers 域写面校验、登记表域盖章、对账动作门都从本字段派生。创建时由
+   * host 按 AppSettings 分管配置校验下发，冷恢复随会话记录回填。
+   */
+  partnerIdentity?: PartnerSessionIdentity;
   /**
    * 动态工作流灰度门（docs/dynamic-workflow/launch.md「Gray release」）：Host 判定后经
    * Stepvoke Protocol 下发，runtime 只消费。**缺席即开启**（进程内嵌入方靠这个极性）；
@@ -452,6 +473,17 @@ export interface AgentRuntimeDeps {
    * 宿主 env 服务。bootstrap 注入；独立 CLI 缺席时 ManageProjectEnv 报错引导（诚实拒绝）。
    */
   projectEnvRuntimePort?: ProjectEnvRuntimePort;
+  /**
+   * 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：agentFiles/* 反向请求到
+   * 宿主登记服务。bootstrap 注入；独立 CLI 缺席时 ManageAgentFiles 报错引导（诚实拒绝）。
+   */
+  agentFilesRuntimePort?: AgentFilesRuntimePort;
+  /**
+   * 成员名册可见集（2026-12-16 名单裁剪，specs/partner-agents.md §5）：partnerRosterScope
+   * 反向请求到宿主现查「勾选集 ∪ 名册自有」。bootstrap 注入（15s TTL 缓存在端口内）；
+   * 独立 CLI 缺席 = Agent 工具名册投影与 partner 域清单不过滤（fail-open，无勾选集概念）。
+   */
+  partnerRosterScopePort?: PartnerRosterScopeRuntimePort;
   /** 工作流 actor 提交终态结果的端口；存在即作为 submit_result 工具的注册门。 */
   workflowSubmitPort?: WorkflowSubmitPort;
   /**
@@ -885,6 +917,12 @@ export interface ExecuteToolsOptions {
   automationTurn?: boolean;
   automationId?: string;
   offPeakTurn?: boolean;
+  /**
+   * 本轮发起人的人类身份（2026-12-11 多用户批 1，specs/multi-user.md §7）：与
+   * automationId 同通道（机制层事实，不来自模型输入），进 ToolExecutionContext 供
+   * 审计；不进模型上下文、不进工具入参。匿名输入缺席。
+   */
+  requesterUserId?: string;
   signal?: AbortSignal;
   traceContext?: TraceContext;
   /** 仅透传给当前 turn 同步等待的 Agent child。 */

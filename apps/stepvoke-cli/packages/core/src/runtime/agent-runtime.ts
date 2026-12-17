@@ -191,6 +191,8 @@ export class AgentRuntime {
   private modelIoDir?: string;
   private providerRuntimeHeadersPort?: AgentRuntimeDeps["providerRuntimeHeadersPort"];
   private browserControlPort?: AgentRuntimeDeps["browserControlPort"];
+  /** 成员名册可见集（2026-12-16 名单裁剪）：缺席 = 不过滤。 */
+  private partnerRosterScopePort?: AgentRuntimeDeps["partnerRosterScopePort"];
   /** 模型请求准入端口；随每次模型请求进调用上下文。 */
   private modelRequestAdmission?: AgentRuntimeDeps["modelRequestAdmission"];
   private sessionModelSelection: ModelSelection | undefined;
@@ -282,6 +284,16 @@ export class AgentRuntime {
   private skillLoadOutcome?: SkillLoadOutcome;
   private workingDirectory: string;
   private workspaceRoot: string;
+  /**
+   * 产品状态锚（2026-12-15 批 4，specs/multi-user.md §8.3）：受管 worktree 会话的
+   * workingDirectory 在环境内，而 master agents.md / workers.json / 触发器注册表 /
+   * agent memory / 计划文件等产品状态锚定源仓库主目录——bootstrap 经 shared resolver
+   * 严格映射后经 config.stateDirectory 注入，runtime 在场收口（stateRoot）。
+   * 缺席 = workingDirectory 本身（owner / 非 worktree 会话零变化）。
+   * 执行面（bash cwd 边界、文件工具边界、gen-UI 输出）不受影响，仍走 workingDirectory
+   * / workspaceRoot——worktree 内执行正是隔离的目的。
+   */
+  readonly stateRoot: string;
   private sessionStore?: SessionStorePort;
   private sessionPersisted = false;
   private needsPlanModeExitReminder = false;
@@ -384,6 +396,7 @@ export class AgentRuntime {
     this.modelIoDir = deps.modelIoDir;
     this.providerRuntimeHeadersPort = deps.providerRuntimeHeadersPort;
     this.browserControlPort = deps.browserControlPort;
+    this.partnerRosterScopePort = deps.partnerRosterScopePort;
     this.modelRequestAdmission = deps.modelRequestAdmission;
     configureOffPeakRuntime(
       this as unknown as import("./internal.js").AgentRuntimeInternal,
@@ -414,6 +427,7 @@ export class AgentRuntime {
     this.modelCatalogPort = deps.modelCatalogPort;
     this.registry = deps.toolRegistry ?? createToolRegistry();
     this.workspaceRoot = this.workingDirectory;
+    this.stateRoot = config.stateDirectory?.trim() || this.workingDirectory;
     // agent 消息（2026-11-19，docs/trigger-system.md）：登记表升格为进程共享事实源
     // （2026-11-20 worker 会话同构化）——bootstrap 按 workspace 注入同一实例，全部会话
     // 的轮终态捕获按接收方 sessionId 结算；缺席时 runtime 自建（单会话/测试形态）。
@@ -444,6 +458,21 @@ export class AgentRuntime {
               contacts: this.agentContactRegistry,
               pendingReplyLedger: this.pendingReplyLedger,
               logger: this.logger,
+              // 分管用户代理（2026-12-14 回归九，specs/partner-agents.md §5）：管理节点
+              // 端口复用，发送方身份经 senderOverride 改为 partner（senderKind=partner /
+              // senderId=personId / senderName=「用户代理-<名>」），并放开 target=master
+              //（必要沟通契约）——此前误标 master，worker 侧徽章显示「主智能体」失真。
+              ...(this.config.partnerIdentity
+                ? {
+                    senderOverride: {
+                      kind: "partner" as const,
+                      personId: this.config.partnerIdentity.personId,
+                      displayName: this.config.partnerIdentity.partnerName?.trim()
+                        ? `用户代理-${this.config.partnerIdentity.partnerName.trim()}`
+                        : "用户代理",
+                    },
+                  }
+                : {}),
               // 2026-11-22 实测修复：needReply 登记的接收方显示名按名册解析（裸 wkr-id
               // 会沿回复注入链变成 master 会话里的「工作者-wkr-xxxx」徽章）；miss 时经
               // prepareAgentDefinitions 刷新一次快照重试（同轮建队即派工场景）。
@@ -641,10 +670,12 @@ export interface AgentRuntime {
   setSessionModelSelection(selection: ModelSelection | undefined): void;
   /** worker 会话身份（同构化）：协议投影与侧栏归属读取；master 会话返回 undefined。 */
   getWorkerIdentity(): { workerId: string; workerName: string } | undefined;
+  /** 分管合伙人身份（specs/partner-agents.md §5）：record 建档随行；非分管会话返回 undefined。 */
+  getPartnerIdentity(): { personId: string; partnerName?: string } | undefined;
   getProjectId(): ProjectId;
   ensureSessionPersistedForExternalActivity(
     input: string,
-    options?: { traceContext?: TraceContext },
+    options?: { traceContext?: TraceContext; placeholderTitle?: string },
   ): Promise<void>;
   maybeStartSessionTitleGenerationFromExternalInput(
     input: string,

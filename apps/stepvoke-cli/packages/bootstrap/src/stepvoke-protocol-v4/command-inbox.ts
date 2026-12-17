@@ -323,7 +323,30 @@ export class CommandInbox {
     envelope: CommandEnvelope,
   ): { kind: "execute"; ack: CommandAck } | { kind: "ack"; ack: CommandAck; remember: boolean } {
     const revision = envelope.sessionId === null ? 0 : this.host.getRevision(envelope.sessionId);
-    if (revision === null || (envelope.type !== "createSession" && envelope.sessionId === null)) {
+    // 全局命令（sessionId=null）白名单：createSession（幂等桶）+ worktree 命令组
+    // （2026-12-15 批 4：runtimeCapabilities 能力探测 / releaseUnderDirectory 驻留卸载，
+    // 与 createSession 同桶无会话作用域）。其余 null-session 命令拒绝——历史上这里
+    // 只白名单了 createSession，批 4 的探测命令被这条拒掉（proto.sessionNotFound，
+    // ACK rejected 非 throw → host 侧能力校验静默失败 → worktreeEnvCliCapabilityMissing
+    // 真机报错）。
+    if (
+      envelope.sessionId === null &&
+      envelope.type !== "createSession" &&
+      envelope.type !== "runtimeCapabilities" &&
+      envelope.type !== "releaseUnderDirectory"
+    ) {
+      return {
+        kind: "ack",
+        remember: false,
+        ack: {
+          commandId: envelope.commandId,
+          status: "rejected",
+          reasonCode: "proto.sessionNotFound",
+          revisionAtDecision: 0,
+        },
+      };
+    }
+    if (revision === null) {
       return {
         kind: "ack",
         remember: false,
