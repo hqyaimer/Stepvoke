@@ -1,58 +1,42 @@
-version: 0.0.6
+version: 0.0.7
 files:
-  - url: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.6/Stepvoke-0.0.6-win-x64.exe
-    sha512: 12mnN3yVT/7h39Y6etqPnKQmqaTQiJfeEHgwEth+Oz+A3qdv5Rmu7KJlYKIa6WSv0gU5tFnF+VQFHvwsE/yw4Q==
-    size: 244377372
-path: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.6/Stepvoke-0.0.6-win-x64.exe
-sha512: 12mnN3yVT/7h39Y6etqPnKQmqaTQiJfeEHgwEth+Oz+A3qdv5Rmu7KJlYKIa6WSv0gU5tFnF+VQFHvwsE/yw4Q==
-releaseDate: '2026-12-10T13:21:38.710Z'
+  - url: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.7/Stepvoke-0.0.7-win-x64.exe
+    sha512: GlfoCo8nIgpft8LXozZDoBaCMC429tDr11ZKpAknGl6+P/36paH/0lNzK8r3cSLXf4wPuy7Q3UCNzLhEsITFrA==
+    size: 244481785
+path: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.7/Stepvoke-0.0.7-win-x64.exe
+sha512: GlfoCo8nIgpft8LXozZDoBaCMC429tDr11ZKpAknGl6+P/36paH/0lNzK8r3cSLXf4wPuy7Q3UCNzLhEsITFrA==
+releaseDate: '2026-12-17T16:02:05.702Z'
 
 releaseNotes: |-
-  # v0.0.6 更新说明
+  # v0.0.7 更新说明
 
-  **RobinDone 正式更名为 Stepvoke。** 知更鸟吉祥物与界面样式不变；数据在首次启动时自动迁移，
-  已配置的 API key、登录态、项目、智能体树、触发器、会话历史全部保留。
+  **多用户体系上线：局域网远控升级为一套完整的多人协作系统。** 现在可以为团队成员开设成员账号，
+  成员用浏览器打开专属链接即可进入项目与智能体协作，各自的消息、会话、工作环境相互隔离。
 
-  ## 安装方式变化（重要）
+  ## 成员访问与授权
 
-  安装器身份随品牌走（应用 id `dev.stepvoke.app`）：Stepvoke 会作为**另一个应用并排安装**，
-  不会覆盖旧版。请安装后**手动卸载旧版 RobinDone**（Windows 设置 → 应用）。macOS / Linux
-  同理需手动移除旧版。卸载旧版不影响数据——数据已由新版迁移到新位置。
+  - 设置页新增「用户管理」：为每位成员生成专属访问链接（免密码，链接即身份，可随时停用/吊销）；
+  - 成员用手机或电脑浏览器打开专属链接即可访问（桌面客户端连接将在后续版本提供）；
+  - 按人授权可访问的项目：未授权的项目对成员不可见、不可操作，收回授权即时生效；
+  - 成员发送的消息自动归属到本人名下，不再与主用户混淆；
+  - 会话列表新增「全部 / 与我相关」筛选，主用户可快速找到与自己相关的协作会话。
 
-  ## 数据自动迁移
+  ## 用户代理（分管合伙人）
 
-  首次启动时自动完成（多代并存按「由近及远」迁移，任何情况下不删除数据）：
+  - 每位成员在被授权的项目内自动获得一个「用户代理」智能体，代表成员与项目主智能体及各 worker 沟通协作；
+  - 主用户可逐成员勾选其可见的智能体（缺省只见自己的用户代理，master 始终保留）；
+  - 智能体间共享文件引入共享登记表：文件对哪些智能体/成员可见有据可查。
 
-  - 数据目录 `~/.robindone` → `~/.stepvoke`（更早的 `~/.robinrun` 也能识别）；
-  - 应用数据目录（Electron userData）随品牌搬迁；
-  - 内置浏览器登录态分区（Cookie / localStorage）随分区目录改名保留；
-  - 项目工作区内 `.robindone/` → `.stepvoke/`（触发器注册表、worker 编制随迁）；
-  - 确定性任务分组 id 前缀 `robindone-` → `stepvoke-`（数据库迁移 0014）；
-  - 插件缓存与插件数据目录迁到规范市场 id；已装插件的启停状态保留；
-  - 旧会话里的附件、文件快照、gen-UI 卡片全部可正常显示；
-  - 界面偏好（主题 / 布局 / 草稿 / MCP 启停）从旧键自动迁移；
-  - python 触发器的 venv 在迁移后首个触发时自动重建并重放依赖。
+  ## 成员环境隔离
 
-  ## 对外契约断裂清单
-
-  | 项 | 旧 | 新 | 缓解 |
-  | -- | -- | -- | -- |
-  | 应用 id | `dev.robindone.app` | `dev.stepvoke.app` | 并排安装，手动卸载旧版 |
-  | 环境变量前缀 | `ROBINDONE_*` | `STEPVOKE_*` | `STEPVOKE_DATA_BASE_DIR` / `STEPVOKE_CREDENTIAL_SECRET` 自动回退读旧名 |
-  | deep link | `robindone://` | `stepvoke://` | 随新安装器注册 |
-  | 脚本 API | `import robindone` | `import stepvoke` | 无别名（与上次改名同裁决）；旧触发器脚本需把 `robindone.emit` 改为 `stepvoke.emit` |
-  | 远端部署目录 | `~/.robindone/server` | `~/.stepvoke/server` | 需重新部署；旧目录保留 |
-  | 项目配置文件 | `robindone.json` / `.robindone/config.json` / `.robindoneignore` | `stepvoke.json` / `.stepvoke/config.json` / `.stepvokeignore` | 新版继续识别旧文件（只读沿用）；手动改名后可彻底切换 |
-  | 回滚 | 从 v0.0.6 回退到 ≤v0.0.5 | — | 旧版视迁移后的数据为不存在（不丢失，但读不到）；确需回滚请先反馈 |
+  - 成员的会话运行在按人隔离的 git worktree 中，成员之间、成员与主用户互不干扰；
+  - 成员在自己的环境里提交成果，主智能体合并时保全成员的提交历史（只 merge，不做 rebase）；
+  - 每个会话至多归属一位成员，机主可只读围观成员的会话。
+  - **注意：该功能需要本机已安装 Git**（Windows 安装包暂未内置精简版 Git，后续版本随包内置；
+    macOS / Linux 使用系统 git）。未安装 Git 时成员环境隔离相关功能会被明确拦截提示。
 
   ## 其他更新
 
-  随本版一并发布的此前批次（v0.0.5 之后积累）：
-
-  - 独立更新窗口五修（说明区高度 / 主题兜底 / 图标残留）；
-  - 运营面板 v2（审批 → 审核：内容包多项清单逐项签核）；
-  - 项目环境变量表（触发器依赖声明与注入）；
-  - 模型方案（角色槽位模板：通用 / 计划 / 编程 / 创作 / 子任务）；
-  - 消息流看板（项目级多智能体协作时序总览：泳道按用户 / 主智能体 / worker 分列，节点按轮折叠，支持异常态筛选；从会话右键菜单打开）；
-  - 待回复队列与会话打断（InterruptAgent）、回复绑定一问一答；
-  - LAN 局域网远控（含手机端发送失败的修复）。
+  - LAN 远控默认端口由 43112 改为 29901（旧端口段易被 Windows 系统保留，导致每次启动随机换端口）；
+  - 修复成员页面把机主消息渲染成成员自己发送的问题；
+  - 多项用户管理体验优化（添加成员一步式设置、成员列表与授权状态更清晰）。
