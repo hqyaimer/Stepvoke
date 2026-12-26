@@ -67,9 +67,6 @@ function registerRuntimeBuiltInTools(runtime: AgentRuntimeInternal, deps: AgentR
     // C1 裁决（2026-11-23）：ContactAgent 同名双变体按会话身份二选一（master 带必答
     // 参数 / worker 纯 notification-only）；判据与 includeManageWorkers 同款。
     agentContactVariant: runtime.config.workerIdentity === undefined ? "master" : "worker",
-    // 需求/审批/反馈面板（2026-11-24 MVP）：ManageOpsPanel 同名双变体按会话身份二选一
-    // （master 7 动作 / worker 3 动作受限面，权限矩阵的服务层过滤不变）；判据同款。
-    opsPanelVariant: runtime.config.workerIdentity === undefined ? "master" : "worker",
     // C1 裁决（2026-11-23）：WaitReply 收敛为 master 专属——worker 不允许要求必答
     // 后，worker 名下无可等待的在途请求；判据同款。
     includeWaitReply:

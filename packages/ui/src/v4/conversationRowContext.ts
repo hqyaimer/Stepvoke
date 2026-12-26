@@ -57,7 +57,7 @@ export interface ConversationRowRenderContext {
    * P2.6 群聊渲染 → P2.6 验收修复第四轮（2026-11-18）改版：会话本体 agent 的块身份
    * ——会话区 agent 块（turn 组工作内容 + 通知轮处理段）的块头名称与头像色。
    * label 沿用旧 conversationSenderLabel 的口径（「主智能体」/「工作者-<显示名>」）；
-   * avatarClass 由 SessionPane 按会话事实取组色推导（worker 会话 = workerGroupId(workerId)，
+   * avatarClass 由 SessionPane 按会话事实取组色推导（worker 会话 = workerGroupColorKey(workerId)，
    * master 会话 = isMainAgentGroupId 命中主智能体组），解析不到组色时 surfaces 缺席、
    * 头像走中性回退。第四轮修正：组色只染头像，块底统一半透明灰。需保持引用稳定（memo 依赖）。
    */
@@ -68,7 +68,7 @@ export interface ConversationRowRenderContext {
   /**
    * P2.6 验收修复第三轮（2026-11-18）：任务组 id → 组色枚举（与侧栏色标同一份数据，
    * 宿主从 taskGroupService 读 + `state:task-groups` 广播刷新）。mailbox 行据此把发送
-   * 者（workerGroupId(senderId)）的块头头像染成该 agent 的组色，与编制投影一一对应；
+   * 者（workerGroupColorKey(senderId)）的块头头像染成该 agent 的组色，与编制投影一一对应；
    * 缺席/未命中回退中性。第四轮起值从预拼 class 串改为色枚举。需保持引用稳定（memo 依赖）。
    */
   agentGroupColors?: ReadonlyMap<string, StepvokeTaskGroupColor>;

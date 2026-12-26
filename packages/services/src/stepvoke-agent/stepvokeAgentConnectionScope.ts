@@ -424,6 +424,18 @@ export function createStepvokeAgentConnectionScope(
       workerId: string;
     }): Promise<{ sessionId: string; created: boolean }>;
     /**
+     * 机主 worker 组新建对话的名册执法（2026-12-25 机主对齐成员行为，specs/multi-user.md
+     * §12.18）：owner createSession 携带 targetWorkerId（worker 分组「新建对话」）时消费
+     * ——命中名册且 active 返回摘要（门面翻成 agentIdentity={kind:"worker"}，会话真带
+     * worker 身份）；未命中/停用/读册异常返回 null（拒绝新建——fail-closed，绝不落成无
+     * 身份 master 会话摆进 worker 组）。缺席（旧宿主/测试形态）= 不消费不注入（行为回
+     * 本批前）。
+     */
+    resolveOwnerWorkerIdentity?(params: {
+      workspacePath: string;
+      workerId: string;
+    }): Promise<{ workerId: string; workerName?: string } | null>;
+    /**
      * 参与台账记账（specs/multi-user.md §6.1「与我相关」数据面）：用户输入被接受后
      * 记录 (workspace, taskId, personId)。缺席 = 不记账（测试形态/旧宿主）。
      */
@@ -1131,6 +1143,42 @@ export function createStepvokeAgentConnectionScope(
             personId: context.principal.personId,
           },
         );
+      }
+      // 机主 worker 组新建对话（2026-12-25 机主对齐成员行为，specs/multi-user.md §12.18）：
+      // owner createSession 携带 targetWorkerId（UI 从 draft 组 stepvoke-worker-<id> 解析）
+      // 时名册执法并翻成 agentIdentity={kind:"worker"}——此前 owner 连接不消费该字段，
+      // 机主在 worker 组新建落成无身份 master 会话，却按 UI placement 摆进 worker 组，
+      // 模型按 master 身份作答（真机实锤：会话自称项目总管、把目标 worker 说成别人）。
+      // 名册未命中即拒绝（fail-closed）；选项缺席（旧宿主/测试形态）不消费，行为回本批前。
+      if (
+        routedUserEnvelope.type === "createSession" &&
+        role === "terminal-client" &&
+        context.principal?.role !== "member" &&
+        options?.resolveOwnerWorkerIdentity &&
+        typeof (routedUserEnvelope.payload as { targetWorkerId?: unknown }).targetWorkerId ===
+          "string"
+      ) {
+        const targetWorkerId = (routedUserEnvelope.payload as { targetWorkerId: string })
+          .targetWorkerId;
+        const identity = await options.resolveOwnerWorkerIdentity({
+          workspacePath: params.workspacePath,
+          workerId: targetWorkerId,
+        });
+        if (!identity) {
+          throw new Error(`fault.command.workerNotFound (${targetWorkerId})`);
+        }
+        // agentIdentity 是 host 真值注入面（schema 注释：连接门面外的同名字段来源受
+        // strict schema 拒绝）；targetWorkerId 原样保留（additive，CLI 侧只认 agentIdentity）。
+        routedUserEnvelope = {
+          ...routedUserEnvelope,
+          payload: {
+            ...(routedUserEnvelope.payload as Record<string, unknown>),
+            agentIdentity: {
+              kind: "worker" as const,
+              workerId: identity.workerId,
+            },
+          },
+        };
       }
       // 分管合伙人路由（2026-12-13 二轮裁决 → **2026-12-17 用户裁决改判**，specs/
       // partner-agents.md §5 + specs/multi-user.md §8.2 裁决 4）：成员 UA 组新建对话

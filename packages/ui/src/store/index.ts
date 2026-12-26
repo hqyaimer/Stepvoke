@@ -31,8 +31,10 @@ import {
   UI_FONT_SIZE_STORAGE_KEY,
 } from "@/lib/uiFontSize.js";
 import {
+  isMemberSessionNotificationEnabled,
   isTaskNotificationEnabled,
   isTaskNotificationSoundPreferenceEnabled,
+  persistMemberSessionNotificationEnabled,
   persistTaskNotificationEnabled,
   persistTaskNotificationSoundEnabled,
 } from "@/lib/taskNotificationPreferences.js";
@@ -161,6 +163,10 @@ export interface StepvokeState {
   notificationSoundEnabled: boolean;
   setNotificationSoundEnabled: (enabled: boolean) => void;
 
+  /** 是否提醒非自己（成员归属）会话；缺省关闭，只提醒当前主体自己的会话（2026-12-18）。 */
+  memberSessionNotificationEnabled: boolean;
+  setMemberSessionNotificationEnabled: (enabled: boolean) => void;
+
   /** 当前用户信息 */
   user: UserInfo | null;
   /** 用户由未登录进入登录态时递增；连接额外 provider 不会误判为重新登录。 */
@@ -247,6 +253,7 @@ const BROADCAST_FIELDS = new Set([
   "uiFontSizePx",
   "interfaceMode",
   "notificationEnabled",
+  "memberSessionNotificationEnabled",
   "hideProjectDeviceNames",
 ]);
 
@@ -258,7 +265,9 @@ type BroadcastField =
   | "hideProjectDeviceNames"
   // 任务通知开关跨窗口同步：角标是应用级表面，A 窗口关通知而 B 窗口仍上报未读时，
   // 主进程 max 聚合会让任务栏/托盘继续亮，设置与提醒状态错位。
-  | "notificationEnabled";
+  | "notificationEnabled"
+  // 非自己会话提醒开关与总开关同面：多窗口通知抑制必须一致，否则一边静音一边弹。
+  | "memberSessionNotificationEnabled";
 
 /** 广播频道名前缀 */
 const STATE_CHANNEL_PREFIX = "state:";
@@ -380,6 +389,12 @@ export function createStepvokeStore(
     setNotificationSoundEnabled: (enabled: boolean) => {
       persistTaskNotificationSoundEnabled(enabled);
       set({ notificationSoundEnabled: enabled });
+    },
+
+    memberSessionNotificationEnabled: isMemberSessionNotificationEnabled(),
+    setMemberSessionNotificationEnabled: (enabled: boolean) => {
+      persistMemberSessionNotificationEnabled(enabled);
+      set({ memberSessionNotificationEnabled: enabled });
     },
 
     user: null,
@@ -555,6 +570,11 @@ export function createStepvokeStore(
         state.setUiFontSizePx(msg.payload);
       } else if (field === "notificationEnabled" && typeof msg.payload === "boolean") {
         state.setNotificationEnabled(msg.payload);
+      } else if (
+        field === "memberSessionNotificationEnabled" &&
+        typeof msg.payload === "boolean"
+      ) {
+        state.setMemberSessionNotificationEnabled(msg.payload);
       } else if (field === "hideProjectDeviceNames" && typeof msg.payload === "boolean") {
         state.setHideProjectDeviceNames(msg.payload);
       }

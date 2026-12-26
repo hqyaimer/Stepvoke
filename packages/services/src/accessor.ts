@@ -3,6 +3,7 @@ import type { ITaskGroupService } from "#src/task-groups/contract.js";
 import type { ITriggerEngineService } from "#src/trigger-engine/contract.js";
 import type { IOpsPanelService } from "#src/ops-panel/contract.js";
 import type { IProjectEnvService } from "#src/project-env/contract.js";
+import type { IProjectTemplatesService } from "#src/project-templates/contract.js";
 import type { WindowProjectDirectoryServices } from "#src/window-project-directory/contract.js";
 import type { IProjectService } from "#src/project/contract.js";
 import type { IGenUiService } from "./gen-ui/contract.js";
@@ -70,6 +71,8 @@ export interface IServiceAccessor {
   readonly opsPanelService?: IOpsPanelService;
   /** 项目环境变量表服务（2026-12-03，specs/project-env-vars.md）；旧 wire/测试 double 可不提供，UI 据此隐藏入口。 */
   readonly projectEnvService?: IProjectEnvService;
+  /** 项目模板服务（0.0.8 批 3，specs/project-templates.md）；旧 wire/测试 double 可不提供，UI 据此隐藏入口。 */
+  readonly projectTemplatesService?: IProjectTemplatesService;
   /** 成员用户代理目录（2026-12-13，specs/partner-agents.md §5）；旧 wire/测试 double 可不提供，UI 预建按可选能力降级。 */
   readonly partnerSessionDirectory?: IPartnerSessionDirectoryService;
   /** 受管 worktree 环境（2026-12-15 批 4，specs/multi-user.md §8）；旧 wire/测试 double 可不提供，UI 环境列表按可选能力隐藏。 */

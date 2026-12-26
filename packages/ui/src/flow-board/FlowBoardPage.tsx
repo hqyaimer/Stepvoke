@@ -581,7 +581,16 @@ export function FlowBoardPage({
       </div>
 
       {/* 主体：泳道图（横向滚动；顺序轴等高行）。进入/换窗置底（useEffect 滚到 scrollHeight）。 */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable]">
+      {/* 修复原因：macOS 上全局 `* { scrollbar-color }` 会让 Chromium 忽略 ::-webkit-scrollbar
+          常驻经典滚动条改用平台悬浮式（静止时不可见，横轴入口等于消失，用户报"无法横向滚动"；
+          Windows 经典常驻所以正常）。data-flow-board-scroll 配合 styles.css 重置 scrollbar-color
+          恢复常驻滚动条；overscroll-x-none 防止 macOS 触控板在横向边缘（scrollLeft=0）横扫时
+          手势落到浏览器 overscroll（无历史可回退，表现为纹丝不动）。 */}
+      <div
+        ref={scrollRef}
+        data-flow-board-scroll=""
+        className="min-h-0 flex-1 overflow-auto overscroll-x-none [scrollbar-gutter:stable]"
+      >
         {data.unavailable ? (
           <div className="p-6 text-ui-sm text-foreground-subtle">
             {intl.formatMessage({ id: "flowBoard.unavailable" })}

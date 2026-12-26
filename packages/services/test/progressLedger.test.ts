@@ -10,11 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OpsPanelRepo } from "../src/ops-panel/opsPanelRepo.js";
 import { OpsPanelService } from "../src/ops-panel/opsPanelService.js";
-import type {
-  OpsPanelDispatchPort,
-  OpsPanelProjectMetaPort,
-  OpsPanelSystemSubscriptionPort,
-} from "../src/ops-panel/contract.js";
+import type { OpsPanelProjectMetaPort } from "../src/ops-panel/contract.js";
 
 const WORKSPACE = join("E:", "mock", "progress-workspace");
 const PROJECT_CREATED_AT_MS = 1_700_000_000_000;
@@ -38,12 +34,6 @@ async function buildHarness(dbPath?: string): Promise<Harness> {
   const notify = vi.fn();
   const service = new OpsPanelService({
     repo,
-    dispatch: {
-      dispatchOpsPanelWakeup: vi.fn(async () => ({ taskId: "t" })),
-    } as unknown as OpsPanelDispatchPort,
-    ensureSystemSubscription: {
-      ensureSystemSubscription: vi.fn(async () => ({})),
-    } as unknown as OpsPanelSystemSubscriptionPort,
     progressProjectMeta: {
       resolveProjectCreatedAtMs: vi.fn(async () => PROJECT_CREATED_AT_MS),
     } as OpsPanelProjectMetaPort,

@@ -155,15 +155,12 @@ export interface ProjectSidebarProps {
   repoWikiActive?: boolean;
   onOpenAutomations?: () => void;
   onOpenPluginStore?: () => void;
-  /** 需求/审批/反馈面板主视图（2026-11-24 MVP）；缺席不渲染入口。 */
-  onOpenOpsPanel?: () => void;
   /** 项目环境变量表主视图（2026-12-03，specs/project-env-vars.md）；缺席不渲染入口。 */
   onOpenProjectEnvVars?: () => void;
   /** 消息流看板主视图（2026-12-09，specs/message-flow-board.md）；缺席不渲染入口。 */
   onOpenMessageFlowBoard?: () => void;
   automationsActive?: boolean;
   pluginStoreActive?: boolean;
-  opsPanelActive?: boolean;
   projectEnvVarsActive?: boolean;
   messageFlowBoardActive?: boolean;
   onFileTreeOpenChange?: (open: boolean) => void;

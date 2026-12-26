@@ -110,15 +110,15 @@ function snapshot(db: DatabaseSync) {
 const CURRENT_STATE = {
   groups: [
     mainAgentGroupId(PROJECT_ID),
-    workerGroupId(WORKER_ID),
+    "stepvoke-worker-" + WORKER_ID,
     CRON_DEFAULT_GROUP_ID,
     OFF_PEAK_DEFAULT_GROUP_ID,
     NEUTRAL_GROUP,
   ],
-  members: [mainAgentGroupId(PROJECT_ID), workerGroupId(WORKER_ID)],
+  members: [mainAgentGroupId(PROJECT_ID), "stepvoke-worker-" + WORKER_ID],
   orders: [
     ["group", mainAgentGroupId(PROJECT_ID)] as const,
-    ["group", workerGroupId(WORKER_ID)] as const,
+    ["group", "stepvoke-worker-" + WORKER_ID] as const,
     // task 型 key（JSON 数组）即使内容含路径字样也不改写
     ["task", JSON.stringify([WORKSPACE, "task-1"])] as const,
   ],

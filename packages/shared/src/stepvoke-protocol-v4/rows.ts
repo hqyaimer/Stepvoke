@@ -146,7 +146,7 @@ export const userInputRowSchema = z.object({
         .enum(["user", "master", "worker", "partner", "subagent", "trigger", "system"])
         .optional(),
       // P2.6 验收修复第三轮（2026-11-18）：发送方身份 id（worker = wkr-id，subagent =
-      // 类型名）。UI 据此把徽章图标染成该 agent 在侧栏的组色（workerGroupId(senderId)
+      // 类型名）。UI 据此把徽章图标染成该 agent 在侧栏的组色（workerGroupColorKey(senderId)
       // → 任务组 color），与编制投影一一对应。
       senderId: z.string().optional(),
       // mailbox 跳转锚点（2026-11-18）：worker/subagent 通知行的来源会话汇报轮 turnId，

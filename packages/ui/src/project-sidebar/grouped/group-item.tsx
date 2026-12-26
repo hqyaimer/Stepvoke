@@ -4,7 +4,7 @@ import type {
   StepvokeGroupedTaskViewNode,
   StepvokeTaskGroupColor,
 } from "@/project-sidebar/grouped/types.js";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 
@@ -55,6 +55,10 @@ import {
   groupAvatarIcon,
 } from "@/project-sidebar/grouped/shared.js";
 import type { TaskGroupMenuItem } from "@/project-sidebar/grouped/shared.js";
+
+// 组内会话分页（2026-12-18，对齐 ZCode ProjectTaskRows 的「显示更多」模式）：默认只渲染
+// 5 条，点击按钮每次递增加载一页。长任务组（触发器/worker 长期积累）此前全量渲染。
+const GROUPED_TASK_PAGE_SIZE = 5;
 
 export function GroupItem({
   node,
@@ -130,6 +134,14 @@ export function GroupItem({
   const renameCompositionActiveRef = useRef(false);
   const [colorMenuOpen, setColorMenuOpen] = useState(false);
   const [titleEditorWidth, setTitleEditorWidth] = useState<number | null>(null);
+  // 组内会话分页（2026-12-18）：默认 5 条 + 「显示更多」递增。组保持挂载时限值持续；
+  // 折叠动画卸载内容不影响该状态，重新展开仍从上次页数继续。
+  const [taskLimit, setTaskLimit] = useState(GROUPED_TASK_PAGE_SIZE);
+  const visibleTasks = useMemo(
+    () => node.tasks.slice(0, taskLimit),
+    [node.tasks, taskLimit],
+  );
+  const hasMoreTasks = node.tasks.length > visibleTasks.length;
   const groupContentId = useId();
   const [shouldRenderGroupContent, setShouldRenderGroupContent] = useState(() => !collapsed);
   const visualCollapsed = collapsed;
@@ -690,9 +702,13 @@ export function GroupItem({
                 并在收起动画后卸载组内 task。 */}
           {shouldRenderGroupContent ? (
             <div className={TASK_GROUP_CONTENT_CLASS}>
-              {node.tasks.length > 0 ? (
+              {/* 触发器文件夹放智能体会话顶部（2026-12-18 用户裁决，取代 2026-11-19
+                  「固定在会话列表之后」：真机反馈触发器被缩进在会话列表底部不易发现）；
+                  调用方无订阅条目时传 null。 */}
+              {triggerSection ?? null}
+              {visibleTasks.length > 0 ? (
                 <VirtualizedGroupedTaskList
-                  tasks={node.tasks}
+                  tasks={visibleTasks}
                   groupId={node.group.id}
                   groups={groups}
                   getTaskRemoteSessionId={getTaskRemoteSessionId}
@@ -712,8 +728,21 @@ export function GroupItem({
                   tooltipsDisabled={tooltipsDisabled}
                 />
               ) : null}
-              {/* 触发器文件夹固定在会话列表之后（2026-11-19 UI 裁决）；调用方无订阅条目时传 null。 */}
-              {triggerSection ?? null}
+              {/* 组内会话分页「显示更多」（2026-12-18，与 ZCode ProjectTaskRows 同款模式）：
+                  每次递增加载一页，不提供「显示更少」（与平铺行行为一致）。
+                  ml-6 pl-1.5：文字起点 30px，对齐会话行标题（状态槽正对组头色点后的同一
+                  缩进结构，types.ts TASK_GROUP_ROW_CLASS 注释）。 */}
+              {hasMoreTasks ? (
+                <Button
+                  data-task-list-show-more="true"
+                  variant="ghost"
+                  size="sm"
+                  className="ml-6 pl-1.5 h-auto py-1 text-ui-base text-foreground-subtlest hover:bg-transparent focus-visible:text-foreground"
+                  onClick={() => setTaskLimit((limit) => limit + GROUPED_TASK_PAGE_SIZE)}
+                >
+                  {intl.formatMessage({ id: "taskList.showMore" })}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </div>

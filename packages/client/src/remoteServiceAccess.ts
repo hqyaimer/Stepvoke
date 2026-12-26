@@ -19,6 +19,7 @@ import {
   ITriggerEngineService,
   IOpsPanelService,
   IProjectEnvService,
+  IProjectTemplatesService,
   IPartnerSessionDirectoryService,
   IRemoteProjectService,
   ICuaPermissionService,
@@ -95,6 +96,8 @@ export class RemoteServiceAccess implements IServiceAccessor {
   readonly opsPanelService?: IOpsPanelService;
   /** 项目环境变量表服务（2026-12-03，specs/project-env-vars.md；desktop host 注册）。 */
   readonly projectEnvService?: IProjectEnvService;
+  /** 项目模板服务（0.0.8 批 3，specs/project-templates.md；desktop host 注册）。 */
+  readonly projectTemplatesService?: IProjectTemplatesService;
   /** 成员用户代理目录（2026-12-13，specs/partner-agents.md §5；desktop host 注册）。 */
   readonly partnerSessionDirectory?: IPartnerSessionDirectoryService;
   readonly projectService: IProjectService;
@@ -228,6 +231,12 @@ export class RemoteServiceAccess implements IServiceAccessor {
     // 入口与弹窗按调用失败/快照缺席降级（徽章字段缺席 = 全部按依赖有效渲染，零回归）。
     this.projectEnvService = ProxyChannel.toService<IProjectEnvService>(
       channelClient.getChannel(IProjectEnvService.channelName),
+    );
+    // 项目模板（0.0.8 批 3，specs/project-templates.md）：desktop host 注册（node.ts）；
+    // ProxyChannel 惰性——旧 wire 未注册时调用失败，设置页分区/新建项目模板块按可选
+    // 能力隐藏（同 project-env 先例）。
+    this.projectTemplatesService = ProxyChannel.toService<IProjectTemplatesService>(
+      channelClient.getChannel(IProjectTemplatesService.channelName),
     );
     // 成员用户代理目录（2026-12-13 二轮修订，specs/partner-agents.md §5）：desktop host
     // 注册了该频道（node.ts）；ProxyChannel 惰性——旧 wire 未注册时调用失败，设置页

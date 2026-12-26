@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   LAN_MEMBER_VISIBLE_AGENT_MASTER,
-  type AgentReconcileSchedule,
   type LanRemoteControlMemberVisibleAgents,
   type LanRemoteControlPerson,
 } from "@stepvoke/shared";
@@ -18,7 +17,6 @@ import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js"
 import {
   MemberEnvironmentsList,
   ProjectAccessPicker,
-  ReconcileScheduleControl,
   useWorkerOptionsByRootPath,
   type LanRemoteControlProjectOption,
 } from "@/settings/LanRemoteControlPartnerSettings.js";
@@ -54,15 +52,11 @@ function gitInstallHint(): string {
 export function LanRemoteControlPersonsCard({
   enabled,
   memberVisibleAgents,
-  agentReconcileSchedules,
   onMemberVisibleAgentsChange,
-  onReconcileSchedulesChange,
 }: {
   enabled: boolean;
   memberVisibleAgents: LanRemoteControlMemberVisibleAgents | undefined;
-  agentReconcileSchedules: Record<string, AgentReconcileSchedule> | undefined;
   onMemberVisibleAgentsChange: (next: LanRemoteControlMemberVisibleAgents) => Promise<void>;
-  onReconcileSchedulesChange: (next: Record<string, AgentReconcileSchedule>) => Promise<void>;
 }) {
   const { intl } = useStepvokeIntl();
   const platform = useOptionalPlatform();
@@ -261,19 +255,6 @@ export function LanRemoteControlPersonsCard({
     () => new Set(projectOptions.map((option) => option.rootPath)),
     [projectOptions],
   );
-
-  // 合伙制项目（specs/partner-agents.md §7）：≥1 个启用成员白名单命中该项目主目录
-  // （2026-12-13 二轮裁决后分管 = 成员天然身份，合伙制判定按成员白名单，不再有分管配置表）。
-  const partnershipProjects = useMemo(() => {
-    const enabledPaths = new Set<string>();
-    for (const person of persons) {
-      if (person.disabled) continue;
-      for (const path of person.allowedProjectPaths ?? []) enabledPaths.add(path);
-    }
-    return projectsLoaded
-      ? [...enabledPaths].filter((rootPath) => knownRootPaths.has(rootPath))
-      : [...enabledPaths];
-  }, [knownRootPaths, persons, projectsLoaded]);
 
   // 行描述「可访问 N 个项目」按能匹配到真实项目主目录的条目计数——历史残留值（path 语义
   // 确立前误存的项目注册表 id，匹配不到任何项目、成员端本就看不到）不数进去，免得虚高。
@@ -664,42 +645,8 @@ export function LanRemoteControlPersonsCard({
           </div>
         </DialogContent>
       </Dialog>
-      {/* 对账周期（specs/partner-agents.md §7）：仅合伙制项目显示；缺席 = 默认每日 04:00；
-          「仅手动」关掉定时只留 /sync。周期写入经 onDidUpdate 桥触发订阅重播种（即时生效）。 */}
-      {partnershipProjects.length > 0 ? (
-        <>
-          <SettingsRow
-            controlLayout="wide"
-            label={intl.formatMessage({ id: "settings.lanRemoteControl.persons.reconcile.title" })}
-            description={intl.formatMessage({
-              id: "settings.lanRemoteControl.persons.reconcile.description",
-            })}
-            control={<span />}
-          />
-          {partnershipProjects.map((rootPath) => {
-            const option = projectOptions.find((candidate) => candidate.rootPath === rootPath);
-            return (
-              <SettingsRow
-                key={rootPath}
-                controlLayout="wide"
-                label={option?.name ?? rootPath}
-                description={rootPath}
-                control={
-                  <ReconcileScheduleControl
-                    value={agentReconcileSchedules?.[rootPath]}
-                    onChange={(next) => {
-                      void onReconcileSchedulesChange({
-                        ...agentReconcileSchedules,
-                        [rootPath]: next,
-                      });
-                    }}
-                  />
-                }
-              />
-            );
-          })}
-        </>
-      ) : null}
+      {/* 对账周期已拆出（2026-12-21 用户裁决）：独立 ReconcileScheduleCard 落位「多用户
+          协同」页，与用户列表不再同卡；本卡只承载成员管理。 */}
     </SettingsGroupCard>
   );
 }

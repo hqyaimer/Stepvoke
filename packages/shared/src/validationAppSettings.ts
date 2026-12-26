@@ -606,7 +606,9 @@ const globalComposerModeSchema = z.enum(["build", "edit", "guarded", "yolo"]);
  */
 const modelPresetEntrySchema = modelPresetSchema;
 
-const appSettingsObjectSchema = z.object({
+// export（2026-12-19）：AppSettings 完整对象 schema additive 对外包出——工具面默认值
+// 回归测试与包外校验消费（specs/concise-prompt-mode.md §5.2）。
+export const appSettingsObjectSchema = z.object({
   recentProjects: z.array(z.string()).default([]),
   locale: localeSchema.default("zh-CN"),
   // 快捷键用户覆盖（语义校验在 ui/src/shortcuts 生效表阶段容错，schema 只管形状）
@@ -655,7 +657,10 @@ const appSettingsObjectSchema = z.object({
   providerFamilyDomainUpdatedAt: z.number().int().nonnegative().optional(),
   providerFamilyDomainMigrated: z.boolean().default(false),
   nativeSearchEnhancementsEnabled: z.boolean().default(true),
-  toolSearchMode: appToolSearchModeSchema.default("off"),
+  // 工具按需加载缺省开（2026-12-19 裁决，specs/concise-prompt-mode.md §5.2）：auto 解析
+  // 链 = 协议支持走 native / 有工具调用走 local / 都没有安全回落 off——显式 local 对无
+  // 工具调用模型会每轮抛错，auto 是稳健缺省。已有显式设置不受影响。
+  toolSearchMode: appToolSearchModeSchema.default("auto"),
   onboardingOccupation: appSettingsOccupationSchema.nullish(),
   proactiveSuggestionsEnabled: z.boolean().optional(),
   memoryEnabled: z.boolean().default(false),
@@ -720,6 +725,12 @@ const appSettingsObjectSchema = z.object({
   // 缺一处会在合并重解析时被剥离（见上方 LAN 注释引用的 bug）。
   modelPresets: z.array(modelPresetEntrySchema).default([]),
   activeModelPresetId: modelPresetEntrySchema.shape.id.optional(),
+  // 精简版提示词注入模式（specs/concise-prompt-mode.md）：standard（缺省）= 完整注入；
+  // concise = 独立最小提示词集。经 host resolveSpawnEnv 注入 CLI env，进程级快照生效。
+  promptInjectionMode: z.enum(["standard", "concise"]).optional(),
+  // 模型无输出空闲超时（毫秒，specs/concise-prompt-mode.md §3）：缺省 CLI 侧 600000；
+  // host 经 STEPVOKE_MODEL_STREAM_IDLE_TIMEOUT_MS 注入，同为进程级快照。
+  modelStreamIdleTimeoutMs: z.number().int().min(1000).max(3600000).optional(),
 });
 
 export const appSettingsSchema = z.preprocess(
@@ -745,6 +756,16 @@ export const appSettingsSchema = z.preprocess(
       ),
     ),
   appSettingsObjectSchema,
+);
+
+/**
+ * schema 已知顶层键集合（写回未知键保护用，specs/multi-user.md §5.4）：settings 服务写盘时
+ * 把磁盘上存在而本 schema 不认识的顶层键原样保留合入写回对象——防旧版本实例与 dev 共用
+ * setting.json 时，旧 schema 全量写回剥掉新版本键（lanRemoteControlPersons 两次丢失根因）。
+ * 品牌键双认等 preprocess 旧键名不在本集合内：磁盘上若有残留旧键会一并保留（只读不删方向）。
+ */
+export const appSettingsKnownTopLevelKeys: ReadonlySet<string> = new Set(
+  Object.keys(appSettingsObjectSchema.shape),
 );
 
 // patch 与完整 schema 共用品牌键双认：旧客户端 / 旧文件合并路径提交旧键名时同样迁移。
@@ -859,5 +880,8 @@ export const appSettingsPatchSchema = z.preprocess(
     // 模型方案：与 objectSchema 同步声明（specs/model-presets.md）。
     modelPresets: z.array(modelPresetEntrySchema).optional(),
     activeModelPresetId: modelPresetEntrySchema.shape.id.optional(),
+    // 精简提示词模式 + 无输出超时：与 objectSchema 同步声明（specs/concise-prompt-mode.md）。
+    promptInjectionMode: z.enum(["standard", "concise"]).optional(),
+    modelStreamIdleTimeoutMs: z.number().int().min(1000).max(3600000).optional(),
   }),
 );

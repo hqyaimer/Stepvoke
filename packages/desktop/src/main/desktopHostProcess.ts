@@ -93,6 +93,8 @@ export interface HostInitMessage {
   remoteAssets?: RemoteAssetDirs;
   /** Main 解析后的 Stepvoke Built-in Provider Config 路径；Host/Services 不感知 Electron 安装布局。 */
   stepvokeBuiltinProviderConfigFilePath: string;
+  /** Main 解析后的内置项目模板根（项目模板服务 deps.builtinTemplatesRoot；同上不感知安装布局）。 */
+  builtinTemplatesRoot: string;
   /** Main 提前异步采集并过滤的本机 runtime 环境；只允许传给 InitLocal。 */
   runtimeProcessEnvPatch?: Record<string, string>;
 }

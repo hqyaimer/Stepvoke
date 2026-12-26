@@ -387,7 +387,9 @@ export interface StepvokeTaskMeta {
   relatedUserIds?: string[];
   /**
    * 会话创建来源（P2.5，2026-11-16）：CLI session 表是唯一事实源，创建时必带；
-   * syncer 从 SessionSummary.creationOrigin 镜像到 meta_json（内部处理机制，UI 不展示）。
+   * syncer 从 SessionSummary.creationOrigin 镜像到 meta_json（内部处理机制）。2026-12-21
+   * 起触发记录整页只读消费（docs/trigger-system.md「触发记录整页视图」），不展示、不作
+   * 行集合权威。
    */
   creationOrigin?: StepvokeSessionCreationOrigin;
   /** fork 产物保留来源 taskId，供 UI 做本地化标题兜底和后续追溯。 */

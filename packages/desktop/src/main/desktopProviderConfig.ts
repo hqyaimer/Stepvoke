@@ -23,3 +23,16 @@ export function resolveStepvokeBuiltinProviderConfigFilePath(options?: {
     STEPVOKE_ENV === "production" ? "stepvoke-builtin.json" : "stepvoke-builtin.test.json";
   return join(options?.appPath ?? app.getAppPath(), "../../config/provider", filename);
 }
+
+export function resolveBuiltinTemplatesRoot(options?: {
+  readonly appPath?: string;
+  readonly isPackaged?: boolean;
+  readonly resourcesPath?: string;
+}): string {
+  // 生产 = 随包 extraResources <resources>/templates；开发态 electron dist 下没有
+  // resources/templates，回仓库源目录（与 provider config 的 appPath 相对定位同一惯用法）。
+  if (options?.isPackaged ?? app.isPackaged) {
+    return join(options?.resourcesPath ?? process.resourcesPath, "templates");
+  }
+  return join(options?.appPath ?? app.getAppPath(), "../../resources/templates");
+}

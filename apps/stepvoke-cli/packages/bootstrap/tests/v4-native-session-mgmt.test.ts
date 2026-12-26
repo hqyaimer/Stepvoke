@@ -22,6 +22,9 @@ function makeApp(overrides: Record<string, unknown> = {}) {
     close: vi.fn().mockResolvedValue(undefined),
     runtime: {
       setCustomSessionTitle: vi.fn().mockResolvedValue(undefined),
+      // renameSession 的持久化前置（2026-12-26 触发器链修复）：缺省已持久化（直改标题）。
+      isSessionPersisted: vi.fn(() => true),
+      ensureSessionPersistedForExternalActivity: vi.fn().mockResolvedValue(undefined),
     },
     ...overrides,
   };
@@ -85,6 +88,45 @@ describe("v4 原生 renameSession", () => {
     expect(
       (record.app as unknown as ReturnType<typeof makeApp>).runtime.setCustomSessionTitle,
     ).not.toHaveBeenCalled();
+  });
+
+  // 未持久化会话先落库（2026-12-26 触发器链修复）：触发器/自动化会话 deferred 创建
+  // （draft 不进 sqlite），host 在首发 sendPrompt 之前 rename——旧实现 UPDATE 0 行必然
+  // 抛 "Session not found after write"。重命名属外部活动，先 ensureSessionPersisted...
+  // 落库再改标题；已持久化会话跳过落库（零额外写）。
+  it("未持久化（deferred draft）：先落库再改标题（顺序保真）", async () => {
+    const app = makeApp({
+      runtime: {
+        setCustomSessionTitle: vi.fn().mockResolvedValue(undefined),
+        isSessionPersisted: vi.fn(() => false),
+        ensureSessionPersistedForExternalActivity: vi.fn().mockResolvedValue(undefined),
+      },
+    });
+    const record = makeRecord({ app, persistence: "deferred" });
+    await new V4CommandExecutor(makeHost(record)).execute(
+      envelope("renameSession", { title: "触发器投递标题" }),
+    );
+    const runtime = app.runtime as unknown as {
+      ensureSessionPersistedForExternalActivity: ReturnType<typeof vi.fn>;
+      setCustomSessionTitle: ReturnType<typeof vi.fn>;
+    };
+    expect(runtime.ensureSessionPersistedForExternalActivity).toHaveBeenCalledTimes(1);
+    expect(runtime.setCustomSessionTitle).toHaveBeenCalledTimes(1);
+    expect(runtime.ensureSessionPersistedForExternalActivity.mock.invocationCallOrder[0]).toBeLessThan(
+      runtime.setCustomSessionTitle.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("已持久化：跳过落库，直接改标题（零额外写）", async () => {
+    const app = makeApp();
+    const record = makeRecord({ app });
+    await new V4CommandExecutor(makeHost(record)).execute(
+      envelope("renameSession", { title: "直接改" }),
+    );
+    const runtime = app.runtime as unknown as {
+      ensureSessionPersistedForExternalActivity: ReturnType<typeof vi.fn>;
+    };
+    expect(runtime.ensureSessionPersistedForExternalActivity).not.toHaveBeenCalled();
   });
 });
 

@@ -44,6 +44,8 @@ import {
   ensureGenUiOutputDirectory,
   resolveGenUiOutputDirectory,
 } from "../helpers/gen-ui-output.js";
+import { ensureConciseKnowledgePack } from "../../context/concise-knowledge-pack.js";
+import { resolveConcisePromptRole } from "../../context/concise-sections.js";
 
 export { buildContextHistoryEntries };
 
@@ -125,6 +127,30 @@ export async function ensureContextInitialized(
   this.sessionStartGitPrefetch = true;
   this.startMcpStartup(traceContext);
   this.skillLoadOutcome = await this.discoverSkillsForContext(traceContext);
+  // 精简模式知识包（0.0.8 批 4 v2，specs/concise-prompt-mode.md §2.4）：skills 发现完成后
+  // 渲染落盘（skills.md 现扫现写），context 构建前就位；进程级 per-cwd 幂等，fail-soft。
+  // 子代理不经过精简第四路径（恒标准模式），不写包。
+  if (this.config.promptInjectionMode === "concise" && !this.config.subagentContext) {
+    await ensureConciseKnowledgePack({
+      fileSystemPort: this.fileSystemPort,
+      workingDirectory: this.workingDirectory,
+      role: resolveConcisePromptRole({
+        workerInstructions: this.workerInstructions,
+        partnerIdentity: this.config.partnerIdentity,
+        masterInstructions: this.masterInstructions,
+      }),
+      ...(this.skillLoadOutcome ? { skills: this.skillLoadOutcome } : {}),
+      skillMetadataBudget: this.config.skillMetadataBudget,
+      genUiOutputDirectory: resolveGenUiOutputDirectory(this),
+      onWriteError: (message) => {
+        this.logger?.warn("Concise knowledge pack write failed", {
+          event: "context.concise_pack.write_failed",
+          module: "core.runtime",
+          detail: message,
+        });
+      },
+    });
+  }
   this.memoryRoot = await this.loadProjectMemoryRoot(traceContext);
   this.memoryIndexContent = await loadProjectMemoryIndexContent(
     this,
@@ -330,6 +356,9 @@ export function createContextBuilderFromSnapshot(
     embeddedSearchEnabled: resolveRuntimeEmbeddedSearchEnabled(this),
     skillMetadataBudget: this.config.skillMetadataBudget,
     customSystemPrompt: this.config.systemPrompt,
+    // 精简提示词模式（0.0.8 批 4，specs/concise-prompt-mode.md）：runtime config →
+    // builder 第四路径（进程级快照，随 config 组装时落位）。
+    promptInjectionMode: this.config.promptInjectionMode,
     workflowActor: this.config.workflowActor,
     language: this.config.language,
     outputStyle: this.config.outputStyle,

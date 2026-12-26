@@ -379,6 +379,8 @@ export type MessageResponseProps = {
   workspaceIdentity?: string;
   workspaceRemoteSessionId?: string;
   sessionId?: string;
+  /** md 源文件绝对路径（md 文件预览场景传入）；相对图片/链接按其所在目录解析。 */
+  sourceFilePath?: string;
   readAttachment?: (params: {
     sessionId: string;
     ref: string;
@@ -874,6 +876,7 @@ export function buildMessageStreamdownRenderKey(params: {
   fontSizePx: number;
   renderStepvokeFileCitations?: boolean;
   sessionId?: string;
+  sourceFilePath?: string;
   workspacePath?: string;
   workspaceHomePath?: string;
   workspaceIdentity?: string;
@@ -893,6 +896,7 @@ export function buildMessageStreamdownRenderKey(params: {
     params.workspaceHomePath ?? "",
     params.workspaceIdentity ?? "",
     params.workspaceRemoteSessionId ?? "",
+    params.sourceFilePath ?? "",
   ].join(":");
 }
 
@@ -1414,6 +1418,7 @@ export const messageResponsePropsAreEqual = (
   nextProps.workspaceIdentity === prevProps.workspaceIdentity &&
   nextProps.workspaceRemoteSessionId === prevProps.workspaceRemoteSessionId &&
   nextProps.sessionId === prevProps.sessionId &&
+  nextProps.sourceFilePath === prevProps.sourceFilePath &&
   nextProps.readAttachment === prevProps.readAttachment &&
   nextProps.renderStepvokeFileCitations === prevProps.renderStepvokeFileCitations &&
   nextProps.theme === prevProps.theme &&
@@ -1436,6 +1441,7 @@ export const MessageResponse = memo(
     workspaceIdentity,
     workspaceRemoteSessionId,
     sessionId,
+    sourceFilePath,
     readAttachment,
     theme = "system",
     codePreviewSettings = DEFAULT_CODE_PREVIEW_SETTINGS,
@@ -1515,6 +1521,7 @@ export const MessageResponse = memo(
           fontSizePx: codePreviewSettings.fontSizePx,
           renderStepvokeFileCitations,
           sessionId,
+          sourceFilePath,
           workspacePath,
           workspaceHomePath,
           workspaceIdentity,
@@ -1530,6 +1537,7 @@ export const MessageResponse = memo(
       renderStepvokeFileCitations,
       readAttachment,
       sessionId,
+      sourceFilePath,
       workspaceHomePath,
       workspacePath,
       workspaceIdentity,
@@ -1547,6 +1555,7 @@ export const MessageResponse = memo(
             typeof href === "string" ? stripBalancedAssistantPathQuotes(href) : "";
           const fileLink = resolveMarkdownFileLink(workspacePath, resolvedHref, {
             homePath: workspaceHomePath,
+            ...(sourceFilePath ? { relativeBasePath: sourceFilePath } : {}),
           });
 
           if (fileLink && (onOpenFileLink || onOpenCodeViewer)) {
@@ -1614,6 +1623,7 @@ export const MessageResponse = memo(
             {...imageProps}
             workspacePath={workspacePath}
             workspaceHomePath={workspaceHomePath}
+            sourceFilePath={sourceFilePath}
             sessionId={sessionId}
             readAttachment={readAttachment}
           />
@@ -1713,6 +1723,7 @@ export const MessageResponse = memo(
         readAttachment,
         renderStreaming,
         sessionId,
+        sourceFilePath,
         theme,
         workspaceHomePath,
         workspacePath,

@@ -8,6 +8,7 @@ export type SettingsSectionId =
   | "browser"
   | "modelProvider"
   | "modelPresets"
+  | "templates"
   | "remoteDevices"
   | "dataSync"
   | "personalization"
@@ -27,7 +28,8 @@ export type SettingsSectionId =
   | "automations"
   | "shortcuts"
   | "triggers"
-  | "lanRemoteControl";
+  | "lanRemoteControl"
+  | "multiUserCollab";
 
 export type SettingsUsageTabTarget = "app" | "codingPlan";
 export type SettingsPluginTabTarget = "plugins" | "mcps" | "skills" | "commands";
@@ -56,6 +58,18 @@ const HIDDEN_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
   // entitlement）；加入此 Set 让所有 usage 意图导航回落 general。恢复时从 settingsPageConfig.ts 取消
   // usage 分区注释并移除本行
   "usage",
+  // Stepvoke(2026-12-18): [prune-settings-sections] 0.0.8 批 2 设置页裁剪（用户裁决「项目初期宜精不宜多」）：
+  // 远程设备/个性化/记忆/命令/钩子/数据同步六分区整体隐藏（UI 隐藏 + 设置页挂载点断开；
+  // hooks 运行时保留——agent_files 登记表依赖 Write/Edit hook；host 侧服务有其他消费方
+  // 〔remote workspace/attachment 链〕按「有消费方只做 UI 隐藏」规则保留注册）。数据保留
+  // 磁盘不删，代码保留在仓，恢复时从本 Set 移除对应 id 即可（分区定义与分支代码同批摘除，
+  // 恢复需连带恢复 SettingsPage 内容分支）。
+  "remoteDevices",
+  "dataSync",
+  "personalization",
+  "memory",
+  "commands",
+  "hooks",
 ]);
 
 export interface SettingsSectionIntentEventDetail {
@@ -81,6 +95,7 @@ function isSettingsSectionId(value: string): value is SettingsSectionId {
     value === "browser" ||
     value === "modelProvider" ||
     value === "modelPresets" ||
+    value === "templates" ||
     value === "remoteDevices" ||
     value === "dataSync" ||
     value === "personalization" ||
@@ -100,7 +115,8 @@ function isSettingsSectionId(value: string): value is SettingsSectionId {
     value === "automations" ||
     value === "shortcuts" ||
     value === "triggers" ||
-    value === "lanRemoteControl"
+    value === "lanRemoteControl" ||
+    value === "multiUserCollab"
   );
 }
 

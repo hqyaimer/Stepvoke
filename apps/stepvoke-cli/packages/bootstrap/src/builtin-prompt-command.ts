@@ -8,6 +8,8 @@ const BUILTIN_PROMPT_COMMAND_PATTERN = /^\/([^\s]+)(?:\s+([\s\S]*))?$/;
 const INIT_COMMAND_NAME = "init";
 /** 手动同步命令（2026-12-13，specs/partner-agents.md §7）：master 会话内立即执行对账例程。 */
 const SYNC_COMMAND_NAME = "sync";
+/** 智能导出命令（2026-12-22，specs/project-templates.md §9.2）：master 会话内执行模板导出流程。 */
+const PROJECT_EXPORT_COMMAND_NAME = "project-export";
 
 export interface ResolveStepvokeBuiltinPromptCommandOptions {
   /**
@@ -21,7 +23,7 @@ export interface ResolveStepvokeBuiltinPromptCommandOptions {
 }
 
 export interface ResolvedStepvokeBuiltinPromptCommand {
-  /** 命中的内置命令名（`init` / `workflow`），调用方据此挂命令特有的副作用（如 onDemand 激活）。 */
+  /** 命中的内置命令名（`init` / `sync` / `workflow` / `project-export`），调用方据此挂命令特有的副作用（如 onDemand 激活）。 */
   name: string;
   prompt: string;
 }
@@ -56,6 +58,17 @@ export function resolveStepvokeBuiltinPromptCommandInvocation(
 
   if (invocation.name === SYNC_COMMAND_NAME) {
     return { name: SYNC_COMMAND_NAME, prompt: buildSyncPrompt() };
+  }
+
+  if (invocation.name === PROJECT_EXPORT_COMMAND_NAME) {
+    const workingDirectory = options.workingDirectory ?? process.cwd();
+    return {
+      name: PROJECT_EXPORT_COMMAND_NAME,
+      prompt: buildProjectExportPrompt({
+        args: invocation.args,
+        workingDirectory,
+      }),
+    };
   }
 
   if (invocation.name === BUILTIN_WORKFLOW_COMMAND_NAME) {
@@ -155,7 +168,7 @@ function buildInitAgentsPrompt(params: {
  */
 function buildSyncPrompt(): string {
   return [
-    "You are running Stepvoke's built-in /sync command — an immediate reconciliation pass (对账) of the shared-face file registry, identical to the scheduled routine (specs/partner-agents.md §7).",
+    "You are running Stepvoke's built-in /sync command — an immediate reconciliation pass (多用户进度巡检) of the shared-face file registry, identical to the scheduled routine (specs/partner-agents.md §7).",
     "",
     "Run the fixed routine:",
     "1. Call ManageAgentFiles with action `reconcile_report` — it returns the registry diff since the watermark (who changed what) plus a self-heal scan that has ALREADY been applied (auto-registered misses, tombstones, hash-paired renames).",
@@ -164,5 +177,54 @@ function buildSyncPrompt(): string {
     "4. Call ManageAgentFiles with action `mark_reconciled` to advance the watermark.",
     "",
     "If the report shows no changes at all, say so and stop — the watermark is already current; steps 2-4 apply only when there is a diff. Keep this turn short.",
+  ].join("\n");
+}
+
+/**
+ * /project-export 智能导出（2026-12-22，specs/project-templates.md §9.2）：master 会话内
+ * 执行「复制 → subagent 裁剪敏感信息 → 清单 → zip → 报告」固定流程。命令正文内嵌排除
+ * 清单（静态文本无法引用 services 常量——改 services/project-templates 的排除规则须
+ * 同步改这里，specs §9.2 防漂移注记）。裁决纪律入文：只裁剪明确敏感信息不揣测、报告
+ * 不含明文密钥、zip 先出建议后给。
+ */
+function buildProjectExportPrompt(params: { args: string; workingDirectory: string }): string {
+  const additionalInstructions = params.args
+    ? ["", "Additional user instructions supplied with /project-export:", "```text", params.args, "```"].join(
+        "\n",
+      )
+    : "";
+
+  return [
+    "You are running Stepvoke's built-in /project-export command — export the current project as a shareable Stepvoke project template (specs/project-templates.md §9).",
+    "",
+    "Overview: copy the project to a staging folder, trim hardcoded sensitive information from THE COPY ONLY, write the template manifest, package the staging folder as a zip, then report to the user. The original project must remain untouched — nothing in it is modified.",
+    "",
+    "Hard rules:",
+    "- Trim ONLY clearly sensitive values: API keys, tokens, passwords, cookies, login states, credentials embedded in URLs. Do NOT restructure, reformat, or \"improve\" anything else, and do not guess the user's intent about ambiguous content — uncertain items stay as-is and are reported instead.",
+    "- NEVER quote raw secret values anywhere (conversation, subagent instructions, reports, summaries) — quoting would leak them into the session transcript. Refer to findings by file + location + category only.",
+    "- Skip binary and media files (images, audio, video, archives, databases): do not read them.",
+    "- Zip first, advise later: finish packaging before presenting suggestions; never block the zip on a user response.",
+    "",
+    "Targets:",
+    `- Project directory (copy source): ${params.workingDirectory}`,
+    "- Exports root (staging + zip output): the `exports` folder under the Stepvoke data root (`~/.stepvoke/exports`; resolve the user home yourself).",
+    "- Staging directory: `<exportsRoot>/staging-<timestamp>/`. Zip output: `<exportsRoot>/<template-id>-<timestamp>.zip`.",
+    additionalInstructions,
+    "",
+    "Fixed procedure (steps in order):",
+    "1. Copy the whole project directory into the staging folder with shell commands, EXCLUDING exactly these paths (keep in sync with the import-side exclusion rules in specs/project-templates.md §1 plus the export-only node_modules):",
+    "   `.git/`, `node_modules/`, `.stepvoke/worktrees/`, `.stepvoke/agents/*/tmp/`, `.stepvoke/triggers/*/log/`, `.stepvoke/triggers/*/state.json`, `.stepvoke/triggers/state/`.",
+    "2. Trim: launch exactly ONE one-off subagent (Agent tool) against the staging folder. Its instructions:",
+    "   - First locate likely-sensitive spots with pattern searches over text files (config files, dotfiles, scripts, docs with config blocks): password, passwd, secret, token, api key / api_key / apikey, credential, cookie, session, BEGIN PRIVATE KEY, sk-, bearer, authorization, jdbc, mongo://, postgres://, etc.",
+    "   - Read the hits and trim ONLY clear credentials: replace each value with an obvious placeholder (e.g. YOUR_API_KEY). For a value that a script clearly reads as configuration, use the intended env var name as the placeholder (e.g. process.env.MY_API_KEY equivalent) — see the next bullet.",
+    "   - When a trimmed secret was hardcoded inside a trigger script under `.stepvoke/triggers/*/`, ALSO update that trigger's entry in the copied registry `.stepvoke/triggers/registry.json`: add the env var name to the trigger's `envKeys` (create the field if missing), so the imported project surfaces a \"to fill\" env row instead of a silently broken trigger.",
+    "   - Skip binary/media files. Do not touch anything non-sensitive.",
+    "   - Report back to you (needReply): each trim as file + location + category/purpose (e.g. \"scripts/upload.py line 12 — hardcoded API key for the image CDN\"), each envKeys update, and the uncertain items it left untouched. No raw values.",
+    "3. Manifest: create `stepvoke.template.json` at the staging root — schemaVersion: 1; id: the project directory name in kebab-case (lowercase letters/digits/hyphens); name: the project's display name (from the project AGENTS.md title if present, else the directory name); description: a 1-2 sentence introduction shown on the template card — what this project template is for and what it ships with (worker roster, triggers, env declarations to fill in); derive the wording from the project's own AGENTS.md/README intro when present, and never include sensitive values in it; envVarDeclarations: read the project env table via the ManageProjectEnv tool (list action) and emit ONLY key/description/isSecret per entry (NEVER values), merged with the env var names the trim step introduced.",
+    "4. Zip: package the staging folder so the archive contains a single top-level folder named <template-id> (manifest lands at <template-id>/stepvoke.template.json). Tool choice matters for filename encoding: Windows → PowerShell `Compress-Archive`; macOS/Linux → `zip -r`. These write non-ASCII entry names as UTF-8 with the UTF-8 flag set. Do NOT use `tar -a -c -f` (bsdtar zip mode) or any tool that stores filenames in the system codepage without the UTF-8 flag — on machines with a different locale, non-ASCII names (e.g. Chinese) extract as mojibake (2026-12-23 real-machine finding).",
+    "5. Clean up: verify the zip exists and is non-empty, then delete the staging folder.",
+    "6. Report to the user in the conversation: the zip path; the trim summary (file + location + category — no values); which trimmed items would benefit from being set as project env vars after import (suggest keys); a reminder that a template contains no sessions and no env values — the importer fills env values in their own project.",
+    "",
+    "Keep this turn focused on the procedure; no exploration beyond it.",
   ].join("\n");
 }

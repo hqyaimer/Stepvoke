@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "workers": [
+    {
+      "id": "wkr-dev-starter",
+      "name": "开发工程师",
+      "description": "脚本与工具开发、触发器创建与维护、采集/发布链路的问题修复。任何脚本类工作（写触发器脚本、修 bug、建自动化）派发给这个 worker。",
+      "modelCategory": "coding",
+      "status": "active",
+      "createdAt": "2026-12-18T00:00:00.000Z",
+      "updatedAt": "2026-12-18T00:00:00.000Z"
+    },
+    {
+      "id": "wkr-ops-starter",
+      "name": "运营专员",
+      "description": "信息采集与整理、内容创作辅助、评论与反馈的分类汇总。内容与数据类工作派发给这个 worker；对外发布一律经主智能体审核。",
+      "modelCategory": "creation",
+      "status": "active",
+      "createdAt": "2026-12-18T00:00:00.000Z",
+      "updatedAt": "2026-12-18T00:00:00.000Z"
+    }
+  ]
+}

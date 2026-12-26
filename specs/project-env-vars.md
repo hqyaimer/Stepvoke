@@ -122,6 +122,8 @@ projectEnvService 写成功（set/delete/启停，UI 或工具面）
 
 `ProjectSidebarNavigation.tsx` 运营面板按钮（`agentPageMode` 分支）下方加「环境变量」ghost 按钮（i18n `workspace.openProjectEnvVars`，双语，带 `projectEnvVarsActive` 激活态）；`project-sidebar/contract.ts` 加 `onOpenProjectEnvVars` / `projectEnvVarsActive` props；导航链与 ops-panel 完全同构——`WorkspaceMainView` 增 `project-env-vars`（app-shell/types.ts）→ taskNav 入栈（history entry / store / useWorkspaceTaskNavigation handler + 前进后退分支）→ App.tsx 主视图切换 handler → `WorkspaceShellLayout` 渲染分支（无面包屑/页头，max-w-5xl 窄边距版式；落地时曾有 `!isWebRemoteControlShell` 守卫，2026-12-08 随远控承载〔§7.4〕与 ops-panel 一同摘除）。
 
+- **「待填写」角标**（2026-12-20 用户裁决）：入口按钮右侧挂 warning 色文字 tag「待填写」（悬浮列出缺失 key），把「模板实例化后要先补值」这件事在入口层就暴露出来。**判定 = 聚合引擎 `missingEnvKeysByTrigger`**（`useTriggerSnapshots` 现成订阅，缺行/空值/停用 = 与触发器行「不可用」徽章 1:1 同源）——首版误用整页「待填写行」的缺行口径，变量行已建但值为空时 tag 不亮，与用户预期不符（同日真机反馈修正）。两口径分工：**整页「待填写行」管缺行**（把不存在的 key 显式摆出来让用户建），**侧栏 tag 管「依赖未就绪」**（引擎口径）。env 写路径的 `project-env-changed` 事件经 `state:triggers` 广播到达即刷新，补值后 tag 即时消隐。桌面/远控/手机共用同一侧栏组件，tag 自动跟随；服务缺席按空处理不渲染。
+
 ### 7.2 整页表格（`ProjectEnvVarsPage`）
 
 - 页头：标题「环境变量」+ 一句话描述（用途与生效语义）。

@@ -60,7 +60,6 @@ import {
   IStepvokeAgentService,
   IStepvokeTaskService,
   IStepvokeSessionService,
-  ITriggerEngineService,
   IPartnerSessionDirectoryService,
   IWorktreeEnvService,
   ICuaPipSessionService,
@@ -75,7 +74,7 @@ import {
 } from "@stepvoke/services";
 // host 主动命令信封（worktreeCwd 能力探测）：node 侧专用模块（顶层 node:crypto），
 // 根入口不导出——渲染进程图不可达（2026-12-15 真机首验教训）。
-import { createHostCommandEnvelope } from "@stepvoke/services/node";
+import { createHostCommandEnvelope, readWorkerRosterIdentity } from "@stepvoke/services/node";
 import {
   createLocalServices,
   createProjectWorkspaceNavigation,
@@ -126,9 +125,6 @@ import {
   REMOTE_BIND_CANCELED_ERROR_CODE,
   REMOTE_WORKSPACE_BIND_SESSION_MISSING_ERROR_CODE,
   formatModelPickerValue,
-  LAN_MEMBER_VISIBLE_AGENT_MASTER,
-  mainAgentGroupId,
-  workerGroupId,
   type StepvokePromptAttachment,
   type StepvokeStreamEvent,
   type StepvokeTaskMeta,
@@ -141,7 +137,6 @@ import {
   type StepvokeAutomationRun,
   type StepvokeAutomationRunOutcome,
   type ModelSelection,
-  type OpsPanelWakeupRequest,
 } from "@stepvoke/shared";
 import { LOCAL_OWNER_PERSON_ID } from "@stepvoke/shared";
 import type { PersonPrincipal } from "@stepvoke/shared";
@@ -195,7 +190,7 @@ import {
 import { scopeConversationShareServiceForAttachment } from "./conversationShareAttachmentService.js";
 import {
   createMemberAllowedProjectIdsResolver,
-  normalizeProjectPathForAccess,
+  resolveMemberVisibleAgentGroupIds,
   scopeProjectServiceForMemberAccess,
   scopeTaskGroupServiceForMemberAccess,
 } from "./member-project-access/contract.js";
@@ -1386,81 +1381,6 @@ async function dispatchRoutedEventRun(
     },
   });
   return { taskId, degraded };
-}
-
-/**
- * 运营面板的串行唤醒投递正文（2026-11-24 MVP；v2 2026-11-30 重定位，specs
- * requirements-approval-feedback-panel.md）：面板 = 数据面，主智能体 = 处理方，系统
- * 订阅是两者唯一通道——投递目标是系统订阅的绑定触发器会话（`trigger:trg-ops-panel`，
- * 与其他触发器同一会话模型），投递链与绑定状态归引擎（dispatchSystemSubscriptionWakeup），
- * 本函数只负责按条目渲染正文。一次投递恰好携带一条在途条目（串行队列已在服务层保证，
- * 不合并）。审核包（review）的正文携带逐项判定结果数组——master 据此发布通过项、重做
- * 驳回项。
- */
-function renderOpsPanelWakeupPrompt(request: OpsPanelWakeupRequest): string {
-  const entry = request.entry;
-  const kindLabel = entry.kind === "review" ? "审核" : "反馈";
-  const lines: string[] = [
-    `Ops panel wakeup (${request.eventName}): ${kindLabel} ${entry.id} is awaiting your decision.`,
-    "",
-    `id: ${entry.id}`,
-    `kind: ${entry.kind}`,
-    `title: ${entry.title}`,
-    `author: ${entry.author}`,
-    `created: ${entry.createdAt}`,
-    "",
-    "body:",
-    entry.body,
-    "",
-    entry.kind === "review"
-      ? renderReviewDecisionGuidance(entry)
-      : "Triage this feedback now via ManageOpsPanel resolve_feedback (mark processed, optionally with a note).",
-    "",
-    "This is an automated panel delivery; the user may be watching this session. One item per wakeup - after disposal the next queued item wakes you.",
-  ];
-  if (entry.note !== undefined) lines.push("", `note: ${entry.note}`);
-  if (entry.decidedAt !== undefined) lines.push(`decidedAt: ${entry.decidedAt}`);
-  return lines.join("\n");
-}
-
-/** 审核包判定正文：逐项判定结果 + 执行指引（发布通过项/重做驳回项，ack 释放队列）。 */
-function renderReviewDecisionGuidance(entry: Extract<OpsPanelWakeupRequest["entry"], { kind: "review" }>): string {
-  const itemLines = entry.items.map((item) => {
-    const subject = item.kind === "text" ? (item.text ?? "") : (item.path ?? "");
-    const decision =
-      item.decision === "approved" ? "APPROVED" : item.decision === "rejected" ? "REJECTED" : "UNDECIDED";
-    const caption = item.caption !== undefined ? ` (caption: ${item.caption})` : "";
-    const note = item.note !== undefined ? ` - note: ${item.note}` : "";
-    return `- #${item.index ?? 0} [${item.kind}] ${decision}: ${subject}${caption}${note}`;
-  });
-  return [
-    `The user has reviewed every item of this submission (aggregate: ${entry.status}). Per-item decisions:`,
-    ...itemLines,
-    "",
-    "Execute the decision now: publish/apply the APPROVED items, rework or drop the REJECTED ones per their notes, then acknowledge execution via ManageOpsPanel acknowledge_review to release the wakeup queue.",
-  ].join("\n");
-}
-
-async function dispatchOpsPanelWakeupRun(
-  request: OpsPanelWakeupRequest,
-): Promise<{ taskId: string }> {
-  // 2026-11-24 用户裁决（推翻原 D1"寻址 master 主会话"）：面板 = 数据面，主智能体 =
-  // 处理方，系统订阅是两者唯一通道。唤醒按标准触发器会话模型投递——`trigger:trg-ops-panel`
-  // 一 key 一绑定会话（绑定解析/写回/sessions.json 持久化在引擎；触发器文件夹即面板
-  // 事件的处理台账，master 主会话不被运营事件冲刷）。串行/不合并仍由面板服务的唤醒
-  // 队列保证（验收 #2），引擎侧不经聚合器；投递正文由本侧按条目渲染（promptOverride）。
-  const triggerEngine = activeServices?.getOptional(ITriggerEngineService);
-  if (!triggerEngine) {
-    throw new Error("Trigger engine service is not initialized.");
-  }
-  return triggerEngine.dispatchSystemSubscriptionWakeup({
-    workspacePath: request.workspacePath,
-    ...(request.workspaceIdentity !== undefined
-      ? { workspaceIdentity: request.workspaceIdentity }
-      : {}),
-    triggerId: request.triggerId,
-    prompt: renderOpsPanelWakeupPrompt(request),
-  });
 }
 
 /**
@@ -3205,6 +3125,21 @@ function exposeServicesOnMessagePort(
                 partnerSessionDirectory.ensureMemberWorkerSession(params),
             }
           : {}),
+        // 机主 worker 组新建对话名册执法（2026-12-25 机主对齐成员行为，specs/
+        // multi-user.md §12.18）：owner createSession 携带 targetWorkerId 时消费——
+        // 名册存在且 active 才翻成 agentIdentity；未命中 fail-closed 拒建（绝不
+        // 落成无身份 master 会话摆进 worker 组，真机实锤「worker 自称项目总管」）。
+        // 装配在顶层（不随 partnerSessionDirectory 缺席降级——机主执法与之无关）。
+        resolveOwnerWorkerIdentity: async (params: {
+          workspacePath: string;
+          workerId: string;
+        }) => {
+          const entry = await readWorkerRosterIdentity(params.workspacePath, params.workerId).catch(
+            () => undefined,
+          );
+          if (!entry || entry.status !== "active") return null;
+          return { workerId: entry.workerId, workerName: entry.workerName };
+        },
         // 成员环境隔离（2026-12-15 批 4，specs/multi-user.md §8.2）：ensureEnvironment
         // 幂等（同人同项目复用）+ CLI worktreeCwd 能力探测。失败一律抛错——成员会话
         // 拒建（fail-closed，绝不回落主目录执行）；服务缺席（测试形态）不装本选项，
@@ -3395,30 +3330,22 @@ function exposeServicesOnMessagePort(
         // 成员可见组装载（specs/partner-agents.md §5 可见树）：已激活用户代理组 + 可见
         // 智能体勾选展开（master 组哨兵 + 可见 worker 组）；其余组（用户自建/系统组）
         // 对成员不可见。settings/project 现查——勾选改动随成员重连生效（白名单同语义）。
+        // 展开逻辑抽至 member-project-access/visible-agents（可测纯函数；2026-12-26
+        // 成员 worker 组不可见缺陷的键归一修复在其中）。
         const loadMemberVisibleAgentGroupIds = async (): Promise<ReadonlySet<string>> => {
-          const ids = new Set<string>();
-          if (!settingServiceForPartnerRoute || !baseProjectService || !memberPersonId) return ids;
+          if (!settingServiceForPartnerRoute || !baseProjectService || !memberPersonId) {
+            return new Set<string>();
+          }
           const [settings, projects] = await Promise.all([
             settingServiceForPartnerRoute.get(),
             baseProjectService.readProjects(),
           ]);
-          const byProject =
-            settings.lanRemoteControlMemberVisibleAgents?.[memberPersonId] ?? {};
-          const allowed = new Set(memberAllowedPaths!.map(normalizeProjectPathForAccess));
-          for (const project of projects) {
-            if (!project.roots.some((root) => allowed.has(normalizeProjectPathForAccess(root.rootPath))))
-              continue;
-            const primary = project.roots.find((root) => root.isPrimary) ?? project.roots[0];
-            if (!primary) continue;
-            for (const agentId of byProject[primary.rootPath] ?? []) {
-              if (agentId === LAN_MEMBER_VISIBLE_AGENT_MASTER) {
-                ids.add(mainAgentGroupId(project.id));
-              } else {
-                ids.add(workerGroupId(agentId));
-              }
-            }
-          }
-          return ids;
+          return resolveMemberVisibleAgentGroupIds({
+            memberPersonId,
+            settings,
+            projects,
+            allowedPaths: memberAllowedPaths ?? [],
+          });
         };
         overrides.set(
           ITaskGroupService.channelName,
@@ -4779,6 +4706,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
               serviceAuthorityMode: "desktop-local",
               stepvokeAgentSpawnFallbackCwd: msg.agentSpawnFallbackCwd,
               stepvokeBuiltinProviderConfigFilePath: msg.stepvokeBuiltinProviderConfigFilePath,
+              builtinTemplatesRoot: msg.builtinTemplatesRoot,
               processLifecycleReporter: runtimeProcessLifecycleReporter,
               taskRuntimeReporter: runtimeTaskReporter,
               feedback: {
@@ -4798,8 +4726,6 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
               // 分发器路由投递端口（2026-11-25 分发器裁决）：RouteMarkQueue 兑现与 fixed
               // 直投的处理会话投递（target 校验与降级在 dispatchRoutedEventRun）。
               dispatchRoutedEvent: (batch) => dispatchRoutedEventRun(batch),
-              // 需求/审批/反馈面板的串行唤醒投递端口（2026-11-24 MVP）：寻址 master 主会话。
-              dispatchOpsPanelWakeup: (request) => dispatchOpsPanelWakeupRun(request),
               // 会话忙查询（2026-11-22 忙时合并投递修复）：聚合器据此把忙会话的事件留桶
               // 累积，空闲后合并为一条投递（裁决 7；服务缺席 fail-open 走旧逐批行为）。
               isTriggerTaskBusy: async (task) => {

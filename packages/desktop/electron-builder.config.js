@@ -830,6 +830,12 @@ export default {
       to: "config/provider/stepvoke-builtin.json",
     },
     {
+      // 内置项目模板（0.0.8 批 3，specs/project-templates.md）：整树进 resources/templates/，
+      // 模板服务生产态按 process.resourcesPath/templates 解析（dev 回退仓库同路径）。
+      from: resolve(workspaceRoot, "resources/templates"),
+      to: "templates",
+    },
+    {
       // 应用图标：打包后放入 resources 目录，主进程通过 process.resourcesPath 加载
       from: "build/icon.png",
       to: "icon.png",

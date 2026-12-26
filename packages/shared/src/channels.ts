@@ -126,6 +126,8 @@ export const ServiceChannels = {
   TriggerEngine: "trigger-engine",
   /** 项目环境变量表（2026-12-03，specs/project-env-vars.md：读写/依赖解析，specs 正身） */
   ProjectEnv: "project-env",
+  /** 项目模板（0.0.8 批 3，specs/project-templates.md：列表/导入/删除/实例化） */
+  ProjectTemplates: "project-templates",
   /** 共享面文件登记表（2026-12-13，specs/partner-agents.md §6：登记/可见性/对账机械步骤） */
   AgentFiles: "agent-files",
   /** 成员用户代理目录（2026-12-13，specs/partner-agents.md §5：预建/激活/复用查询/参与台账） */

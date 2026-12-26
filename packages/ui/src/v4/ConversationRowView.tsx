@@ -33,7 +33,7 @@ import {
   UserRoundIcon,
   XIcon,
 } from "lucide-react";
-import { LOCAL_OWNER_PERSON_ID, parseAutomationRunId, workerGroupId } from "@stepvoke/shared";
+import { LOCAL_OWNER_PERSON_ID, parseAutomationRunId, workerGroupColorKey } from "@stepvoke/shared";
 import {
   TID_V4_EDIT,
   TID_V4_EDIT_ATTACHMENT_REMOVE,
@@ -1119,13 +1119,13 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
       : row.originMeta?.senderUserId) ??
     intl.formatMessage({ id: "chat.sender.otherUser" });
   // P2.6 验收修复第四轮（2026-11-18）：mailbox 行块化——行自带 agent 块（半透明灰底 +
-  // 放大块头）。发送者头像色：senderId（wkr-id）→ workerGroupId → 任务组色枚举 →
+  // 放大块头）。发送者头像色：senderId（wkr-id）→ workerGroupColorKey 别名键 → 任务组色枚举 →
   // TASK_GROUP_COLOR_CLASS（块头组色圆）；一次性 subagent / 触发器 / 旧行解析不到组色，
   // surfaces 缺席走中性回退（块头裸 Bot 图标）。第四轮修正：组色只染头像，块底统一
   // 半透明灰，不再用组色淡底。
   const senderColor =
     row.originMeta?.senderId !== undefined
-      ? context.agentGroupColors?.get(workerGroupId(row.originMeta.senderId))
+      ? context.agentGroupColors?.get(workerGroupColorKey(row.originMeta.senderId))
       : undefined;
   const senderSurfaces =
     senderColor !== undefined ? { avatarClass: TASK_GROUP_COLOR_CLASS[senderColor] } : undefined;

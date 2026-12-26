@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { realpath } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import { normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrowserWindow } from "electron";
@@ -73,6 +73,21 @@ export async function openPathInFileManager(
     target = await realpath(normalized);
   } catch {
     // 路径不存在或无法解析时仍尝试用规范化后的原路径打开，便于定位权限等问题。
+  }
+
+  // Bugfix（2026-12-22 模板导出真机反馈，specs/project-templates.md §9 目验）：文件目标
+  // 此前走 openPath 会被默认程序接管（如 zip 落到压缩工具），与本通道「在系统文件管理器
+  // 中打开」的契约相悖——打开文件另有 openExternalFile 专线。文件目标改为在所在文件夹
+  // 定位选中（showItemInFolder 三平台一致）；目录目标维持原行为。
+  let targetIsFile = false;
+  try {
+    targetIsFile = !(await stat(target)).isDirectory();
+  } catch {
+    // stat 失败（不存在/权限）按目录路径继续走 openPath，保留既有失败反馈。
+  }
+  if (targetIsFile) {
+    shell.showItemInFolder(target);
+    return { success: true };
   }
 
   if (process.platform === "darwin") {

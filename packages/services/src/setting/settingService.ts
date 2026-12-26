@@ -7,6 +7,7 @@ import type {
   ProviderFamilyConnectionSelectionSettings,
 } from "@stepvoke/shared";
 import {
+  appSettingsKnownTopLevelKeys,
   appSettingsPatchSchema,
   appSettingsSchema,
   formatLogPrefix,
@@ -183,6 +184,22 @@ async function readSettingsWithMetaAt(settingsFile: string): Promise<ReadSetting
   }
 }
 
+/** 写回未知键保护（2026-12-21 用户裁决，specs/multi-user.md §5.4 二次复发后落地）：磁盘上
+    存在而当前 schema 不认识的顶层键原样保留合入写回对象。安装版旧实例与 dev 共用
+    setting.json，旧 schema 全量写回会把新版本键剥掉（lanRemoteControlPersons 两次丢失的
+    根因）——旧实例不带本代码防不了自己，但此后所有新版本互不剥键。品牌键双认等 preprocess
+    旧键名不在已知集合内，磁盘若有残留也一并保留（只保不删，与读兼容方向一致）。 */
+function retainUnknownTopLevelSettingsKeys(rawValue: unknown): Record<string, unknown> {
+  if (!rawValue || typeof rawValue !== "object" || Array.isArray(rawValue)) return {};
+  const preserved: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rawValue)) {
+    if (!appSettingsKnownTopLevelKeys.has(key)) {
+      preserved[key] = value;
+    }
+  }
+  return preserved;
+}
+
 async function writeSettingsAt(
   settingsFile: string,
   settings: AppSettings,
@@ -191,14 +208,20 @@ async function writeSettingsAt(
   commitAccountSelection = false,
 ): Promise<void> {
   const settingsDir = dirname(settingsFile);
-  log("writing settings to:", settingsFile, JSON.stringify(settings));
   maybeThrowInjectedFsFault({ operation: "mkdir", path: settingsDir });
   await mkdir(settingsDir, { recursive: true });
   if (!shouldCommit()) return;
   maybeThrowInjectedFsFault({ operation: "writeFile", path: settingsFile });
   const raw = await readLegacyAccountConnectionSettingsFile(settingsFile);
   const rollbackFields = retainLegacyAccountConnectionFields(raw);
-  const persisted = { ...rollbackFields, ...settings };
+  // settings 来自 schema parse 只含已知键，未知键展开在其前不会被覆盖。
+  const persisted = {
+    ...rollbackFields,
+    ...retainUnknownTopLevelSettingsKeys(raw),
+    ...settings,
+  };
+  // 日志记录最终落盘对象：写盘 dump 是键被剥后的唯一恢复源，必须能看到保留结果。
+  log("writing settings to:", settingsFile, JSON.stringify(persisted));
   // 旧 Team 尚待 OAuth 补组织时，schema 的默认 {} 不是用户的新选择。
   // 普通偏好保存必须保留新字段缺席；只有迁移提交或用户显式选连接才结束旧导入。
   if (!commitAccountSelection && readIncompleteLegacyTeamConnections(raw).length > 0) {

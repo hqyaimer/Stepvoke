@@ -74,7 +74,10 @@ const resolvePendingReplyHandler: ToolHandler = async (input, context) => {
 export const resolvePendingReplyToolEntry: ToolEntry = {
   capability: "Settle outstanding pending-reply records of this session",
   metadata: {
-    shouldDefer: false,
+    // 按需加载打标（specs/concise-prompt-mode.md §5.2）：低频显式销账工具；欠回复义务
+    // 的被动可见面在待回复动态段（提醒钟注入消息里含销账指引，模型可搜索加载本工具）。
+    shouldDefer: true,
+    searchHint: "replies module: settle/resolve pending reply obligations (ResolvePendingReply)",
     name: RESOLVE_PENDING_REPLY_TOOL_NAME,
     description: [
       "Settle pending-reply records: unanswered ContactAgent requests your session still owes after a turn was interrupted or failed.",

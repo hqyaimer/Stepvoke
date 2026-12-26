@@ -54,10 +54,9 @@ import { GitBranchSwitcher } from "@/GitBranchSwitcher.js";
 import { ScopedErrorBoundary } from "@/ErrorBoundary.js";
 
 import { AUTOMATIONS_TOAST_ANCHOR_ID, AutomationsSection } from "@/settings/AutomationsSection.js";
-// 需求/审批/反馈面板整页视图（2026-11-24 MVP）：hook 自含数据面，装配只传 workspacePath。
-import { OpsPanelPage } from "@/ops-panel/OpsPanelPage.js";
 import { ProjectEnvVarsPage } from "@/project-sidebar/ProjectEnvVarsPage.js";
 import { FlowBoardPage } from "@/flow-board/FlowBoardPage.js";
+import { TriggerHistoryPage } from "@/trigger-history/TriggerHistoryPage.js";
 import type {
   SavedWorkflowLaunchTarget,
   SavedWorkflowsOpenArtifactParams,
@@ -286,6 +285,7 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   pluginStoreOpenVersion,
   openAutomationId,
   openAutomationTab,
+  triggerHistoryEntryId,
   openWorkflow,
   onOpenWorkflowConsumed,
   onOpenSavedWorkflowInHub,
@@ -293,7 +293,6 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   onOpenAutomationConsumed,
   handleOpenAutomations,
   handleOpenPluginStore,
-  handleOpenOpsPanel,
   handleOpenProjectEnvVars,
   handleOpenMessageFlowBoard,
   onConnectRemote,
@@ -1463,10 +1462,8 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
     ) {
       // 修复原因：手机远控复用桌面 shell 时可能保留上一次主视图状态；远控不承载
       // Automations / 插件市场，必须立即回落到 continuous/replayable 边界之外的聊天页。
-      // 2026-12-08 起运营面板（ops-panel）与环境变量（project-env-vars）已由远控承载
-      // （specs/requirements-approval-feedback-panel.md §6.1、specs/project-env-vars.md
-      // §7.4），从回落清单摘除——此前 ops-panel 在清单内而 project-env-vars 漏登，
-      // 靠侧栏入口隐藏兜底；现在两视图都是远控合法主视图，不得回落。
+      // 2026-12-08 起环境变量（project-env-vars）由远控承载（specs/project-env-vars.md
+      // §7.4）从回落清单摘除；2026-12-26 运营面板退役，面板主视图不复存在。
       onWorkspaceMainViewChange("chat");
     }
   }, [isWebRemoteControlShell, onWorkspaceMainViewChange, workspaceMainView]);
@@ -2167,13 +2164,11 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
   // 修复原因：Draft 之前维护一套独立轻量 header，导致 side pane、caption 安全区和拖拽入口
   // 与 Task Header 分叉。桌面端统一复用 WorkspaceHeader，只由 variant 裁剪 task 专属内容；
   // 手机远控无 active task 时仍不渲染桌面 chrome，继续遵守 replayable overlay 边界。
-  // 整页主视图（运营面板/环境变量/消息总览）保留工作区页头栏，但**不显示会话标题**
+  // 整页主视图（环境变量/消息总览）保留工作区页头栏，但**不显示会话标题**
   // （2026-12-10 真机反馈：点过会话再进看板，左上角残留上一个会话的标题——标题对
   // 这些视图没有语义；栏本身承载窗口控制/项目上下文，保留）。
   const isFullPageMainView =
-    workspaceMainView === "ops-panel" ||
-    workspaceMainView === "project-env-vars" ||
-    workspaceMainView === "message-flow-board";
+    workspaceMainView === "project-env-vars" || workspaceMainView === "message-flow-board";
   const shouldRenderMainViewHeader =
     workspaceMainView !== "automations" && workspaceMainView !== "plugin-store";
   const shouldRenderWorkspaceHeader =
@@ -2269,8 +2264,6 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
       automationsActive={workspaceMainView === "automations"}
       onOpenPluginStore={handleOpenPluginStore}
       pluginStoreActive={workspaceMainView === "plugin-store"}
-      onOpenOpsPanel={handleOpenOpsPanel}
-      opsPanelActive={workspaceMainView === "ops-panel"}
       onOpenProjectEnvVars={handleOpenProjectEnvVars}
       projectEnvVarsActive={workspaceMainView === "project-env-vars"}
       onOpenMessageFlowBoard={handleOpenMessageFlowBoard}
@@ -2429,30 +2422,9 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                 </div>
               </AutomationsMainBreadcrumbFrame>
             </main>
-          ) : workspaceMainView === "ops-panel" ? (
-            // 运营面板整页主视图：桌面与远控 shell 共用（2026-12-08 远控承载，通道白名单
-            // 已放行 ops-panel；此分支在下方宽屏链有一份成对拷贝，改动必须两处同步）。
-            <main className="flex h-full min-h-0 flex-1 flex-col bg-background">
-              <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-                {/* ops-panel 无面包屑/页头，顶部只留窄边距（2026-11-24 用户实测：py-4/6 的顶距过大）。 */}
-                <div className="mx-auto flex w-full max-w-5xl flex-col px-4 pb-4 pt-2 md:px-6 md:pb-6">
-                  <ScopedErrorBoundary
-                    scope="ops-panel-main"
-                    resetKeys={workspaceOnlyResetKeys}
-                    variant="panel"
-                    className="min-h-full"
-                  >
-                    <OpsPanelPage
-                      workspacePath={workspaceAbsPath}
-                      onOpenCodeViewer={handleOpenCodeViewer}
-                    />
-                  </ScopedErrorBoundary>
-                </div>
-              </div>
-            </main>
           ) : workspaceMainView === "project-env-vars" ? (
             // 项目环境变量表（2026-12-03，specs/project-env-vars.md 裁决 4 修订：整页视图，
-            // 与 ops-panel 同款窄边距版式，无面包屑/页头；2026-12-08 起远控 shell 同样承载，
+            // 窄边距版式，无面包屑/页头；2026-12-08 起远控 shell 同样承载，
             // 服务面见 specs/project-env-vars.md §7.4——此分支与宽屏链成对，改动两处同步）。
             <main className="flex h-full min-h-0 flex-1 flex-col bg-background">
               <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
@@ -2484,6 +2456,27 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                   workspaceIdentity={workspaceIdentity}
                   onOpenTask={(sessionId) =>
                     handleSelectTaskInChat(workspaceAbsPath, sessionId, workspaceIdentity)
+                  }
+                />
+              </ScopedErrorBoundary>
+            </main>
+          ) : workspaceMainView === "trigger-history" ? (
+            // 触发记录整页（2026-12-21，docs/trigger-system.md「触发记录整页视图」）：
+            // 无绑定触发器条目点击进入的历史记录列表；此分支与宽屏链成对，改动两处同步。
+            // 点记录跳会话（切回聊天页），页面随导航历史保持（taskNavPushTriggerHistory）。
+            <main className="flex h-full min-h-0 flex-1 flex-col bg-background">
+              <ScopedErrorBoundary
+                scope="trigger-history-main"
+                resetKeys={workspaceOnlyResetKeys}
+                variant="panel"
+                className="min-h-full"
+              >
+                <TriggerHistoryPage
+                  workspacePath={workspaceAbsPath}
+                  workspaceIdentity={workspaceIdentity}
+                  triggerEntryId={triggerHistoryEntryId}
+                  onOpenSession={(taskId) =>
+                    handleSelectTaskInChat(workspaceAbsPath, taskId, workspaceIdentity)
                   }
                 />
               </ScopedErrorBoundary>
@@ -2938,27 +2931,6 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                               </div>
                             </AutomationsMainBreadcrumbFrame>
                           </main>
-                        ) : workspaceMainView === "ops-panel" ? (
-                          // 运营面板整页主视图：桌面与远控 shell 共用（2026-12-08 远控承载，
-                          // 与上方 chatContent 链成对，改动必须两处同步）。
-                          <main className="flex h-full min-h-0 flex-1 flex-col bg-background">
-                            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-                              {/* 同桌面分支：ops-panel 无页头，顶距收窄。 */}
-                              <div className="mx-auto flex w-full max-w-5xl flex-col px-4 pb-4 pt-2 md:px-6 md:pb-6">
-                                <ScopedErrorBoundary
-                                  scope="ops-panel-main"
-                                  resetKeys={workspaceOnlyResetKeys}
-                                  variant="panel"
-                                  className="min-h-full"
-                                >
-                                  <OpsPanelPage
-                                    workspacePath={workspaceAbsPath}
-                                    onOpenCodeViewer={handleOpenCodeViewer}
-                                  />
-                                </ScopedErrorBoundary>
-                              </div>
-                            </div>
-                          </main>
                         ) : workspaceMainView === "project-env-vars" ? (
                           // 项目环境变量表（2026-12-03）：桌面主区走这条内联渲染链（chatContent
                           // prop 链是远控壳变体），两处分支必须成对补齐，否则状态切了视图仍是会话区。
@@ -2992,6 +2964,26 @@ const WorkspaceShellLayoutContent = memo(function WorkspaceShellLayoutComponent(
                                 workspaceIdentity={workspaceIdentity}
                                 onOpenTask={(sessionId) =>
                                   handleSelectTaskInChat(workspaceAbsPath, sessionId, workspaceIdentity)
+                                }
+                              />
+                            </ScopedErrorBoundary>
+                          </main>
+                        ) : workspaceMainView === "trigger-history" ? (
+                          // 触发记录整页（2026-12-21，docs/trigger-system.md）：桌面主区
+                          // 内联渲染链，与上方分支成对补齐。
+                          <main className="flex h-full min-h-0 flex-1 flex-col bg-background">
+                            <ScopedErrorBoundary
+                              scope="trigger-history-main"
+                              resetKeys={workspaceOnlyResetKeys}
+                              variant="panel"
+                              className="min-h-full"
+                            >
+                              <TriggerHistoryPage
+                                workspacePath={workspaceAbsPath}
+                                workspaceIdentity={workspaceIdentity}
+                                triggerEntryId={triggerHistoryEntryId}
+                                onOpenSession={(taskId) =>
+                                  handleSelectTaskInChat(workspaceAbsPath, taskId, workspaceIdentity)
                                 }
                               />
                             </ScopedErrorBoundary>

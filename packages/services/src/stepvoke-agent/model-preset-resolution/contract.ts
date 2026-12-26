@@ -75,6 +75,21 @@ export async function readWorkerRosterOwnerId(
 }
 
 /**
+ * 读单个 worker 的名册身份摘要（2026-12-25 机主 worker 组新建对话执法数据面，
+ * specs/multi-user.md §12.18）：host 连接门面把 owner createSession 的 targetWorkerId
+ * 翻成 agentIdentity 前的名册校验。任何异常（含 ENOENT/损坏）返回 undefined，按未登记
+ * 处理（调用方 fail-closed 拒绝）。
+ */
+export async function readWorkerRosterIdentity(
+  workspacePath: string,
+  workerId: string,
+): Promise<{ workerId: string; workerName: string; status: WorkerRosterRegistryEntry["status"] } | undefined> {
+  const entry = await readWorkerRosterEntry(workspacePath, workerId);
+  if (!entry) return undefined;
+  return { workerId: entry.id, workerName: entry.name, status: entry.status };
+}
+
+/**
  * 读全量名册产权清单（2026-12-16 名单裁剪，specs/partner-agents.md §5）：成员名册可见集
  * 「勾选集 ∪ 名册自有」的并集数据面（partnerRosterScope 反向请求的 host 执行器消费）。
  * 任何异常（含 ENOENT/损坏）返回空数组（按无名册处理，只剩勾选集）。

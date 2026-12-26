@@ -110,6 +110,9 @@ export const manageAgentFilesHandler: ToolHandler = async (input, context) => {
 export const manageAgentFilesToolEntry: ToolEntry = {
   capability: "Manage the shared-face file registry (list/register per-project agent files)",
   metadata: {
+    // 按需加载打标（specs/concise-prompt-mode.md §5.2）：共享面文件登记模块工具。
+    shouldDefer: true,
+    searchHint: "agent files module: shared-face file registration catalog (agent_files)",
     name: MANAGE_AGENT_FILES_TOOL_NAME,
     description: [
       "Manage this project's shared-face file registry (specs/partner-agents.md): a central catalog of rule/progress/knowledge files under AGENTS.md and .stepvoke/**, recording who created/modified each file and who can see it. The registry stores RELATIVE PATHS ONLY - never file content.",

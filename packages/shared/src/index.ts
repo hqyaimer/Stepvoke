@@ -375,8 +375,12 @@ export * from "./trigger-system/index.js";
 // schema、依赖解析形状。服务（读写/解析）与工具面（ManageProjectEnv/ManageTriggers）共用。
 export * from "./project-env/index.js";
 
-// 需求/审批/反馈面板协议（2026-11-24 MVP）：条目/状态/事件/编号/作者词表。
-// 服务与工具面共用；唤醒语义收口在 services 层（见 ops-panel/CONTRACT.md）。
+// 项目模板协议（0.0.8 批 3，specs/project-templates.md）：清单 schema、已安装模板形状。
+// 模板服务、设置页管理与新建项目选模板共用。
+export * from "./project-templates/index.js";
+
+// 项目进度账本协议（2026-11-25；2026-12-26 运营面板退役后为本模块全部内容）：
+// 条目/视图/调用者身份词表。服务与工具面共用；账本无事件面（specs/progress-ledger.md）。
 export * from "./ops-panel/index.js";
 
 // 消息来源区块协议（P2.6）：schema/渲染/解析单一收口，CLI 注入端与 UI 共享。

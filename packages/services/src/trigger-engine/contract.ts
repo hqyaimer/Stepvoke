@@ -246,24 +246,17 @@ export interface ITriggerEngineService {
       events: string[];
       /** 每事件唤醒豁免规则（2026-11-24 通用机制；随配置播种，幂等比对含本字段）。 */
       wakeRules?: Record<string, { exemptRecordedBy: string[] }>;
+      /** 到点投递计划（2026-12-13 对账轮，specs/partner-agents.md §7；幂等比对含本字段
+       * ——周期改动经不一致比对自动重播种即时生效）。缺席 = 纯事件驱动。 */
+      schedule?: { kind: "cron"; schedule: string } | { kind: "interval"; intervalMinutes: number };
       /** 订阅说明（写 `<id>/README.md`，触发器文件夹详情可读）。 */
       readme: string;
     };
   }): Promise<TriggerEntry>;
-  /**
-   * 系统订阅唤醒投递（2026-11-24 用户裁决：面板 = 数据面，主智能体 = 处理方，订阅是
-   * 两者唯一通道）：面板服务的串行唤醒经此进入标准触发器会话模型——`trigger:<id>`
-   * 一 key 一绑定会话（绑定解析/写回/sessions.json 持久化与聚合器投递链同一套），
-   * 但不经聚合器（无去抖合并；串行与不合并由面板服务的唤醒队列保证）。prompt 是
-   * 面板服务按条目渲染好的投递正文（promptOverride 直通 host）。要求订阅已在注册表
-   * （播种方先 ensureSystemSubscription）；缺失即拒绝，不凭空造会话。
-   */
-  dispatchSystemSubscriptionWakeup(params: {
-    workspacePath: string;
-    workspaceIdentity?: string;
-    triggerId: string;
-    prompt: string;
-  }): Promise<{ taskId: string }>;
+  /** 平台侧移除系统订阅（2026-12-26 对账订阅条件化，specs/partner-agents.md §7：非合伙
+   * 制项目不再保留在册条目；退役修剪 trg-ops-panel 同用此语义）。幂等（无条目零写入）；
+   * 仅 kind==="system" 条目受影响；特权操作（播种方/退役通道），模型与用户不可达。 */
+  removeSystemSubscription(params: { workspacePath: string; triggerId: string }): Promise<void>;
   /**
    * 分发器路由标记登记（2026-11-25 分发器裁决）：ManageTriggers 会话的 RouteEvents
    * 工具经反向请求抵达。引擎按 sessionId 反查分发器会话 key（sessionBindings 反向

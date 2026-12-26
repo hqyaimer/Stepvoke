@@ -184,6 +184,12 @@ async function createSession(
  *   任务链，不另起 trace（可观测性纪律）。
  * - 不做 legacy 广播：core 发 SessionTitleUpdated 事件，经 gateway 投影收口，
  *   v4 消费者由此感知标题变更。
+ * - 未持久化会话先落库（2026-12-26 触发器链修复）：触发器/自动化会话以 persistence
+ *   "deferred" 创建（draft 不进 sqlite），host 在 createTask 之后、首发 sendPrompt 之前
+ *   rename——此时 UPDATE 命中 0 行必然抛 "Session not found after write"（确定性缺陷，
+ *   每次触发器建会话必现）。重命名属外部活动，按 partner 创建分支同款先例先
+ *   ensureSessionPersistedForExternalActivity 落库再改标题；真实首条消息因
+ *   sessionPersisted 短路首发落库，语义不变。
  */
 async function renameSession(
   host: V4CommandCoreHost,
@@ -192,6 +198,12 @@ async function renameSession(
   const payload = envelope.payload as CommandPayloadMap["renameSession"];
   const record = requireRecord(host, envelope.sessionId);
   // 注意：方法必须经 runtime 调用（不可解构，实现依赖 this 绑定，见 methods/index.ts 挂载方式）。
+  if (!record.app.runtime.isSessionPersisted()) {
+    await record.app.runtime.ensureSessionPersistedForExternalActivity("", {
+      traceContext: record.traceContext,
+      placeholderTitle: "",
+    });
+  }
   await record.app.runtime.setCustomSessionTitle({
     title: payload.title,
     traceContext: record.traceContext,

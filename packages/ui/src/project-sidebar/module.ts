@@ -14,6 +14,7 @@ export const projectSidebarModule = {
     "remote-connection-flow",
     "data-sync",
     "project-env",
+    "project-templates",
   ],
   provides: ["project-sidebar"],
   publicEntrypoints: [

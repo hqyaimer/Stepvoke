@@ -37,6 +37,11 @@ export async function dispatchSystemSubscriptionWakeup(
     workspaceIdentity?: string;
     triggerId: string;
     prompt: string;
+    /**
+     * 每次投递新建会话（2026-12-21 用户裁决：对账轮一次一议，不续用绑定会话）。
+     * 缺席 = 既有绑定复用语义（面板事件：触发器文件夹即处理台账）。
+     */
+    newSessionPerDelivery?: boolean;
   },
 ): Promise<{ taskId: string }> {
   const state = await deps.resolveState(params.workspacePath, params.workspaceIdentity);
@@ -66,7 +71,11 @@ export async function dispatchSystemSubscriptionWakeup(
       `System subscription ${params.triggerId} is not present in the registry; cannot dispatch wakeup`,
     );
   }
-  const boundTaskId = state.sessionBindings[key];
+  // 会话策略（2026-12-21 用户裁决）：面板事件沿用绑定复用；对账轮每次投递新建会话——
+  // 一次一议的同步事件不续聊旧轮次，绑定表不读不写（键下旧绑定自然闲置）。
+  const newSessionPerDelivery = params.newSessionPerDelivery === true;
+  const boundTaskId = newSessionPerDelivery ? undefined : state.sessionBindings[key];
+  const firedAt = new Date().toISOString();
   const { taskId } = await deps.dispatch.dispatchTriggerEvent({
     workspacePath: state.workspacePath,
     ...(state.workspaceIdentity !== undefined
@@ -80,10 +89,21 @@ export async function dispatchSystemSubscriptionWakeup(
     // 系统订阅恒走 direct（面板裁决：面板 = 数据面，主智能体 = 处理方，不经分发器）。
     routing: "direct",
     ...(boundTaskId !== undefined ? { existingTaskId: boundTaskId } : {}),
-    events: [],
+    // 新会话路径带一条合成事件：host 侧建会话流水可用其摘要做侧栏区分（时间戳）。
+    ...(newSessionPerDelivery
+      ? {
+          events: [
+            {
+              kind: "schedule" as const,
+              at: firedAt,
+              summary: new Date(firedAt).toLocaleTimeString(),
+            },
+          ],
+        }
+      : { events: [] }),
     promptOverride: params.prompt,
   });
-  if (state.sessionBindings[key] !== taskId) {
+  if (!newSessionPerDelivery && state.sessionBindings[key] !== taskId) {
     state.sessionBindings[key] = taskId;
     await saveSessionBindings(state);
   }
@@ -93,7 +113,7 @@ export async function dispatchSystemSubscriptionWakeup(
 /** system 型 scheduled 条目到点投递（2026-12-13 合伙人制对账轮，specs/partner-agents.md
     §7；从 engine.ts 拆出——文件行数上限）：渲染正文（renderPrompt 缺席 = 诚实缺席不投）
     → system wakeup 直投订阅会话；无正文（如对账无 diff）静默跳过——对账是定期消除盲区，
-    不是例行播报。 */
+    不是例行播报。**每次投递新建会话**（2026-12-21 用户裁决，一次一议不续用绑定会话）。 */
 export async function fireSystemScheduledEntry(deps: {
   workspacePath: string;
   trigger: TriggerEntry;
@@ -126,7 +146,7 @@ export async function fireSystemScheduledEntry(deps: {
         dispatch: deps.dispatch,
         log: deps.log,
       },
-      { workspacePath, triggerId, prompt },
+      { workspacePath, triggerId, prompt, newSessionPerDelivery: true },
     );
     deps.log(`system schedule fire delivered for ${triggerId}`);
   } catch (error) {

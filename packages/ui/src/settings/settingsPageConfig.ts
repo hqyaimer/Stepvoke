@@ -28,6 +28,7 @@ import {
   User,
   Zap,
   Smartphone,
+  Users,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
 import type { Theme } from "@/useTheme.js";
@@ -89,6 +90,14 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "modelPresets",
     icon: Layers,
     titleId: "settings.modelPresets.title",
+    groupId: "basics",
+  },
+  // 项目模板（0.0.8 批 3，specs/project-templates.md）：模板导入/删除管理 +
+  // 新建项目选模板的内容源。紧跟模型方案（同为项目创建/运行的前置配置域）。
+  {
+    id: "templates",
+    icon: Folders,
+    titleId: "settings.templates.title",
     groupId: "basics",
   },
   // 个性化（用户自定义指令）是 Agent 能力组的第一项：编辑 ~/.stepvoke/AGENTS.md，
@@ -162,6 +171,15 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "lanRemoteControl",
     icon: Smartphone,
     titleId: "settings.lanRemoteControl.title",
+    groupId: "basics",
+  },
+  // 多用户协同（2026-12-21 用户裁决自局域网远控页拆出）：用户管理（成员/白名单/可见
+  // 智能体）+ 对账周期（specs/partner-agents.md §7）独立成页；LAN 远控页只剩连接开关。
+  // 与 LAN 远控同门控：仅桌面（成员服务在 main mini-relay 链上）、member 隐藏（主机级）。
+  {
+    id: "multiUserCollab",
+    icon: Users,
+    titleId: "settings.multiUserCollab.title",
     groupId: "basics",
   },
   {
@@ -301,6 +319,8 @@ const DESKTOP_ONLY_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
   "dataSync",
   // LAN 远控开关读写的是桌面 main 进程的本地 mini-relay，Web/手机远控无此桥。
   "lanRemoteControl",
+  // 多用户协同（成员注册表/白名单/对账播种都在桌面 main+host 链上），同上仅桌面。
+  "multiUserCollab",
 ]);
 
 export function isSettingsSectionAvailable(
@@ -322,6 +342,8 @@ export const MEMBER_HIDDEN_SETTINGS_SECTIONS = new Set<SettingsSectionId>([
   "remoteDevices",
   "dataSync",
   "lanRemoteControl",
+  // 多用户协同 = 主机级用户管理面（成员/白名单/对账周期），member 隐藏同 LAN。
+  "multiUserCollab",
   "computerUse",
   "browser",
   "plugin",

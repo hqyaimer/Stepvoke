@@ -28,6 +28,7 @@ import {
   TASK_GROUP_ROW_CLASS,
   TASK_GROUP_ROW_LINE_CLASS,
 } from "@/project-sidebar/grouped/types.js";
+import { useTriggerHistoryOpenStore } from "@/store/triggerHistoryOpenStore.js";
 
 /**
  * 智能体节点内的固定"触发器"文件夹（2026-11-19 触发器系统 UI 裁决，
@@ -113,6 +114,7 @@ function TriggerEntryRow({
   webhookBaseUrl,
   onCopyWebhookUrl,
   onSelect,
+  onOpenHistory,
   onStatusAction,
   onResetSession,
   onDeleteTrigger,
@@ -124,6 +126,8 @@ function TriggerEntryRow({
   webhookBaseUrl?: string;
   onCopyWebhookUrl?: (url: string) => void;
   onSelect: () => void;
+  /** 无绑定条目点击 → 打开触发记录整页（2026-12-21，docs/trigger-system.md）。 */
+  onOpenHistory: () => void;
   onStatusAction: (action: TriggerStatusAction) => void;
   onResetSession: (sessionKey: string) => void;
   onDeleteTrigger: () => void;
@@ -175,21 +179,17 @@ function TriggerEntryRow({
   }, [entry]);
   const lastFireMs = entry.lastFireAt ? Date.parse(entry.lastFireAt) : Number.NaN;
   const timeLabel = Number.isFinite(lastFireMs) ? formatTaskRelativeTime(lastFireMs, intl) : null;
-  // 触发与否的权威事实是 lastFireAt（2026-11-25 分发器裁决修正）：fixed 档每批次开
-  // 新会话、不写绑定表，旧"无绑定 = 尚未触发过"判据对它恒真——已触发的 fixed 条目
-  // 会一直显示"尚未触发过"。提示按档位分文案；灰态保持（fixed 无固定会话可切换）。
-  const hasFired = Number.isFinite(lastFireMs);
-  const hintMessageId = !hasFired
-    ? "triggerSidebar.notTriggered"
-    : entry.routing === "fixed"
-      ? "triggerSidebar.routing.fixedHint"
-      : "triggerSidebar.notTriggered";
+  // 点击语义（2026-12-21 用户裁决，docs/trigger-system.md「触发记录整页视图」）：
+  // 有绑定会话的条目保持直跳绑定会话不变；无绑定的条目（fixed 档每批次开新会话不写
+  // 绑定表 / 从未触发的懒创建 / system 对账轮 newSessionPerDelivery）点击打开触发记录
+  // 整页——原先这两类条目点击是无响应的死行。
   const showHint = !tooltipsDisabled && boundTaskId === undefined;
   const handleClick = () => {
-    // 未触发过的条目没有可切换的会话（懒创建，首次触发才建），点击无效果。
-    // fixed 档无绑定会话（每批次新会话在订阅者名下），点击同样无落点。
-    if (!boundTaskId) return;
-    onSelect();
+    if (boundTaskId) {
+      onSelect();
+      return;
+    }
+    onOpenHistory();
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -199,18 +199,17 @@ function TriggerEntryRow({
   };
   const row = (
     <div
-      role={boundTaskId ? "button" : undefined}
-      tabIndex={boundTaskId ? 0 : undefined}
-      aria-disabled={boundTaskId ? undefined : "true"}
+      role="button"
+      tabIndex={0}
       data-testid={`agent-trigger-entry-${entry.id}`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       className={cn(
         TASK_GROUP_ROW_CLASS,
-        boundTaskId
-          ? cn("cursor-pointer", isActive ? "bg-selected" : "hover:bg-surface-hover")
-          : // 从未触发：不可点击样式，弱化为占位信息行。
-            "cursor-default text-foreground-subtle",
+        "cursor-pointer",
+        isActive ? "bg-selected" : "hover:bg-surface-hover",
+        // 无绑定条目保持弱化字色（不是普通会话行），但可点击、有 hover 反馈。
+        boundTaskId ? undefined : "text-foreground-subtle",
       )}
     >
       <span className={TASK_GROUP_ROW_LINE_CLASS}>
@@ -254,19 +253,19 @@ function TriggerEntryRow({
   // 系统特权订阅没有任何菜单项（启停/清会话/复制地址/删除全部不可用）——不包
   // ContextMenu 壳，右键不弹空菜单（2026-11-25 用户反馈）；提示 Tooltip 语义不变。
   if (entry.system === true) {
-    if (!showHint || (hasFired && entry.routing !== "fixed")) return row;
+    if (!showHint) return row;
     return (
       <Tooltip>
         <TooltipTrigger asChild>{row}</TooltipTrigger>
         <TooltipContent side="right" align="center" sideOffset={6}>
-          <span className="text-ui-sm">{intl.formatMessage({ id: hintMessageId })}</span>
+          <span className="text-ui-sm">{intl.formatMessage({ id: "triggerSidebar.historyHint" })}</span>
         </TooltipContent>
       </Tooltip>
     );
   }
   return (
     <ContextMenu>
-      {!showHint || (hasFired && entry.routing !== "fixed") ? (
+      {!showHint ? (
         <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
       ) : (
         <Tooltip>
@@ -274,7 +273,7 @@ function TriggerEntryRow({
             <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
           </TooltipTrigger>
           <TooltipContent side="right" align="center" sideOffset={6}>
-            <span className="text-ui-sm">{intl.formatMessage({ id: hintMessageId })}</span>
+            <span className="text-ui-sm">{intl.formatMessage({ id: "triggerSidebar.historyHint" })}</span>
           </TooltipContent>
         </Tooltip>
       )}
@@ -356,6 +355,10 @@ export function AgentTriggerSection({
     () => new Map(entries.map((entry) => [entry.id, sessionBindings[entry.sessionKey]])),
     [entries, sessionBindings],
   );
+  // 无绑定条目点击 → 触发记录整页（2026-12-21，docs/trigger-system.md）：入口在深树里，
+  // 照 flowBoardOpenStore 桥模式直调 store，App 层 bridge 消费（不穿任务列表树回调）。
+  const requestOpenTriggerHistory = useTriggerHistoryOpenStore((state) => state.requestOpen);
+  const workspaceKey = workspaceIdentity?.trim() || workspacePath;
   if (entries.length === 0) return null;
   const folderMenu = (
     <ContextMenuContent className="w-56">
@@ -438,6 +441,9 @@ export function AgentTriggerSection({
                   if (boundTaskId === undefined) return;
                   onSelectTask(workspacePath, boundTaskId, workspaceIdentity);
                 }}
+                onOpenHistory={() =>
+                  requestOpenTriggerHistory({ workspaceKey, triggerEntryId: entry.id })
+                }
                 onStatusAction={onStatusAction}
                 onResetSession={(sessionKey) => onResetSession(ownerId, sessionKey)}
                 onDeleteTrigger={() => onDeleteTrigger(entry.id)}

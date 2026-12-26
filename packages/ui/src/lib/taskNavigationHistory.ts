@@ -34,11 +34,6 @@ export interface PluginStoreNavEntry extends WorkspaceNavEntryBase {
   kind: "plugin-store";
 }
 
-// 需求/审批/反馈面板（2026-11-24 MVP）：整页主视图，与 automations/plugin-store 同款入栈。
-export interface OpsPanelNavEntry extends WorkspaceNavEntryBase {
-  kind: "ops-panel";
-}
-
 // 项目环境变量表（2026-12-03，specs/project-env-vars.md 裁决 4 修订：整页主视图，同款入栈）。
 export interface ProjectEnvVarsNavEntry extends WorkspaceNavEntryBase {
   kind: "project-env-vars";
@@ -49,13 +44,21 @@ export interface MessageFlowBoardNavEntry extends WorkspaceNavEntryBase {
   kind: "message-flow-board";
 }
 
+// 触发记录整页（2026-12-21，docs/trigger-system.md「触发记录整页视图」）：无绑定触发器
+// 条目点击进入的历史记录页；triggerEntryId = 触发器或组条目 id（组页按成员触发器并集
+// 聚合），带参入栈使前进/后退能还原到同一触发器的记录页。
+export interface TriggerHistoryNavEntry extends WorkspaceNavEntryBase {
+  kind: "trigger-history";
+  triggerEntryId: string;
+}
+
 export type WorkspaceNavEntry =
   | TaskNavEntry
   | AutomationsNavEntry
   | PluginStoreNavEntry
-  | OpsPanelNavEntry
   | ProjectEnvVarsNavEntry
-  | MessageFlowBoardNavEntry;
+  | MessageFlowBoardNavEntry
+  | TriggerHistoryNavEntry;
 
 export interface TaskNavigationHistory {
   entries: WorkspaceNavEntry[];
@@ -81,10 +84,6 @@ export function isPluginStoreNavEntry(entry: WorkspaceNavEntry): entry is Plugin
   return entry.kind === "plugin-store";
 }
 
-export function isOpsPanelNavEntry(entry: WorkspaceNavEntry): entry is OpsPanelNavEntry {
-  return entry.kind === "ops-panel";
-}
-
 export function isProjectEnvVarsNavEntry(entry: WorkspaceNavEntry): entry is ProjectEnvVarsNavEntry {
   return entry.kind === "project-env-vars";
 }
@@ -93,6 +92,12 @@ export function isMessageFlowBoardNavEntry(
   entry: WorkspaceNavEntry,
 ): entry is MessageFlowBoardNavEntry {
   return entry.kind === "message-flow-board";
+}
+
+export function isTriggerHistoryNavEntry(
+  entry: WorkspaceNavEntry,
+): entry is TriggerHistoryNavEntry {
+  return entry.kind === "trigger-history";
 }
 
 function isSameNavEntry(left: WorkspaceNavEntry, right: WorkspaceNavEntry): boolean {
@@ -111,6 +116,9 @@ function isSameNavEntry(left: WorkspaceNavEntry, right: WorkspaceNavEntry): bool
       left.automationId === rightAutomations.automationId &&
       left.automationTab === rightAutomations.automationTab
     );
+  }
+  if (left.kind === "trigger-history") {
+    return left.triggerEntryId === (right as TriggerHistoryNavEntry).triggerEntryId;
   }
   return true;
 }
@@ -185,19 +193,6 @@ export function pushPluginStoreNavEntry(
   });
 }
 
-/** 用户主动打开需求/审批/反馈面板主视图时调用（2026-11-24 MVP）。 */
-export function pushOpsPanelNavEntry(
-  history: TaskNavigationHistory,
-  workspacePath: string,
-  workspaceIdentity?: string,
-): TaskNavigationHistory {
-  return pushEntry(history, {
-    kind: "ops-panel",
-    workspacePath,
-    ...(workspaceIdentity ? { workspaceIdentity } : {}),
-  });
-}
-
 /** 用户主动打开项目环境变量表主视图时调用（2026-12-03，specs/project-env-vars.md）。 */
 export function pushProjectEnvVarsNavEntry(
   history: TaskNavigationHistory,
@@ -220,6 +215,21 @@ export function pushMessageFlowBoardNavEntry(
   return pushEntry(history, {
     kind: "message-flow-board",
     workspacePath,
+    ...(workspaceIdentity ? { workspaceIdentity } : {}),
+  });
+}
+
+/** 用户主动打开触发记录整页时调用（2026-12-21，docs/trigger-system.md「触发记录整页视图」）。 */
+export function pushTriggerHistoryNavEntry(
+  history: TaskNavigationHistory,
+  workspacePath: string,
+  triggerEntryId: string,
+  workspaceIdentity?: string,
+): TaskNavigationHistory {
+  return pushEntry(history, {
+    kind: "trigger-history",
+    workspacePath,
+    triggerEntryId,
     ...(workspaceIdentity ? { workspaceIdentity } : {}),
   });
 }

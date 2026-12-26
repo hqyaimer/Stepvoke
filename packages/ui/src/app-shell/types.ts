@@ -217,9 +217,9 @@ export type WorkspaceMainView =
   | "chat"
   | "automations"
   | "plugin-store"
-  | "ops-panel"
   | "project-env-vars"
-  | "message-flow-board";
+  | "message-flow-board"
+  | "trigger-history";
 
 export interface WorkspaceShellLayoutProps extends Omit<AppProps, "baseFeedbackService"> {
   workspaceReadOnlyReason?: string;
@@ -227,6 +227,8 @@ export interface WorkspaceShellLayoutProps extends Omit<AppProps, "baseFeedbackS
   pluginStoreOpenVersion: number;
   openAutomationId: string | null;
   openAutomationTab: AutomationsNavigationTab | null;
+  /** 触发记录整页的目标条目 id（触发器或组条目；null = 无目标，页面渲染空态）。 */
+  triggerHistoryEntryId: string | null;
   /** 中枢深链：落到某个已保存工作流的详情页；定位后由 `onOpenWorkflowConsumed` 清空。 */
   openWorkflow: SavedWorkflowsOpenTarget | null;
   onOpenWorkflowConsumed: () => void;
@@ -239,8 +241,6 @@ export interface WorkspaceShellLayoutProps extends Omit<AppProps, "baseFeedbackS
   onOpenAutomationConsumed: () => void;
   handleOpenAutomations: OpenAutomationsMain;
   handleOpenPluginStore: () => void;
-  /** 需求/审批/反馈面板主视图（2026-11-24 MVP）；缺席（测试 double/旧装配）不注入入口。 */
-  handleOpenOpsPanel?: () => void;
   /** 项目环境变量表主视图（2026-12-03，specs/project-env-vars.md）；缺席不注入入口。 */
   handleOpenProjectEnvVars?: () => void;
   /** 消息流看板主视图（2026-12-09，specs/message-flow-board.md）；缺席不注入入口。 */

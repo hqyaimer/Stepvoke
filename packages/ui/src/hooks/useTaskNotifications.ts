@@ -26,6 +26,14 @@ interface WorkspaceTerminalTaskNotificationsParams {
   rpcReady: boolean;
   platform: TaskNotificationPlatform | null | undefined;
   formatMessage: FormatMessage;
+  /**
+   * 非自己会话提醒开关（2026-12-18，specs/multi-user.md §6.1）：false 时跳过成员归属
+   * 会话（sessions-index summary 的 partner 章）的终态通知；会话归属人 = 当前主体时
+   * 永远提醒（成员桌面客户端接入后语义不变）。
+   */
+  memberSessionsEnabled: boolean;
+  /** 当前主体 personId（owner 桌面为内置 id）；与 partner 章比对判断「非自己」。 */
+  selfPersonId: string | null;
 }
 
 interface PendingInteractionTaskNotificationsParams {
@@ -33,6 +41,8 @@ interface PendingInteractionTaskNotificationsParams {
   enabled: boolean;
   platform: TaskNotificationPlatform | null | undefined;
   formatMessage: FormatMessage;
+  /** true = 当前会话归属他人且提醒开关关闭：只维护 seen 台账，不发平台通知。 */
+  suppress: boolean;
 }
 
 interface SessionsIndexNotificationState {
@@ -93,6 +103,8 @@ export function useWorkspaceTerminalTaskNotifications({
   rpcReady,
   platform,
   formatMessage,
+  memberSessionsEnabled,
+  selfPersonId,
 }: WorkspaceTerminalTaskNotificationsParams): void {
   const { stepvokeAgentService } = useServices();
   const workspaceIdentity = trimOptional(rawWorkspaceIdentity);
@@ -181,14 +193,21 @@ export function useWorkspaceTerminalTaskNotifications({
 
     const payloads = collectTerminalTaskNotificationPayloads({
       previousBySessionId,
-      sessions: indexState.sessions,
+      // 非自己会话开关关闭时按 partner 章过滤成员归属会话；边沿检测仍吃全量
+      // （previousBySessionId 不丢行），只收紧发通知的出口，避免错过后续归属人切换。
+      sessions: memberSessionsEnabled
+        ? indexState.sessions
+        : indexState.sessions.filter(
+            (session) =>
+              session.partner?.personId == null || session.partner.personId === selfPersonId,
+          ),
       formatMessage,
     });
     for (const payload of payloads) {
       showTaskNotification(platform, payload);
     }
     previousBySessionIdRef.current = nextBySessionId;
-  }, [enabled, formatMessage, indexState, platform, signature]);
+  }, [enabled, formatMessage, indexState, memberSessionsEnabled, platform, selfPersonId, signature]);
 }
 
 /**
@@ -202,6 +221,7 @@ export function usePendingInteractionTaskNotifications({
   enabled,
   platform,
   formatMessage,
+  suppress,
 }: PendingInteractionTaskNotificationsParams): void {
   const seenRef = useRef<{ sessionId: string; seenRequestIds: Set<string> } | null>(null);
 
@@ -223,7 +243,9 @@ export function usePendingInteractionTaskNotifications({
       return;
     }
 
-    if (platform) {
+    // suppress = 非自己会话且提醒开关关闭：seen 台账照常维护（开关回开不补发旧弹窗），
+    // 只不发平台通知。
+    if (platform && !suppress) {
       const payloads = collectPendingInteractionNotificationPayloads({
         snapshot,
         seenRequestIds: currentSeen.seenRequestIds,
@@ -237,5 +259,5 @@ export function usePendingInteractionTaskNotifications({
     for (const requestId of currentRequestIds) {
       currentSeen.seenRequestIds.add(requestId);
     }
-  }, [enabled, formatMessage, platform, snapshot]);
+  }, [enabled, formatMessage, platform, snapshot, suppress]);
 }

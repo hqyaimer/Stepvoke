@@ -136,6 +136,9 @@ export function GeneralSectionContent({
   setInterfaceMode = () => {},
   notificationEnabled,
   notificationSoundEnabled,
+  memberSessionNotificationEnabled = false,
+  promptInjectionConcise = false,
+  modelStreamIdleTimeoutMs = 0,
   closeToTrayOnWindows,
   keepAwakeWhileRunning = false,
   desktopChromiumHardwareAccelerationEnabled = true,
@@ -161,6 +164,9 @@ export function GeneralSectionContent({
   setLocalePreference,
   setNotificationEnabled,
   setNotificationSoundEnabled,
+  setMemberSessionNotificationEnabled = () => {},
+  onPromptInjectionModeChange = async () => {},
+  onModelStreamIdleTimeoutMsChange = async () => {},
   messageStreamShowReasoning,
   messageStreamShowTodos,
   toolGroupingExploreEnabled,
@@ -198,6 +204,9 @@ export function GeneralSectionContent({
   setInterfaceMode?: (mode: InterfaceMode) => void;
   notificationEnabled: boolean;
   notificationSoundEnabled: boolean;
+  memberSessionNotificationEnabled?: boolean;
+  promptInjectionConcise?: boolean;
+  modelStreamIdleTimeoutMs?: number;
   closeToTrayOnWindows: boolean;
   keepAwakeWhileRunning?: boolean;
   desktopChromiumHardwareAccelerationEnabled?: boolean;
@@ -233,6 +242,9 @@ export function GeneralSectionContent({
   setLocalePreference: (locale: LocalePreference) => void;
   setNotificationEnabled: (enabled: boolean) => void;
   setNotificationSoundEnabled: (enabled: boolean) => void;
+  setMemberSessionNotificationEnabled?: (enabled: boolean) => void;
+  onPromptInjectionModeChange?: (concise: boolean) => Promise<void> | void;
+  onModelStreamIdleTimeoutMsChange?: (timeoutMs: number) => Promise<void> | void;
   messageStreamShowReasoning: boolean;
   messageStreamShowTodos: boolean;
   toolGroupingExploreEnabled: boolean;
@@ -686,6 +698,59 @@ export function GeneralSectionContent({
         />
       </SettingsGroupCard>
 
+      {/* 模型运行时两设置（0.0.8 批 4；2026-12-18 用户反馈自「模型设置」移入「常规」——
+          精简提示词注入 + 无输出空闲超时，经 AppSettings → host resolveSpawnEnv 注入
+          CLI env，改动在下一次 agent 进程拉起时生效〔进程级快照，保护 KV cache〕）。 */}
+      <SettingsGroupCard>
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.modelRuntime.promptInjection" })}
+          description={intl.formatMessage({
+            id: "settings.modelRuntime.promptInjectionDescription",
+          })}
+          control={
+            <Switch
+              checked={promptInjectionConcise}
+              onCheckedChange={(checked) => {
+                void onPromptInjectionModeChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.modelRuntime.idleTimeout" })}
+          description={intl.formatMessage({ id: "settings.modelRuntime.idleTimeoutDescription" })}
+          control={
+            <Input
+              type="number"
+              min={1}
+              max={3600}
+              className="h-8 w-32"
+              defaultValue={modelStreamIdleTimeoutMs ? String(Math.round(modelStreamIdleTimeoutMs / 1000)) : ""}
+              placeholder={intl.formatMessage({ id: "settings.modelRuntime.idleTimeoutPlaceholder" })}
+              onBlur={(event) => {
+                const raw = event.target.value.trim();
+                if (raw === "") {
+                  // 清值语义注意（specs/concise-prompt-mode.md §3）：RPC 会丢 undefined，
+                  // patch 无法删除可选数值键——空输入还原为当前值（不改设置）。
+                  event.target.value = modelStreamIdleTimeoutMs
+                    ? String(Math.round(modelStreamIdleTimeoutMs / 1000))
+                    : "";
+                  return;
+                }
+                const seconds = Number(raw);
+                if (!Number.isFinite(seconds) || seconds < 1 || seconds > 3600) {
+                  event.target.value = modelStreamIdleTimeoutMs
+                    ? String(Math.round(modelStreamIdleTimeoutMs / 1000))
+                    : "";
+                  return;
+                }
+                void onModelStreamIdleTimeoutMsChange(Math.round(seconds * 1000));
+              }}
+            />
+          }
+        />
+      </SettingsGroupCard>
+
       <SettingsGroupCard>
         {isDesktop ? (
           <>
@@ -763,6 +828,21 @@ export function GeneralSectionContent({
               checked={notificationSoundEnabled}
               disabled={!notificationEnabled}
               onCheckedChange={setNotificationSoundEnabled}
+            />
+          }
+        />
+        {/* 非自己（成员归属）会话提醒开关（2026-12-18，specs/multi-user.md §6.1）：
+            缺省关闭，机主只被自己会话打扰；依附通知总开关，声音开关同款禁用语义。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.memberSessionNotifications" })}
+          description={intl.formatMessage({
+            id: "settings.memberSessionNotificationsDescription",
+          })}
+          control={
+            <Switch
+              checked={memberSessionNotificationEnabled}
+              disabled={!notificationEnabled}
+              onCheckedChange={setMemberSessionNotificationEnabled}
             />
           }
         />

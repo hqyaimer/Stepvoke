@@ -56,6 +56,7 @@ export type ContextSource =
   | "worker_instructions" // worker 注入段（define.md → agents.md → 预定义段，worker 会话同构化）
   | "partner_instructions" // 分管合伙人注入段（域层 + 用户层，specs/partner-agents.md §3）
   | "project_instructions" // 项目说明文件（AGENTS.md 注入 system；meta_user 只剩 user scope）
+  | "concise_system" // 精简提示词注入模式的独立 system 集（specs/concise-prompt-mode.md）
   | "desktop_context"; // Stepvoke Desktop 渲染与交互协议
 
 export type ContextInjectionTarget = "system" | "meta_user";
@@ -131,6 +132,14 @@ export interface ContextBuilderConfig {
   embeddedSearchEnabled?: boolean;
   skillMetadataBudget?: number;
   customSystemPrompt?: string;
+  /**
+   * 提示词注入模式（0.0.8 批 4，specs/concise-prompt-mode.md）：concise = 完全独立的
+   * 最小提示词集（单条字节稳定 system + 最小 meta_user），与 customSystemPrompt /
+   * workflowActor 三路径互斥（concise 优先级最低：显式 persona/自定义 prompt 在场时
+   * 让位）。缺席/standard = 既有完整注入链。进程级快照（env 注入，CLI 进程生命周期
+   * 内恒定）——切换不发生在会话中途，保护 KV cache。
+   */
+  promptInjectionMode?: "standard" | "concise";
   /**
    * 动态工作流子代理（workflow child）的身份输入。在场即走 builder 的第三条路径：
    * 基座段（CLI prefix、安全行、Harness、memory）+ 工作流子代理契约 + persona 叠加，

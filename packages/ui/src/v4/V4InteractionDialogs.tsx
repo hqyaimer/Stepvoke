@@ -30,6 +30,8 @@ import {
 } from "@/v4/pendingInteractionAdapter.js";
 import { V4UserInputDialog } from "@/v4/V4UserInputDialog.js";
 import { useV4Conversation } from "@/v4/V4ConversationContext.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
+import { useSessionOwnershipGate } from "@/v4/useSessionOwnershipGate.js";
 
 export interface V4InteractionDialogsProps {
   sessionId: string;
@@ -136,6 +138,23 @@ export function V4InteractionDialogs({
     (state) => state.notificationEnabled,
     true,
   );
+  // 非自己会话提醒开关（2026-12-18，specs/multi-user.md §6.1）：当前会话归属他人
+  // （成员归属章）且开关关闭时，阻塞交互只弹 UI 不发系统通知——机主对成员会话只读
+  // 围观，本来也无法应答，弹通知没有意义；归属人 = 当前主体时永远提醒。
+  const memberSessionsEnabled = useStepvokeStoreWithDefault(
+    (state) => state.memberSessionNotificationEnabled,
+    false,
+  );
+  const selfPersonId = usePrincipal().personId;
+  const ownershipGate = useSessionOwnershipGate({
+    workspacePath,
+    workspaceIdentity,
+    sessionId,
+  });
+  const suppressMemberSessionNotifications =
+    !memberSessionsEnabled &&
+    ownershipGate.ownerPersonId != null &&
+    ownershipGate.ownerPersonId !== selfPersonId;
   const botElicitationProgress = useStepvokeSessionStore(
     (state) =>
       getTaskUiState(getWorkspaceState(state, workspacePath, workspaceIdentity), sessionId)
@@ -151,6 +170,7 @@ export function V4InteractionDialogs({
     enabled: notificationEnabled,
     platform,
     formatMessage: intl.formatMessage,
+    suppress: suppressMemberSessionNotifications,
   });
   useEffect(() => {
     connectWorkspaceHookCommands(sessionId, {

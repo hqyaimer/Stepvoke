@@ -158,6 +158,7 @@ modules:
       - remote-connection-flow
       - data-sync
       - project-env
+      - project-templates
     publicEntrypoints:
       - packages/ui/src/project-sidebar/index.tsx
       - packages/ui/src/project-sidebar/contract.ts
@@ -603,21 +604,19 @@ modules:
     layers:
       app: .
     owner: agent
-  # ops-panel：需求/审批/反馈面板（2026-11-24 MVP，StepvokeOps dev/specs 需求说明）。
-  # 跨包单模块：shared 协议词汇（条目/状态机/编号/作者/队列视图）、services 面板服务
-  # （IOpsPanelService：权限矩阵 + worker 可见性过滤 + 串行唤醒队列，落 tasks-index.sqlite
-  # 0008 迁移）、contracts/core 工具面（ManageOpsPanel master/worker 同名双变体 +
-  # OpsPanelRuntimePort 反向端口）、bootstrap 协议端口实现、ui 用户面板主视图。
-  # 唤醒投递端口由 desktop host 装配（node.ts / host index.ts 寻址 master 主会话），
-  # 系统特权订阅经触发器引擎 ensureSystemSubscription 播种（播种/保护语义归 trigger-system）。
+  # ops-panel：项目进度账本（2026-12-26 运营面板退役后本模块仅存进度族，
+  # specs/requirements-approval-feedback-panel.md §0-A + specs/progress-ledger.md）。
+  # 跨包单模块：shared 协议词汇（progress.ts：条目/视图/actor）、services 账本服务
+  # （IOpsPanelService 进度四方法 + progressLedgerRepo，落 tasks-index.sqlite 0010 迁移；
+  # 0012 迁移与旧工作项表保留磁盘无写方）、contracts/core 工具面（ManageOpsPanel 进度
+  # 四动作 + OpsPanelRuntimePort 反向端口）、bootstrap 协议端口实现。审核反馈词汇表/
+  # 串行唤醒队列/worker 变体/ui 面板页已随面板退役删除；state:ops-panel 广播保留
+  # （消息流看板进度分段分隔的刷新通道，消费面归 message-flow 模块）。
   - id: ops-panel
     roots:
       - packages/shared/src/ops-panel
-      - packages/shared/test/opsPanelEntries.test.ts
       - packages/services/src/ops-panel
-      - packages/services/test/opsPanelService.test.ts
       - packages/services/test/triggerSystemSubscription.test.ts
-      - packages/ui/src/ops-panel
       - apps/stepvoke-cli/packages/contracts/src/tools/manage-ops-panel.ts
       - apps/stepvoke-cli/packages/contracts/src/interfaces/ops-panel.port.ts
       - apps/stepvoke-cli/packages/bootstrap/src/stepvoke-protocol/ops-panel-port.ts
@@ -629,14 +628,11 @@ modules:
       - services
       - session
       - stepvoke-cli
-      - ui
     publicEntrypoints:
       - packages/shared/src/ops-panel/index.ts
       - packages/shared/src/ops-panel/contract.ts
       - packages/services/src/ops-panel/index.ts
       - packages/services/src/ops-panel/contract.ts
-      - packages/ui/src/ops-panel/index.ts
-      - packages/ui/src/ops-panel/OpsPanelPage.tsx
       - apps/stepvoke-cli/packages/contracts/src/interfaces/ops-panel.port.ts
       - apps/stepvoke-cli/packages/contracts/src/tools/manage-ops-panel.ts
       - apps/stepvoke-cli/packages/core/src/tool/handlers/manage-ops-panel.ts
@@ -679,6 +675,43 @@ modules:
     layers:
       app: .
     owner: agent
+  # project-templates：项目模板（0.0.8 批 3，specs/project-templates.md）。跨包单模块：
+  # shared 清单 schema/已安装形状、services 模板服务（安装/列表/删除/实例化/直接导出 §9，
+  # zip 安全解包 + git 导入）、ui 设置页模板分区与新建项目选模板、导出为模板弹窗（§9）。
+  # 实例化链的项目注册（saveProject）与 env 声明写入（project-env 服务）分属
+  # project/project-env 模块——职责分界不跨界（导出的 env 声明由 UI 从 project-env 表派生传入）。
+  - id: project-templates
+    roots:
+      - packages/shared/src/project-templates
+      - packages/services/src/project-templates
+      - packages/services/test/projectTemplatesService.test.ts
+      - packages/ui/src/settings/ProjectTemplatesSection.tsx
+      - packages/ui/src/project-sidebar/ProjectTemplatePicker.tsx
+      # 导出为模板弹窗（2026-12-22，specs/project-templates.md §9）：单入口两模式
+      # （直接导出=服务面 exportProjectToZip；智能导出=主智能体会话 /project-export）。
+      - packages/ui/src/project-sidebar/ProjectTemplateExportDialog.tsx
+      # worker 编制预览 chip 行（2026-12-20，specs/project-templates.md §4）：设置页卡片与
+      # 新建项目选择器的共用小部件；两个消费方都是本模块 ui 文件，数据由 listTemplates 派生。
+      - packages/ui/src/components/template-workers-list.tsx
+    managed: true
+    requires:
+      - shared
+      - services
+      - ui
+      # 导出弹窗消费 project-sidebar 契约类型（VirtualProject/onCreateTask）——项目行/
+      # 头部菜单是侧栏域的嵌入面（specs §9.3）；project-sidebar 反向 require 本模块
+      # （Picker 导入），互为依赖但无文件级环（检查器环检测按文件边）。
+      - project-sidebar
+    publicEntrypoints:
+      - packages/shared/src/project-templates/index.ts
+      - packages/services/src/project-templates/index.ts
+      - packages/services/src/project-templates/contract.ts
+      - packages/ui/src/settings/ProjectTemplatesSection.tsx
+      - packages/ui/src/project-sidebar/ProjectTemplatePicker.tsx
+      - packages/ui/src/project-sidebar/ProjectTemplateExportDialog.tsx
+    layers:
+      app: .
+    owner: agent
   # agent-files：共享面文件登记表（2026-12-13，specs/partner-agents.md §6/§7）。跨包单模块：
   # shared 协议词汇（rel_path 校验/类别归类唯一收口 + 条目与修改人 schema + 可见性并集
   # 口径）、services 登记服务（登记/可见性读面/对账机械步骤，落 tasks-index.sqlite 0015
@@ -700,6 +733,8 @@ modules:
       - apps/stepvoke-cli/packages/core/src/subagent/partner-prompt.ts
       - packages/ui/src/settings/LanRemoteControlPartnerSettings.tsx
       - packages/ui/src/settings/LanRemoteControlPersonsCard.tsx
+      - packages/ui/src/settings/ReconcileScheduleCard.tsx
+      - packages/ui/src/settings/MultiUserCollabSection.tsx
       - packages/services/src/session/partnerSessionDirectory.ts
       - packages/services/src/session/partnerSessionDirectoryContract.ts
     managed: true
@@ -717,6 +752,7 @@ modules:
       - packages/shared/src/agent-files/index.ts
       - packages/services/src/agent-files/index.ts
       - packages/services/src/agent-files/contract.ts
+      - packages/ui/src/settings/MultiUserCollabSection.tsx
       - packages/services/src/session/partnerSessionDirectoryContract.ts
       - apps/stepvoke-cli/packages/contracts/src/interfaces/agent-files.port.ts
       - apps/stepvoke-cli/packages/contracts/src/tools/manage-agent-files.ts
@@ -1696,6 +1732,14 @@ exceptions:
     rule: unmanaged-new-file
     paths: [ packages/shared/src/userInstructions.ts ]
     reason: 用户自定义指令字节上限共享常量（与 CLI 读取截断对齐，spec：docs/ui/settings-personalization.md），服务层校验与 UI 计数共用同一数值；仅两个常量导出，接管整个 shared 目录不在本次范围内。
+  - id: trigger-history-view-new-file
+    rule: unmanaged-new-file
+    paths:
+      - packages/ui/src/trigger-history/TriggerHistoryPage.tsx
+      - packages/ui/src/trigger-history/selectTriggerSessions.ts
+      - packages/ui/src/store/triggerHistoryOpenStore.ts
+      - packages/ui/src/hooks/useTriggerHistoryOpenBridge.ts
+    reason: 触发记录整页视图（2026-12-21，docs/trigger-system.md「触发记录整页视图」）只编排既有 ui 内部事实源——useGlobalTaskList 共享订阅与 useTriggerSnapshots 快照的客户端只读过滤（零新增持久化，行集合权威仍在 host 任务索引）+ flowBoardOpenStore 同款打开桥；接管整个 ui 目录不在本次范围内。
   - id: remote-workspace-admission-deadline-existing-edit
     rule: unmanaged-new-file
     paths: [ packages/desktop/src/host/remoteWorkspacePreparation.ts ]
@@ -2016,3 +2060,9 @@ exceptions:
       - packages/ui/src/lib/secureRandomId.ts
       - packages/ui/src/lib/sha256.ts
     reason: v0.0.5 LAN 远控真机修复（2026-11-29）的非安全上下文回退工具库——手机以 http://<LAN-IP> 访问桌面自托管页面属非安全上下文，crypto.randomUUID/crypto.subtle 不存在（真机实测：手机发送全部失败的根因），secureRandomId 用 getRandomValues 回退、sha256HexSmart 用纯 JS SHA-256 回退；packages/ui/src/lib 纯工具函数与 ui 模块其余部分同为未受管状态，接管整个 lib 目录不在本次范围内。
+  - id: concise-prompt-sections
+    rule: unmanaged-new-file
+    paths:
+      - apps/stepvoke-cli/packages/core/src/context/concise-sections.ts
+      - apps/stepvoke-cli/packages/core/src/context/concise-knowledge-pack.ts
+    reason: 0.0.8 批 4 精简提示词注入集（specs/concise-prompt-mode.md，含同日 v2 知识包渲染）——纯提示词常量/渲染文件，与同目录的 dynamic-sections.ts/builder.ts 等 context 提示词族同为未受管 stepvoke-cli 捕获模块；单文件单独设模块无边界意义，随 core/context 目录整体治理时一并收编。

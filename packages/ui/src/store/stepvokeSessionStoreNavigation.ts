@@ -11,9 +11,9 @@ import {
   goForward as navGoForward,
   pushAutomationsNavEntry,
   pushPluginStoreNavEntry,
-  pushOpsPanelNavEntry,
   pushProjectEnvVarsNavEntry,
   pushMessageFlowBoardNavEntry,
+  pushTriggerHistoryNavEntry,
   removeTaskFromHistory,
   type AutomationsNavigationTab,
   type WorkspaceNavEntry,
@@ -73,18 +73,7 @@ export function createNavigationSlice(set: SetFn, get: GetFn) {
       }));
     },
 
-    // 需求/审批/反馈面板（2026-11-24 MVP）：与 automations/plugin-store 同款入栈。
-    taskNavPushOpsPanel: (workspacePath: string, workspaceIdentity?: string) => {
-      set((state) => ({
-        taskNavHistory: pushOpsPanelNavEntry(
-          state.taskNavHistory,
-          workspacePath,
-          workspaceIdentity,
-        ),
-      }));
-    },
-
-    // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：与 ops-panel 同款入栈。
+    // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：与 automations 同款入栈。
     taskNavPushProjectEnvVars: (workspacePath: string, workspaceIdentity?: string) => {
       set((state) => ({
         taskNavHistory: pushProjectEnvVarsNavEntry(
@@ -95,12 +84,29 @@ export function createNavigationSlice(set: SetFn, get: GetFn) {
       }));
     },
 
-    // 消息流看板（2026-12-09，specs/message-flow-board.md）：与 ops-panel 同款入栈。
+    // 消息流看板（2026-12-09，specs/message-flow-board.md）：同款入栈。
     taskNavPushMessageFlowBoard: (workspacePath: string, workspaceIdentity?: string) => {
       set((state) => ({
         taskNavHistory: pushMessageFlowBoardNavEntry(
           state.taskNavHistory,
           workspacePath,
+          workspaceIdentity,
+        ),
+      }));
+    },
+
+    // 触发记录整页（2026-12-21，docs/trigger-system.md「触发记录整页视图」）：同款入栈；
+    // triggerEntryId 使前进/后退能还原到同一触发器的记录页。
+    taskNavPushTriggerHistory: (
+      workspacePath: string,
+      triggerEntryId: string,
+      workspaceIdentity?: string,
+    ) => {
+      set((state) => ({
+        taskNavHistory: pushTriggerHistoryNavEntry(
+          state.taskNavHistory,
+          workspacePath,
+          triggerEntryId,
           workspaceIdentity,
         ),
       }));

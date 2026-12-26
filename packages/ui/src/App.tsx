@@ -10,8 +10,10 @@ import {
 import { useStepvokeStore } from "@/store/StoreProvider.js";
 import { getVisibleTaskMetas, useStepvokeSessionStore } from "@/store/stepvokeSessionStore.js";
 import { useTaskQueryCacheStore } from "@/store/taskQueryCacheStore.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import { useAppPanels } from "@/hooks/useAppPanels.js";
 import { useFlowBoardOpenBridge } from "@/hooks/useFlowBoardOpenBridge.js";
+import { useTriggerHistoryOpenBridge } from "@/hooks/useTriggerHistoryOpenBridge.js";
 import { useGitAutoRefresh } from "@/hooks/useGitAutoRefresh.js";
 import { useGitRepository } from "@/hooks/useGitRepository.js";
 import { useAppKeyboard } from "@/hooks/useAppKeyboard.js";
@@ -287,6 +289,10 @@ export function App({
   });
   const workspaceKey = workspaceIdentity?.trim() || workspaceAbsPath;
   const notificationEnabled = useStepvokeStore((s) => s.notificationEnabled);
+  // 非自己会话提醒开关（2026-12-18，specs/multi-user.md §6.1）：关=false 时终态通知
+  // 按 partner 章过滤成员归属会话；selfPersonId 用于「归属人 = 当前主体」豁免。
+  const memberSessionsEnabled = useStepvokeStore((s) => s.memberSessionNotificationEnabled);
+  const selfPersonId = usePrincipal().personId;
   useMarketingTaskCompletionRefresh({
     workspacePath: workspaceAbsPath,
     ...(workspaceIdentity ? { workspaceIdentity } : {}),
@@ -301,6 +307,8 @@ export function App({
     rpcReady: workspaceRpcReady,
     platform,
     formatMessage: intl.formatMessage,
+    memberSessionsEnabled,
+    selfPersonId,
   });
   // 闲时任务终态/等确认通知：仅桌面本地链路，main 进程按 status:taskId 去重多窗口重复。
   useOffPeakTaskNotifications({
@@ -871,10 +879,31 @@ export function App({
   );
   useTestActions(testActions);
   const [workspaceMainView, setWorkspaceMainView] = useState<WorkspaceMainView>("chat");
+  // 项目切换主视图复位（2026-12-26 真机目验发现）：workspaceMainView 是窗口级状态
+  // （App 实例跨项目有意保持连续），切换项目时项目级整页视图若不 reset，主区会残留
+  // 上一项目的页面内容（数据层 scope 正确，纯视图残留）。只复位项目级整页；
+  // automations/plugin-store 是窗口级视图，不在此列。
+  const projectScopedMainViews: readonly WorkspaceMainView[] = [
+    "message-flow-board",
+    "trigger-history",
+    "project-env-vars",
+  ];
+  const lastMainViewWorkspaceKey = useRef(workspaceKey);
+  useEffect(() => {
+    if (lastMainViewWorkspaceKey.current === workspaceKey) return;
+    lastMainViewWorkspaceKey.current = workspaceKey;
+    setWorkspaceMainView((current) =>
+      projectScopedMainViews.includes(current) ? "chat" : current,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- projectScopedMainViews 为模块内常量语义，不依赖外部状态
+  }, [workspaceKey]);
   const [openAutomationId, setOpenAutomationId] = useState<string | null>(null);
   const [openAutomationTab, setOpenAutomationTab] = useState<NonNullable<
     AutomationsNavigationTarget["automationTab"]
   > | null>(null);
+  // 触发记录整页的目标条目 id（2026-12-21，docs/trigger-system.md「触发记录整页视图」）：
+  // 侧栏无绑定触发器条目点击进入；前进/后退经导航历史还原到同一触发器。
+  const [triggerHistoryEntryId, setTriggerHistoryEntryId] = useState<string | null>(null);
   const [pluginStoreOpenVersion, setPluginStoreOpenVersion] = useState(0);
   const handleNavigateToTaskMain = useCallback(() => {
     setWorkspaceMainView("chat");
@@ -894,10 +923,6 @@ export function App({
     preserveNextSettingsExit();
     setWorkspaceMainView("plugin-store");
   }, [preserveNextSettingsExit]);
-  // 需求/审批/反馈面板（2026-11-24 MVP）：与 automations/plugin-store 同款主视图导航。
-  const handleNavigateToOpsPanelMain = useCallback(() => {
-    setWorkspaceMainView("ops-panel");
-  }, []);
   // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：同款主视图导航。
   const handleNavigateToProjectEnvVarsMain = useCallback(() => {
     setWorkspaceMainView("project-env-vars");
@@ -906,6 +931,14 @@ export function App({
   const handleNavigateToMessageFlowBoardMain = useCallback(() => {
     setWorkspaceMainView("message-flow-board");
   }, []);
+  // 触发记录整页（2026-12-21，docs/trigger-system.md）：同款主视图导航 + 记下目标条目。
+  const handleNavigateToTriggerHistoryMain = useCallback(
+    (target: { triggerEntryId: string }) => {
+      setTriggerHistoryEntryId(target.triggerEntryId);
+      setWorkspaceMainView("trigger-history");
+    },
+    [],
+  );
   const handleOpenAutomationConsumed = useCallback(() => {
     setOpenAutomationId(null);
     setOpenAutomationTab(null);
@@ -917,9 +950,9 @@ export function App({
     handleSelectTask,
     handleOpenAutomations,
     handleOpenPluginStore,
-    handleOpenOpsPanel,
     handleOpenProjectEnvVars,
     handleOpenMessageFlowBoard,
+    handleOpenTriggerHistory,
     handleTaskNavBack,
     handleTaskNavForward,
     canGoBack,
@@ -934,13 +967,15 @@ export function App({
     onNavigateToTask: handleNavigateToTaskMain,
     onNavigateToAutomations: handleNavigateToAutomationsMain,
     onNavigateToPluginStore: handleNavigateToPluginStoreMain,
-    onNavigateToOpsPanel: handleNavigateToOpsPanelMain,
     onNavigateToProjectEnvVars: handleNavigateToProjectEnvVarsMain,
     onNavigateToMessageFlowBoard: handleNavigateToMessageFlowBoardMain,
+    onNavigateToTriggerHistory: handleNavigateToTriggerHistoryMain,
   });
   // 会话行悬停按钮/右键菜单经 store 桥发打开请求（触发点很深，回调不穿任务列表树）；
   // 放在导航 hook 解构之后（handleOpenMessageFlowBoard 出自它）。
   useFlowBoardOpenBridge(workspaceKey, handleOpenMessageFlowBoard);
+  // 触发器条目点击经同一桥模式打开触发记录页（2026-12-21，docs/trigger-system.md）。
+  useTriggerHistoryOpenBridge(workspaceKey, handleOpenTriggerHistory);
   // 完成卡「已保存」芯片的落点（docs/dynamic-workflow/transcript-and-notifications.md「Saving the
   // run, and running it again」）：走「自动化」入口的同一条导航（进历史、切主视图），落在「工作流」
   // 标签，再由深链把中枢定位到那一页。项目档按 workspaceKey 找组，全局档只要名字。
@@ -1218,6 +1253,7 @@ export function App({
           pluginStoreOpenVersion={pluginStoreOpenVersion}
           openAutomationId={openAutomationId}
           openAutomationTab={openAutomationTab}
+          triggerHistoryEntryId={triggerHistoryEntryId}
           openWorkflow={openWorkflow}
           onOpenWorkflowConsumed={handleOpenWorkflowConsumed}
           onOpenSavedWorkflowInHub={handleOpenSavedWorkflowInHub}
@@ -1225,7 +1261,6 @@ export function App({
           onOpenAutomationConsumed={handleOpenAutomationConsumed}
           handleOpenAutomations={handleOpenAutomations}
           handleOpenPluginStore={handleOpenPluginStoreForScope}
-          handleOpenOpsPanel={handleOpenOpsPanel}
           handleOpenProjectEnvVars={handleOpenProjectEnvVars}
           handleOpenMessageFlowBoard={handleOpenMessageFlowBoard}
           onConnectRemote={onConnectRemote}

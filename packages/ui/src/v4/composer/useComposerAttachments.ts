@@ -15,6 +15,7 @@ import {
   createClipboardTextAttachmentFilenameForDate,
   createClipboardTextPathComposerAttachment,
   formatAttachmentSize,
+  isImageChatComposerAttachment,
   revokeChatComposerAttachment,
   serializeChatComposerAttachment,
   shouldCreateClipboardTextAttachment,
@@ -206,7 +207,7 @@ export function useComposerAttachments(
     listenAddToChatEvents = true,
   } = options;
   const platform = usePlatform();
-  const { promptAttachmentTransferService } = useServices();
+  const { promptAttachmentTransferService, fileService } = useServices();
   const { intl } = useStepvokeIntl();
   const scopeKey = buildScopeKey(workspacePath, workspaceIdentity, scopeId);
   exposeComposerAttachmentScopeKeyForE2E(scopeKey);
@@ -531,6 +532,35 @@ export function useComposerAttachments(
     updateItem,
     workspaceIdentity,
   ]);
+
+  /**
+   * 桌面文件选择器添加的图片附件只有 localPath（无 File/objectUrl），chip 缺预览会退化成
+   * 图标占位，看起来像「图片显示不出来」。这里按需读取 data URL 预览；粘贴/拖拽附件自带
+   * objectUrl 不走这条链。读取失败（超过 readMediaPreview 上限/文件不可读）保持缺席，
+   * 不阻断发送主链路。
+   */
+  const previewFetchAttemptedIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    for (const item of attachments) {
+      if (!item.localPath || item.file || item.objectUrl || item.previewDataUrl) continue;
+      if (!isImageChatComposerAttachment(item)) continue;
+      if (previewFetchAttemptedIdsRef.current.has(item.id)) continue;
+      previewFetchAttemptedIdsRef.current.add(item.id);
+      const { id, localPath } = item;
+      void fileService
+        .readMediaPreview({ path: localPath })
+        .then((preview) => {
+          // 附件可能在读取期间被移除；updateItem 按 id 映射，缺席时为 no-op。
+          updateItem(scopeKey, id, (current) => ({
+            ...current,
+            previewDataUrl: `data:${preview.mediaType};base64,${preview.dataBase64}`,
+          }));
+        })
+        .catch(() => {
+          // 预览失败是纯展示层降级；chip 保持图标占位即可。
+        });
+    }
+  }, [attachments, fileService, scopeKey, updateItem]);
 
   /**
    * 换代作废：撤掉 in-flight 上传与远端暂存，把附件降回 waitingSession 等新会话。

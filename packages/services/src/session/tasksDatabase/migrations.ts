@@ -11,6 +11,10 @@ import {
   renameBrandGroupPrefixesV2,
 } from "#src/task-groups/migration-v14.js";
 import {
+  scopeWorkerGroupIdsByProject,
+  WORKER_GROUP_PROJECT_SCOPE_CHECKSUM_INPUT,
+} from "#src/task-groups/migration-v17.js";
+import {
   BRAND_GROUP_PREFIX_RENAME_CHECKSUM_INPUT,
   renameBrandGroupPrefixes,
 } from "#src/task-groups/migration-v11.js";
@@ -243,6 +247,16 @@ const definitions = [
         "CREATE INDEX IF NOT EXISTS idx_tasks_worktree ON tasks(worktree_root) WHERE worktree_root IS NOT NULL",
       );
     },
+  },
+  {
+    // worker 会话组织组 id 补项目维度（2026-12-23，specs/project-templates.md §9 导出目验）：
+    // 旧形状 stepvoke-worker-<workerId> 无项目维度，模板「完整复制项目」原样带过 worker id，
+    // 新项目物化时撞源项目同 id 组被守卫静默跳过。改写 stepvoke-worker-<projectId>-<workerId>
+    // （mainAgent/partner 组既有模式）；worker 本体 id 不变，模板脚本 wkr-id 寻址不受影响。
+    id: "0017_worker_group_project_scope",
+    touchedTables: ["task_groups", "task_group_members", "task_group_view_node_orders"],
+    checksumInput: [WORKER_GROUP_PROJECT_SCOPE_CHECKSUM_INPUT],
+    apply: scopeWorkerGroupIdsByProject,
   },
 ] as const;
 

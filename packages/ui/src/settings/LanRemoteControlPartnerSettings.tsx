@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AGENT_RECONCILE_DEFAULT_CRON,
   isWorkerGroupId,
@@ -220,6 +220,14 @@ export function ProjectAccessPicker({
  * 添加成员走弹窗一次设置名字 + 可访问项目（2026-12-12 用户裁决）；配置既有成员走「可访问项目」弹窗。
  */
 /**
+ * 固定间隔分钟合法域（与 agentReconcileScheduleSchema 同域：下限 1 分钟〔2026-12-21 放开
+ * 原 15 下限，测试期需要分钟级间隔；无 diff 到点静默跳过，短周期空转零成本〕~ 上限 10080
+ * 分钟 = 7 天）；越界值失焦时回退已提交值并以 toast 告知，不落盘。
+ */
+const RECONCILE_INTERVAL_MIN_MINUTES = 1;
+const RECONCILE_INTERVAL_MAX_MINUTES = 10_080;
+
+/**
  * 对账周期控件（specs/partner-agents.md §7）：模式选择（默认 cron / 自定义 cron /
  * 固定间隔 / 仅手动）+ 对应值输入。缺席 = 默认每日 04:00（AGENT_RECONCILE_DEFAULT_CRON）。
  */
@@ -232,8 +240,73 @@ export function ReconcileScheduleControl({
 }) {
   const { intl } = useStepvokeIntl();
   const mode = value?.mode ?? "cron";
-  const cronDraft = value?.cron ?? "";
-  const intervalDraft = value?.intervalMinutes !== undefined ? String(value.intervalMinutes) : "";
+  const committedCron = value?.cron ?? "";
+  const committedInterval =
+    value?.intervalMinutes !== undefined ? String(value.intervalMinutes) : "";
+  const cronRef = useRef<HTMLInputElement>(null);
+  const intervalRef = useRef<HTMLInputElement>(null);
+  // **非受控输入**（2026-12-21 用户裁决「失去焦点时才保存」，终版形态）。演进三步：
+  // ①初版受控值 + 逐键提交——有效性门丢弃越界中间态（打了不动）、逐键落盘往返回灌吞键，
+  //   且逐键触发订阅重播种；②受控草稿态——草稿回灌若挂上失焦引发的 state 变化，会在 IPC
+  //   往返完成前用旧已提交值冲掉草稿（「失焦瞬间变回原值」）；③**真机截图实锤终局**：存在
+  //   onChange 不触发的输入路径（输入法组字期间 React 抑制 onChange），草稿停旧值，任何一次
+  //   父级重渲染都用旧受控值覆盖输入框 DOM——用户输入 "2" 未失焦即弹回 "24"。受控路线在此
+  //   类输入下结构性不可修，改 **uncontrolled**：DOM 即编辑期唯一事实源，重渲染永不触碰；
+  //   已提交值变化只在**未聚焦**时同步 DOM（聚焦中绝不打断输入）；失焦/回车提交 DOM 真值
+  //   （`event.currentTarget.value`），组字中的回车是确认组字不是提交（isComposing 守卫）。
+  useEffect(() => {
+    const el = cronRef.current;
+    if (el && document.activeElement !== el && el.value !== committedCron) {
+      el.value = committedCron;
+    }
+  }, [committedCron]);
+  useEffect(() => {
+    const el = intervalRef.current;
+    if (el && document.activeElement !== el && el.value !== committedInterval) {
+      el.value = committedInterval;
+    }
+  }, [committedInterval]);
+
+  const commitCron = (domValue: string) => {
+    const next = domValue.trim();
+    const el = cronRef.current;
+    if (next.length > 0 && next !== committedCron) {
+      onChange({ mode: "cron", cron: next });
+    } else if (el && el.value !== committedCron) {
+      // 值未变化（含清空/非法回退）：直接把 DOM 归一回已提交值，不落盘。
+      el.value = committedCron;
+    }
+  };
+  const commitInterval = (domValue: string) => {
+    const parsed = Number(domValue.trim());
+    const el = intervalRef.current;
+    const valid =
+      domValue.trim() !== "" &&
+      Number.isInteger(parsed) &&
+      parsed >= RECONCILE_INTERVAL_MIN_MINUTES &&
+      parsed <= RECONCILE_INTERVAL_MAX_MINUTES;
+    if (valid) {
+      if (parsed !== value?.intervalMinutes) {
+        onChange({ mode: "interval", intervalMinutes: parsed });
+      }
+      if (el && el.value !== String(parsed)) {
+        el.value = String(parsed); // 归一显示（如前导 0）
+      }
+    } else {
+      if (el && el.value !== committedInterval) {
+        el.value = committedInterval; // 越界/清空：回退已提交值，不落盘
+        // 静默回退曾让「输 2 被弹回 24」被误判为输入 bug 四轮排查（2026-12-21 实锤）——
+        // 回退必须可见。
+        toast(
+          intl.formatMessage(
+            { id: "settings.lanRemoteControl.persons.reconcile.intervalInvalid" },
+            { min: RECONCILE_INTERVAL_MIN_MINUTES, max: RECONCILE_INTERVAL_MAX_MINUTES },
+          ),
+          { durationMs: 4000, position: "top-center", variant: "warning" },
+        );
+      }
+    }
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
       <select
@@ -263,14 +336,14 @@ export function ReconcileScheduleControl({
       </select>
       {mode === "cron" ? (
         <Input
-          value={cronDraft}
+          ref={cronRef}
+          defaultValue={committedCron}
           placeholder={AGENT_RECONCILE_DEFAULT_CRON}
-          onChange={(event) => {
-            const next = event.target.value.trim();
-            if (next.length === 0) {
-              onChange({ mode: "cron", cron: AGENT_RECONCILE_DEFAULT_CRON });
-            } else {
-              onChange({ mode: "cron", cron: next });
+          onBlur={(event) => commitCron(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            // 组字中的 Enter 是「确认组字」不是提交（IME isComposing 守卫）。
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              commitCron(event.currentTarget.value);
             }
           }}
           className="w-40 text-ui-sm"
@@ -278,13 +351,14 @@ export function ReconcileScheduleControl({
       ) : null}
       {mode === "interval" ? (
         <Input
-          value={intervalDraft}
+          ref={intervalRef}
+          defaultValue={committedInterval}
           inputMode="numeric"
           placeholder="1440"
-          onChange={(event) => {
-            const parsed = Number(event.target.value.trim());
-            if (Number.isInteger(parsed) && parsed >= 15 && parsed <= 10080) {
-              onChange({ mode: "interval", intervalMinutes: parsed });
+          onBlur={(event) => commitInterval(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              commitInterval(event.currentTarget.value);
             }
           }}
           className="w-24 text-ui-sm"

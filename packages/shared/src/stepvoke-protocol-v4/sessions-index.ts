@@ -49,8 +49,9 @@ export const sessionPartnerIdentitySchema = z
   .strict();
 export type SessionPartnerIdentity = z.infer<typeof sessionPartnerIdentitySchema>;
 
-// 会话创建来源（P2.5，2026-11-16）：内部处理机制，UI 不消费。kind 取值与
-// StepvokeSessionCreationOrigin 一致；ref = 来源会话 id / automationId / offPeakTaskId。
+// 会话创建来源（P2.5，2026-11-16）：内部处理机制；2026-12-21 起触发记录整页只读消费
+// （docs/trigger-system.md「触发记录整页视图」，kind:"trigger" + ref 按 id 过滤历史会话）。
+// kind 取值与 StepvokeSessionCreationOrigin 一致；ref = 来源会话 id / automationId / offPeakTaskId。
 export const sessionCreationOriginSchema = z
   .object({
     kind: z.enum(["user", "agent", "trigger", "system"]),

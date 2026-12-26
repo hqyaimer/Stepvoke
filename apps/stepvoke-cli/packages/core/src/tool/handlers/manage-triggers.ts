@@ -672,6 +672,10 @@ function formatManageTriggersModelContent(output: unknown): string {
 export const manageTriggersToolEntry: ToolEntry = {
   capability: "Manage the project trigger registry (create/update triggers, groups, login profiles)",
   metadata: {
+    // 按需加载打标（specs/concise-prompt-mode.md §5.2）：触发器模块工具，schema 较大且
+    // 非每轮必需——defer 后经 ToolSearch 搜索加载；searchHint 带模块关键词便于整组命中。
+    shouldDefer: true,
+    searchHint: "triggers module: create, schedule, debug, and repair event triggers",
     name: MANAGE_TRIGGERS_TOOL_NAME,
     description: [
       "Manage this project's trigger registry — scheduled checks (cron/interval), local webhooks, and script triggers that wake agents with events. Any agent (main or worker) can create triggers; ownership always follows the creator and is derived by the system from the calling session (a worker session owns the trigger with its wkr-id; a main session owns it as master) — you cannot create a trigger or group for another agent, and an ownerAgentId input is ignored. A trigger's events are delivered into ONE dedicated session keyed by the trigger (or its group). Boundary: only create and manage triggers that are yours or that you were explicitly instructed to handle — never touch or report on unrelated triggers.",

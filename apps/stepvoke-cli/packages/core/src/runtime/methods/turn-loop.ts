@@ -183,6 +183,17 @@ export async function runRegularTurnLoop(
       reason: prepared.reason,
       catalogSize: prepared.toolSearch.catalog.length,
       schemaCount: prepared.request.tools.length,
+      // 工具面 payload 实测（specs/concise-prompt-mode.md §5.3）：最终发出工具集的字符量
+      // 观测——所有压缩估值以此为准（真机 41.6K 冷预填充观测的拆解收敛）。debug 级，
+      // 只在主循环请求打（compact/目标校验/Memory 的辅助请求不经过这里）。
+      payloadChars: prepared.request.tools.reduce(
+        (sum, tool) =>
+          sum +
+          tool.name.length +
+          (tool.description?.length ?? 0) +
+          JSON.stringify(tool.inputSchema).length,
+        0,
+      ),
     });
     // 能力标签取本次主循环请求的生效模式，在模型调用前打，本次请求就带上。请求准备环节本身不写状态，
     // 所以在调用方打；compact、目标校验、Memory 的请求准备不经过这里。

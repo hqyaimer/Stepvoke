@@ -12,6 +12,9 @@ import type { PluginConfig, PluginOptionValues } from "../plugins/index.js";
 export const ConfigKey = {
   ModelStreamIdleTimeout: "modelStream.idleTimeoutMs",
 
+  // Prompt injection（specs/concise-prompt-mode.md）：standard（缺省）= 完整注入集。
+  PromptInjectionMode: "promptInjection.mode",
+
   // Permission
   PermissionMode: "permission.mode",
   PermissionAllowedTools: "permission.allowedTools",
@@ -87,7 +90,9 @@ export type ConfigKey = (typeof ConfigKey)[keyof typeof ConfigKey];
 
 export type ConfigValue<K extends ConfigKey> = K extends "modelStream.idleTimeoutMs"
   ? number
-  : K extends "permission.mode"
+  : K extends "promptInjection.mode"
+    ? PromptInjectionMode
+    : K extends "permission.mode"
     ? CollaborationMode
     : K extends "permission.allowedTools" | "permission.disallowedTools"
       ? string[]
@@ -199,8 +204,14 @@ export interface SkillCommandOverride {
 // Runtime Config
 // ============================================================
 
+export type PromptInjectionMode = "standard" | "concise";
+
 export interface RuntimeConfig {
   modelStream: ModelStreamConfig;
+  /** 精简提示词注入模式（specs/concise-prompt-mode.md）；缺省 standard（进程级快照）。 */
+  promptInjection: {
+    mode: PromptInjectionMode;
+  };
   permission: {
     mode: CollaborationMode;
     allowedTools: string[];
@@ -259,6 +270,7 @@ export interface RuntimeConfig {
 
 export interface RuntimeConfigPatch {
   modelStream?: Partial<ModelStreamConfig>;
+  promptInjection?: Partial<RuntimeConfig["promptInjection"]>;
   permission?: Partial<RuntimeConfig["permission"]>;
   storage?: Partial<RuntimeConfig["storage"]>;
   network?: Partial<RuntimeConfig["network"]>;
@@ -290,6 +302,9 @@ export interface ModelStreamConfig {
 export const DefaultRuntimeConfig: RuntimeConfig = {
   modelStream: {
     idleTimeoutMs: DEFAULT_MODEL_STREAM_IDLE_TIMEOUT_MS,
+  },
+  promptInjection: {
+    mode: "standard",
   },
   permission: {
     mode: "build",

@@ -5,3 +5,7 @@ export {
   scopeProjectServiceForMemberAccess,
   scopeTaskGroupServiceForMemberAccess,
 } from "./scoping.js";
+export {
+  LAN_MEMBER_VISIBLE_AGENT_MASTER,
+  resolveMemberVisibleAgentGroupIds,
+} from "./visible-agents.js";

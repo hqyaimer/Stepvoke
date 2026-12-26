@@ -1,9 +1,11 @@
 /* 对账 scheduled 订阅播种与唤醒正文渲染（2026-12-13，specs/partner-agents.md §7）。
    对账轮 = 触发器引擎 system 型 + schedule 条目（scheduled 系统订阅，ops-panel 订阅
-   同款机制 + 2026-12-13 增补的 schedule 维度）：本模块按 AppSettings 现状把每个合伙制
-   项目的对账条目播种进项目触发器注册表（幂等——字段比对不一致自动重播种，周期改动
-   即时生效）；到点投递正文由 buildReconcileWakeupPrompt 渲染（无 diff 返回 undefined
-   静默跳过）。水位推进归 master 消费后 ManageAgentFiles mark_reconciled（§7 步骤 4）。 */
+   同款机制 + 2026-12-13 增补的 schedule 维度）：本模块按 AppSettings 现状维护每个项目
+   的对账条目（2026-12-26 用户裁决「没设置多用户的项目不该有该触发器」——播种真门控：
+   合伙制项目确保在册〔幂等——字段比对不一致自动重播种，周期改动即时生效〕，非合伙制
+   项目确保条目移除〔平台侧 removeSystemSubscription〕）；到点投递正文由
+   buildReconcileWakeupPrompt 渲染（无 diff 返回 undefined 静默跳过）。水位推进归
+   master 消费后 ManageAgentFiles mark_reconciled（§7 步骤 4）。 */
 import {
   AGENT_RECONCILE_DEFAULT_CRON,
   AGENT_RECONCILE_TRIGGER_ID,
@@ -34,6 +36,11 @@ export interface AgentReconcileSchedulerDeps {
       readme: string;
     };
   }): Promise<TriggerEntry>;
+  /**
+   * 引擎 system 订阅移除端口（幂等；triggerEngineService.removeSystemSubscription）。
+   * 非合伙制项目确保条目不存在（2026-12-26 门控裁决；system 条目正常途径删不掉）。
+   */
+  removeSystemSubscription(params: { workspacePath: string; triggerId: string }): Promise<void>;
   /**
    * 登记表启用回填（specs/partner-agents.md §6）：播种到合伙制项目时顺带一次存量扫描
    * 登记（幂等自愈语义）；缺席 = 不回填（测试形态）。仅合伙制项目调用（单 master 项目
@@ -68,11 +75,13 @@ function isWorkspaceUnderPath(workspacePath: string, rootPath: string): boolean 
 }
 
 /**
- * 全量对账订阅对账（幂等，可重复调用）：每个合伙制项目（≥1 个启用成员白名单命中——
- * 2026-12-13 二轮裁决后分管 = 成员天然身份，合伙制判定改按项目白名单）确保对账条目按
- * 当前周期在册；非合伙制项目/「仅手动」播种为无 schedule 条目（在册不调度——保留 /sync
- * 手动语义与触发器文件夹可见性，同时零唤醒零成本）。启动后调一次；成员/白名单/周期
- * 设置变更后由宿主（onDidUpdate 桥）再调。
+ * 全量对账订阅维护（幂等，可重复调用）：合伙制项目（≥1 个启用成员白名单命中——
+ * 2026-12-13 二轮裁决后分管 = 成员天然身份，合伙制判定按项目白名单）确保对账条目按
+ * 当前周期在册；「仅手动」播种为无 schedule 条目（在册不调度——保留 /sync 手动语义
+ * 与触发器文件夹可见性，同时零唤醒零成本）；**非合伙制项目确保条目移除**（2026-12-26
+ * 用户裁决「没设置多用户的项目不该有该触发器」，取代旧「在册不调度」设计——不可读的
+ * 无 schedule 条目只造成触发器文件夹噪音）。启动后调一次；成员/白名单/周期设置变更后
+ * 由宿主（onDidUpdate 桥）再调。
  */
 export async function syncAgentReconcileSubscriptions(deps: AgentReconcileSchedulerDeps): Promise<void> {
   const settings = await deps.getSettings();
@@ -89,15 +98,18 @@ export async function syncAgentReconcileSubscriptions(deps: AgentReconcileSchedu
         enabledPersonIds.has(personId) &&
         paths.some((path) => isWorkspaceUnderPath(workspace.workspacePath, path)),
     );
-    const scheduleSetting = isPartnership
-      ? settings.agentReconcileSchedules?.[workspace.workspacePath]
-      : undefined;
-    const schedule = scheduleSetting === undefined && isPartnership
-      ? { kind: "cron" as const, schedule: AGENT_RECONCILE_DEFAULT_CRON }
-      : scheduleSetting === undefined
-        ? undefined
-        : scheduleFromSetting(scheduleSetting);
     try {
+      if (!isPartnership) {
+        await deps.removeSystemSubscription({
+          workspacePath: workspace.workspacePath,
+          triggerId: AGENT_RECONCILE_TRIGGER_ID,
+        });
+        continue;
+      }
+      const scheduleSetting = settings.agentReconcileSchedules?.[workspace.workspacePath];
+      const schedule = scheduleSetting === undefined
+        ? { kind: "cron" as const, schedule: AGENT_RECONCILE_DEFAULT_CRON }
+        : scheduleFromSetting(scheduleSetting);
       await deps.ensureSystemSubscription({
         workspacePath: workspace.workspacePath,
         subscription: {
@@ -108,7 +120,7 @@ export async function syncAgentReconcileSubscriptions(deps: AgentReconcileSchedu
           readme: AGENT_RECONCILE_TRIGGER_README,
         },
       });
-      if (isPartnership && deps.backfillWorkspace) {
+      if (deps.backfillWorkspace) {
         // 启用回填（§6）：合伙制项目播种时顺带一次存量登记扫描（幂等——已登记路径
         // 跳过）；fire-and-forget，失败不阻断订阅播种（下一轮对账自愈兜底）。
         void deps
@@ -164,7 +176,7 @@ export function buildReconcileWakeupPrompt(params: {
   }
 
   return [
-    "# Reconciliation pass (对账轮)",
+    "# Scheduled progress inspection (多用户进度巡检)",
     "",
     `The scheduled reconciliation for this project fired (watermark was ${new Date(report.watermarkMs).toISOString()}). Follow the fixed routine — this list is a VIEW for closing your blind spots, NOT a task list: read it to spot cross-domain conflicts, rule violations, and integration risks; never micro-manage another node's domain because of what you see here.`,
     "",

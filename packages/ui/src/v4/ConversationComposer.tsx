@@ -2134,18 +2134,19 @@ function ConversationComposerImpl({
   }, [composerAttachments]);
   const composerMediaPreviewItems = useMemo(
     () =>
-      composerAttachments.flatMap((attachment) =>
-        attachment.objectUrl && isMediaChatComposerAttachment(attachment)
+      composerAttachments.flatMap((attachment) => {
+        const previewUrl = attachment.objectUrl ?? attachment.previewDataUrl;
+        return previewUrl && isMediaChatComposerAttachment(attachment)
           ? [
               {
                 alt: attachment.filename,
                 filename: attachment.filename,
                 mediaType: attachment.mimeType,
-                src: attachment.objectUrl,
+                src: previewUrl,
               },
             ]
-          : [],
-      ),
+          : [];
+      }),
     [composerAttachments],
   );
   const topContentNode = useMemo(() => {
@@ -2172,13 +2173,16 @@ function ConversationComposerImpl({
               const isMediaAttachment = isMediaChatComposerAttachment(attachment);
               const isVideoAttachment = isVideoChatComposerAttachment(attachment);
               const isPdfAttachment = isPdfChatComposerAttachment(attachment);
-              const mediaType = attachment.objectUrl
+              // localPath 附件（桌面文件选择器）没有 objectUrl，靠异步拉取的 previewDataUrl
+              // 出缩略图；两者都缺席时才把图片降级成普通文件图标展示。
+              const attachmentPreviewUrl = attachment.objectUrl ?? attachment.previewDataUrl;
+              const mediaType = attachmentPreviewUrl
                 ? attachment.mimeType
                 : attachment.mimeType.startsWith("image/")
                   ? "application/octet-stream"
                   : attachment.mimeType;
               const canPreviewImageAttachment =
-                Boolean(attachment.objectUrl) && isImageChatComposerAttachment(attachment);
+                Boolean(attachmentPreviewUrl) && isImageChatComposerAttachment(attachment);
               const canPreviewVideoAttachment = Boolean(attachment.objectUrl) && isVideoAttachment;
               const canPreviewPdfAttachment = Boolean(attachment.objectUrl) && isPdfAttachment;
               const fileDisplayDescriptor = resolveFileDisplayDescriptor(
@@ -2242,7 +2246,7 @@ function ConversationComposerImpl({
                         }
                       : {}),
                     mediaType,
-                    url: attachment.objectUrl ?? "",
+                    url: attachmentPreviewUrl ?? "",
                   }}
                   onRemove={() => attachmentsApi.removeAttachment(attachment.id)}
                   // 附件支持非图片格式，PDF 走独立 PdfViewer，
@@ -2253,7 +2257,7 @@ function ConversationComposerImpl({
                     canPreviewImageAttachment || canPreviewVideoAttachment
                       ? () => {
                           const previewIndex = composerMediaPreviewItems.findIndex(
-                            (item) => item.src === attachment.objectUrl,
+                            (item) => item.src === attachmentPreviewUrl,
                           );
                           if (previewIndex < 0) return;
                           setAttachmentPreviewIndex(previewIndex);

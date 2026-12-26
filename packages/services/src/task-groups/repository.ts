@@ -238,7 +238,7 @@ export class TaskGroupRepository {
     return this.transaction(() => {
       if (!WORKER_ID_PATTERN.test(input.workerId) || input.workerId.length > 64)
         throw new Error("task-group.worker-id-invalid");
-      const id = workerGroupId(input.workerId);
+      const id = workerGroupId(input.projectId, input.workerId);
       const existing = this.read().groups.find((group) => group.id === id);
       const title = input.title?.trim();
       if (existing) {

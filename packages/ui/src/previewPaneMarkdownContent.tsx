@@ -55,6 +55,9 @@ export function MarkdownPreviewContent({
         <MessageResponse
           className="min-w-0 break-words"
           workspacePath={workspacePath}
+          // md 文件预览：相对图片/链接按 md 所在目录解析（CommonMark 语义），
+          // 只传 workspacePath 会让子目录文档的同目录图片全部解析到 workspace 根。
+          sourceFilePath={sourcePath}
           theme={theme}
           codePreviewSettings={codePreviewSettings}
           onOpenExternalUrl={onOpenBrowserUrl}

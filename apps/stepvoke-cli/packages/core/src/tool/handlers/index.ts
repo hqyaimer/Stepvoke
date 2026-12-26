@@ -47,12 +47,9 @@ import { manageTriggersToolEntry } from "./manage-triggers.js";
 // 档触发器会话的话题聚类工具——includeRouteEvents 门（引擎端口在场）+ 轮级工具面收窄
 // （非 dispatcher 会话轮次由 buildTurnDisallowedTools 隐藏，见 turn-tool-visibility.ts）。
 import { routeEventsToolEntry } from "./route-events.js";
-// 需求/审批/反馈面板（2026-11-24 MVP）：同名双变体（master 7 动作 / worker 3 动作），
-// 按 opsPanelVariant 二选一（contactAgent 变体门同款）。
-import {
-  manageOpsPanelToolEntry,
-  workerManageOpsPanelToolEntry,
-} from "./manage-ops-panel.js";
+// 项目进度账本（ops-panel 通道；2026-12-26 运营面板退役后仅存进度族，master 变体）：
+// worker 变体（提反馈）已随面板退役——worker 的上行通道收敛为 ContactAgent 既有契约。
+import { manageOpsPanelToolEntry } from "./manage-ops-panel.js";
 // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：项目级配置（密钥/URL/开关）
 // 的唯一工具面；任意智能体可用（manage-triggers 同门），端口缺席时 handler 诚实报错。
 import { manageProjectEnvToolEntry } from "./manage-project-env.js";
@@ -170,10 +167,9 @@ export const builtInTools: ToolEntry[] = [
   // 分发器路由标记（2026-11-25 分发器裁决）：includeRouteEvents 门（triggerRuntimePort
   // 在场 = desktop 有引擎）；越权调用（非分发器会话）由引擎 routeEvents 机制层拒绝。
   routeEventsToolEntry,
-  // 需求/审批/反馈面板（2026-11-24 MVP）：master/worker 同名双变体，opsPanelVariant
-  // 二选一（见下方注册门）；端口缺席时 handler 诚实报错（ManageTriggers 同款）。
+  // 项目进度账本（ops-panel 通道；2026-12-26 面板退役后仅存进度族）：任意智能体可
+  // 注册，worker 的写入被 host 服务层 assert master 拒绝（与触发器同门形态）。
   manageOpsPanelToolEntry,
-  workerManageOpsPanelToolEntry,
   // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：任意智能体可用
   // （manage-triggers 同门：不设 includeAgent、不进子 runtime 强制禁用名单）。
   manageProjectEnvToolEntry,
@@ -258,12 +254,6 @@ interface RegisterBuiltInToolsOptions {
    * 变体；worker = 无必答参数的 notification-only 变体（同名工具）。缺席按 master 处理。
    */
   agentContactVariant?: "master" | "worker";
-  /**
-   * ManageOpsPanel 变体选择（2026-11-24 MVP）：master = 7 动作完整变体（读全部/起草/
-   * 处置/分诊/确认执行）；worker = 3 动作受限变体（只读自己提交的 + 提反馈，过滤在
-   * host 服务层）。缺席按 master 处理。判据与 agentContactVariant 同源（workerIdentity）。
-   */
-  opsPanelVariant?: "master" | "worker";
   /**
    * WaitReply 门（2026-11-23 C1 裁决）：master 会话专属——worker 不允许要求必答后，
    * worker 名下无可等待的在途请求。与 includeAgentContact 同为端口在场，附加 workerIdentity
@@ -377,15 +367,6 @@ export function registerBuiltInTools(
       continue;
     }
     if (entry === workerContactAgentToolEntry && options.agentContactVariant !== "worker") {
-      continue;
-    }
-    // 需求/审批/反馈面板（2026-11-24 MVP）：同名双变体按会话身份二选一——master 会话
-    // 注册 7 动作变体；worker 会话注册 3 动作受限变体（权限矩阵的可见面）。两个条目
-    // 对象引用不同、metadata.name 相同，按引用区分（contactAgent 变体门同款）。
-    if (entry === manageOpsPanelToolEntry && options.opsPanelVariant === "worker") {
-      continue;
-    }
-    if (entry === workerManageOpsPanelToolEntry && options.opsPanelVariant !== "worker") {
       continue;
     }
     // C1 裁决（2026-11-23）：WaitReply 收敛为 master 专属——worker 不允许要求必答

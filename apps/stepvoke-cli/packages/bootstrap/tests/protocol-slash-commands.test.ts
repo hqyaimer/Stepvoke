@@ -198,6 +198,40 @@ describe("protocol slash command surface", () => {
       await rm(tempRoot, { force: true, recursive: true });
     }
   });
+
+  // 智能导出（2026-12-22，specs/project-templates.md §9.2）：命令展开含排除清单与
+  // 「报告不带明文密钥」纪律；排除清单是静态文本，防漂移靠本用例钉住关键条目。
+  it("expands builtin /project-export with the trim-and-package contract", () => {
+    const workspace = join(tmpdir(), "stepvoke-project-export-workspace");
+    const prompt = resolveStepvokeBuiltinPromptCommand("/project-export", {
+      workingDirectory: workspace,
+    });
+
+    expect(prompt).toContain("built-in /project-export command");
+    expect(prompt).toContain("staging");
+    // 排除清单关键条目（specs §9.1 + 导出特有 node_modules；2026-12-23 补引擎运行时 state/）。
+    expect(prompt).toContain("`.git/`");
+    expect(prompt).toContain("`node_modules/`");
+    expect(prompt).toContain("`.stepvoke/worktrees/`");
+    expect(prompt).toContain("`.stepvoke/triggers/*/log/`");
+    expect(prompt).toContain("`.stepvoke/triggers/state/`");
+    expect(prompt).toContain("`envKeys`");
+    // 裁决纪律：报告不含明文值 / 只裁明确敏感信息 / zip 先出建议后给 / 原项目不动。
+    expect(prompt).toContain("NEVER quote raw secret values");
+    expect(prompt).toContain("do not guess the user's intent");
+    expect(prompt).toContain("Zip first, advise later");
+    expect(prompt).toContain("must remain untouched");
+    // zip 工具指引（2026-12-23 真机修正）：bsdtar zip 模式写系统码页文件名无 UTF-8 标志，
+    // 换机器中文文件名乱码——钉住 Compress-Archive 指引与 bsdtar 禁用措辞。
+    expect(prompt).toContain("Compress-Archive");
+    expect(prompt).toContain("Do NOT use `tar -a -c -f`");
+    // 清单生成走 ManageProjectEnv 且值全剥；必带 description 简介（2026-12-24 真机补：
+    // 首版命令漏简介，master 导出模板卡无简介行）。
+    expect(prompt).toContain("ManageProjectEnv");
+    expect(prompt).toContain("NEVER values");
+    expect(prompt).toContain("description: a 1-2 sentence introduction");
+    expect(resolveStepvokeBuiltinPromptCommand("please /project-export")).toBe(undefined);
+  });
 });
 
 async function writeCommand(

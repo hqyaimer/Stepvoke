@@ -184,7 +184,7 @@ import {
   handleDesktopWindowCloseRequest,
 } from "./desktopWindowLifecycle.js";
 import { migrateBrandElectronUserData } from "./brandDataMigration.js";
-import { resolveStepvokeBuiltinProviderConfigFilePath } from "./desktopProviderConfig.js";
+import { resolveBuiltinTemplatesRoot, resolveStepvokeBuiltinProviderConfigFilePath } from "./desktopProviderConfig.js";
 import {
   getCredentialsDir,
   isDockerDaemonAvailable,
@@ -2203,6 +2203,7 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
           ...initMessage,
           browserBackendIdentity: browserGuestManager.getBackendIdentity(win.id),
           stepvokeBuiltinProviderConfigFilePath: resolveStepvokeBuiltinProviderConfigFilePath(),
+          builtinTemplatesRoot: resolveBuiltinTemplatesRoot(),
         },
         {
           hostProcessLocalEnv,

@@ -17,6 +17,9 @@ import type {
   RemoteProjectHost,
   ProjectDevice,
 } from "@/project-sidebar/contract.js";
+import type { InstalledProjectTemplate } from "@stepvoke/shared";
+import { useOptionalBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
+import { ProjectTemplatePicker } from "@/project-sidebar/ProjectTemplatePicker.js";
 import {
   Dialog,
   DialogContent,
@@ -135,6 +138,7 @@ export function ProjectEditor({
 }) {
   const { intl } = useStepvokeIntl();
   const sidebar = useOptionalProjectDirectory();
+  const baseServices = useOptionalBaseWorkspaceServices();
   const platform = useOptionalPlatform();
   const [selectedDeviceId, setSelectedDeviceId] = useState(defaultDeviceId ?? "local");
   const hostId =
@@ -157,6 +161,8 @@ export function ProjectEditor({
   );
   const [existing, setExisting] = useState(false);
   const [legacyDeviceId, setLegacyDeviceId] = useState<string | null>(null);
+  // 项目模板（0.0.8 批 3，specs/project-templates.md）：仅新建本地项目可选；null = 空白。
+  const [templateId, setTemplateId] = useState<string | null>(null);
   const existingButton = useRef<HTMLButtonElement>(null);
   const [browsing, setBrowsing] = useState(false);
   const directory = useProjectDirectoryServices(service, hostId);
@@ -351,6 +357,19 @@ export function ProjectEditor({
       }
       await onBeforeSave?.(hostId ?? "local");
       if (!canCommit()) return;
+      // 模板实例化（0.0.8 批 3，specs/project-templates.md）：仅新建本地项目 + 选了模板
+      // 时，在 saveProject 前把模板内容写进目标目录（saveProject 校验目录存在——先有
+      // 内容再注册）。env 声明在注册后写入（需要项目归属映射）。失败中断创建并报错。
+      const templateService = baseServices?.projectTemplatesService;
+      const targetRoot = roots[0] ?? "";
+      let instantiatedManifest: InstalledProjectTemplate["manifest"] | null = null;
+      if (!project && !remote && templateId && templateService && targetRoot) {
+        instantiatedManifest = await templateService.instantiateToDirectory({
+          templateId,
+          targetDir: targetRoot,
+        });
+        if (!canCommit()) return;
+      }
       const saved = await service.saveProject({
         ...(hostId ? { hostId } : {}),
         ...(project ? { id: project.id } : {}),
@@ -360,6 +379,29 @@ export function ProjectEditor({
         roots,
         ...(primary ? { primaryRoot: primary } : {}),
       });
+      // 模板 env 声明 → 值空行（specs §3 第 4 步）：写入失败不中断创建（补写面在环境
+      // 变量表随时可做；模板缺声明时静默跳过）。
+      if (instantiatedManifest && baseServices?.projectEnvService && !remote) {
+        const envService = baseServices.projectEnvService;
+        for (const declaration of instantiatedManifest.envVarDeclarations ?? []) {
+          await envService
+            .setVar({
+              workspacePath: saved.roots[0]?.rootPath ?? targetRoot,
+              key: declaration.key,
+              value: "",
+              ...(declaration.isSecret !== undefined ? { isSecret: declaration.isSecret } : {}),
+              ...(declaration.description ? { description: declaration.description } : {}),
+              enabled: true,
+              updatedBy: "user",
+            })
+            .catch((cause) => {
+              logger.warn("[ProjectEditor] 模板环境变量声明写入失败", {
+                key: declaration.key,
+                error: cause instanceof Error ? cause.message : String(cause),
+              });
+            });
+        }
+      }
       if (!alive.current) return;
       // 远端创建与本机入口登记分两步；登记失败重试必须复用已创建的项目，不能再生成一个 ID。
       if (!project) setCreated(saved);
@@ -491,6 +533,14 @@ export function ProjectEditor({
                     </p>
                   ) : null}
                 </div>
+                {/* 模板选择（0.0.8 批 3）：仅新建本地项目（非编辑/非固定目录/非远程）。 */}
+                {!project && !fixedFolder && !remote ? (
+                  <ProjectTemplatePicker
+                    selectedId={templateId}
+                    onSelect={setTemplateId}
+                    disabled={busy || Boolean(created)}
+                  />
+                ) : null}
                 {devices ? (
                   <div className="grid min-w-0 gap-1.5">
                     <label htmlFor="project-device" className={FIELD_LABEL}>

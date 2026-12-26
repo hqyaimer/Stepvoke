@@ -34,8 +34,12 @@ import {
   setTriggerStatusForEngine,
 } from "./trigger-lifecycle.js";
 import { computeNextFireMs, MAX_TIMER_MS, type ScheduleHandle } from "./trigger-scheduling.js";
-import { ensureSystemSubscriptionEntry } from "./system-subscription.js";
-import { dispatchSystemSubscriptionWakeup, fireSystemScheduledEntry } from "./system-wakeup.js";
+import {
+  ensureSystemSubscriptionEntry,
+  pruneRetiredSystemSubscription,
+  removeSystemSubscriptionEntry,
+} from "./system-subscription.js";
+import { fireSystemScheduledEntry } from "./system-wakeup.js";
 import { LocalWebhookServer, persistWebhookBaseUrlFile } from "./local-webhook-server.js";
 import { TriggerScriptSupervisor, type ScriptWorkspaceSnapshot } from "./script-supervisor.js";
 
@@ -627,6 +631,18 @@ export function createTriggerEngineService(
         state.corrupt ? ", CORRUPT registry" : ""
       })`,
     );
+    // 退役系统订阅修剪（2026-12-26 运营面板退役）：存量 trg-ops-panel 条目一次性移除。
+    // fire-and-forget：挂载不等待；修剪幂等，失败下次挂载/轮询重试。
+    void pruneRetiredSystemSubscription(
+      { resolveState: async () => state, log },
+      { workspacePath },
+    ).catch((error: unknown) => {
+      log(
+        `retired system subscription prune failed for ${workspacePath}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
     return state;
   }
 
@@ -888,6 +904,8 @@ export function createTriggerEngineService(
         events: string[];
         /** 每事件唤醒豁免规则（2026-11-24 通用机制；随配置播种，幂等比对含本字段）。 */
         wakeRules?: Record<string, { exemptRecordedBy: string[] }>;
+        /** 到点投递计划（对账轮，specs/partner-agents.md §7；幂等比对含本字段）。 */
+        schedule?: { kind: "cron"; schedule: string } | { kind: "interval"; intervalMinutes: number };
         readme: string;
       };
     }): Promise<TriggerEntry> {
@@ -903,20 +921,16 @@ export function createTriggerEngineService(
       );
     },
 
-    async dispatchSystemSubscriptionWakeup(params: {
+    async removeSystemSubscription(params: {
       workspacePath: string;
-      workspaceIdentity?: string;
       triggerId: string;
-      prompt: string;
-    }): Promise<{ taskId: string }> {
-      // 实现在 system-wakeup.ts（文件行数上限拆分）：标准触发器会话模型（绑定解析/
-      // 写回/sessions.json 持久化同聚合器投递链），不经聚合器；语义见其头注。
-      return dispatchSystemSubscriptionWakeup(
+    }): Promise<void> {
+      // 平台侧移除（2026-12-26 对账订阅条件化）：非合伙制项目不再保留在册条目——
+      // 与退役修剪共用同一实现（system-subscription.ts removeSystemSubscriptionEntry）。
+      await removeSystemSubscriptionEntry(
         {
-          resolveState: async (workspacePath, workspaceIdentity) =>
-            workspaces.get(workspacePath) ??
-            (await ensureWorkspace(workspacePath, workspaceIdentity)),
-          dispatch: options.dispatch,
+          resolveState: async (workspacePath) =>
+            workspaces.get(workspacePath) ?? (await ensureWorkspace(workspacePath, undefined)),
           log,
         },
         params,

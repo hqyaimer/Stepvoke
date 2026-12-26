@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "ops-starter",
+  "name": "通用运营模板",
+  "description": "线上运营的快速起步模板：自带每日定时采集示例，环境变量补上值即可跑通第一条「采集→整理」链路；适合信息采集、内容运营、反馈汇总类项目的快速起步。",
+  "version": "1.0.0",
+  "builtIn": true,
+  "envVarDeclarations": [
+    {
+      "key": "EXAMPLE_API_KEY",
+      "description": "示例采集触发器使用的 API 密钥（填写后触发器自动拉起）",
+      "isSecret": true
+    }
+  ]
+}

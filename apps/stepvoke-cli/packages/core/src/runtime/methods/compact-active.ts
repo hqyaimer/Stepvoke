@@ -610,15 +610,18 @@ async function compactActiveConversationImpl(
       // compaction 附件顺序：文件恢复 → plan 文件 → plan 提醒 → ToolSearch 公告
       // → agent listing → skill 列表 → 环境 → 模型 → 输出风格。
       // 修复原因：agent listing 排在文件恢复之前，顺序错误。
+      // 精简提示词模式（0.0.8 批 4，specs/concise-prompt-mode.md §2.3）压缩缓解：跳过
+      // ToolSearch/agent listing/skills 公告批（环境/模型/输出风格重述在本模式下本就
+      // 无源可重述——restate 自然 no-op），保留文件恢复与 plan 正确性项——压缩后重建
+      // 范围缩到最小。
+      const conciseMode = this.config.promptInjectionMode === "concise";
       const postCompactReminderEntries = [
         ...fileRestore.entries,
         ...(planFileReferenceEntry ? [planFileReferenceEntry] : []),
         ...(planModeReminderBody
           ? [systemReminderAttachmentEntry("runtime_mode", planModeReminderBody)]
           : []),
-        ...(toolAnnouncement ? [toolAnnouncement] : []),
-        ...(agentListingEntry ? [agentListingEntry] : []),
-        ...(skillsListingEntry ? [skillsListingEntry] : []),
+        ...(conciseMode ? [] : [ ...(toolAnnouncement ? [toolAnnouncement] : []), ...(agentListingEntry ? [agentListingEntry] : []), ...(skillsListingEntry ? [skillsListingEntry] : []) ]),
         ...restateContextAfterCompact(this, activeEntries, preservedEntries),
       ];
 

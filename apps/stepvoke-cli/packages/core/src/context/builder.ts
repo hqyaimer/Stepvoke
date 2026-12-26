@@ -12,6 +12,7 @@ import type {
 } from "./types.js";
 import type { ToolRegistry } from "../tool/registry.js";
 import { estimateTokens } from "./utils.js";
+import { buildConciseSystemContent, resolveConcisePromptRole } from "./concise-sections.js";
 import { buildCliPrefixSection } from "./sections/cli-prefix.js";
 import { buildIdentitySection } from "./sections/identity.js";
 import { buildWorkflowActorIdentitySection } from "./sections/workflow-actor.js";
@@ -106,9 +107,39 @@ export class ContextBuilder {
     const isWorkflowActor = workflowActor !== undefined;
     const midConversationSystem = this.config.midConversationSystem !== false;
 
+    // 第四路径：精简提示词注入模式 v2（0.0.8 批 4 + 同日二轮裁决，specs/concise-prompt-mode.md
+    // §2）。「冷前缀最小 + 按需知识包」——尽可能还原标准模式体验，只优化首字：核心节（身份/
+    // 规则/角色行/功能地图/协议注记）在此push，AGENTS.md 与角色身份文件全文复用下方标准段
+    // 内联（必须遵守的内容，§0 裁决 6），协作契约/skills 列表/desktop 渲染/git snapshot 按
+    // conciseMode 门控排除（前两者落知识包 .stepvoke/docs/prompt/ 按需读）；其余段与标准
+    // 模式共享同一装配尾部。显式 persona / 自定义 prompt / workflow actor 在场时让位
+    // （精简是全局缺省，不能覆盖显式身份意图）；子代理 builder 不经过本类。
+    const conciseMode =
+      this.config.promptInjectionMode === "concise" &&
+      !isWorkflowActor &&
+      !hasCustomSystemPrompt;
+    if (conciseMode) {
+      sections.push(
+        createSection({
+          name: "Concise System Prompt",
+          source: "concise_system",
+          injectionTarget: "system",
+          cacheHint: "stable",
+          content: buildConciseSystemContent({
+            role: resolveConcisePromptRole({
+              workerInstructions: this.config.workerInstructions,
+              partnerIdentity: this.config.partnerIdentity,
+              masterInstructions: this.config.masterInstructions,
+            }),
+            workingDirectory: this.config.workingDirectory,
+          }),
+        }),
+      );
+    }
+
     // 1. CLI / 产品前缀。工作流子代理只向脚本返回结果，
-    // 不使用面向用户交互的身份前缀，直接以工作流身份开头。
-    if (!isWorkflowActor) {
+    // 不使用面向用户交互的身份前缀，直接以工作流身份开头。精简模式身份在核心节，不注入。
+    if (!isWorkflowActor && !conciseMode) {
       sections.push(buildCliPrefixSection());
     }
 
@@ -125,7 +156,7 @@ export class ContextBuilder {
       );
     } else if (workflowActor !== undefined) {
       sections.push(buildWorkflowActorIdentitySection(workflowActor, midConversationSystem));
-    } else {
+    } else if (!conciseMode) {
       sections.push(buildIdentitySection(activeOutputStyle, midConversationSystem));
     }
 
@@ -193,7 +224,11 @@ export class ContextBuilder {
     // 工作流子代理跳过其中面向「与用户对话」的三段（desktop、Dynamic Behavior、session
     // guidance——契约里已把 Report outcomes faithfully 搬过去），保留 memory 与其后各段。
     if (!hasCustomSystemPrompt) {
-      if (!isWorkflowActor && this.config.presentationSurface === "stepvoke_desktop") {
+      if (
+        !conciseMode &&
+        !isWorkflowActor &&
+        this.config.presentationSurface === "stepvoke_desktop"
+      ) {
         sections.push(buildDesktopContextSection(this.config.genUiOutputDirectory));
       }
 
@@ -208,15 +243,20 @@ export class ContextBuilder {
         // 在场，workerInstructions 同样缺席）注入同一 section 的域层引言变体——总管层
         // 与域层互斥加载，结构上杜绝「人人都是总管」。
         if (this.config.workerInstructions === undefined) {
-          sections.push(
-            buildMultiAgentCollaborationSection(
-              this.config.partnerIdentity !== undefined ? "partner" : "master",
-            ),
-          );
+          // v2 精简：协作契约全文落知识包按需读（功能地图指向 collaboration-*.md），
+          // 不内联冷前缀；其余身份照常注入。
+          if (!conciseMode) {
+            sections.push(
+              buildMultiAgentCollaborationSection(
+                this.config.partnerIdentity !== undefined ? "partner" : "master",
+              ),
+            );
+          }
           // 脚本触发器运行时提示（2026-11-22 python 主运行时改造）：按引擎状态文件投影
           // 注入 python/node 双模式文案——python 可用时只暴露 python 协议（node 字样
           // 不出现），不可用/未探测时注入 node 桥接文案。worker 会话的对应提示在
           // worker 注入段内（worker-prompt.ts），workflow actor 与子代理不注入。
+          // v2 精简同样注入（触发器脚本写作的行为关键段；全文参考另在 trigger-scripting.md）。
           if (this.config.scriptRuntimeHint !== undefined) {
             sections.push(buildScriptRuntimeSection(this.config.scriptRuntimeHint));
           }
@@ -255,8 +295,9 @@ export class ContextBuilder {
         sections.push(sessionGuidanceSection);
       }
 
-      // Memory
-      if (this.config.memoryRoot) {
+      // Memory（v2 精简：memory system 段不注入——功能已裁剪降级；meta_user 的 memory
+      // 索引随 request user context 保留）
+      if (!conciseMode && this.config.memoryRoot) {
         const memorySection = buildMemorySection(
           this.config.memoryRoot,
           ACTIVE_PROJECT_MEMORY_RETRIEVAL_BRANCH,
@@ -270,9 +311,12 @@ export class ContextBuilder {
       // Context Management
       sections.push(buildContextManagementSection());
 
-      const gitSystemContextSection = buildGitSystemContextSection(this.config.envInfo);
-      if (gitSystemContextSection) {
-        sections.push(gitSystemContextSection);
+      // v2 精简：git snapshot 不注入（功能地图指引自跑 git status——开局状态按需自查）。
+      if (!conciseMode) {
+        const gitSystemContextSection = buildGitSystemContextSection(this.config.envInfo);
+        if (gitSystemContextSection) {
+          sections.push(gitSystemContextSection);
+        }
       }
     } else {
       sections.push(...environmentSections);
@@ -282,7 +326,8 @@ export class ContextBuilder {
     // guidanceToolNames 是 runtime 当下的
     // 工具表；一个 Skill 工具未注册的工作流子代理被告知「以下技能可经 Skill 工具使用」，
     // 只会让它相信自己有一个没有的工具。表缺席（测试 / 旧调用方）时保持既有行为。
-    if (this.config.skills && this.skillToolAvailable()) {
+    // v2 精简：skills 列表落知识包（skills.md 现扫现写）按需读，不占冷前缀。
+    if (!conciseMode && this.config.skills && this.skillToolAvailable()) {
       const skillsSection = buildSkillsSection({
         outcome: this.config.skills,
         metadataBudget: this.config.skillMetadataBudget,

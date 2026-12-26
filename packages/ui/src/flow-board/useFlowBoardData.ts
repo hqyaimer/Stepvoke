@@ -55,6 +55,21 @@ export function useFlowBoardData({
   const [loading, setLoading] = useState(false);
   const loadingRef = useRef(false);
   const disposedRef = useRef(false);
+  // workspace 分代（2026-12-26 项目切换残留修复）：refresh 依赖 workspacePath，切换项目
+  // 会拆装 effect 并重查，但 A 项目在途查询的迟返回包仍可能写进 B 的 state——按 workspace
+  // 分代，仅当代号匹配才落 state；loadingRef 在切 workspace 时同步复位，防 A 的在途
+  // 查询把 B 的首查吞掉（同一 ref 跨项目共享的历史窗口）。
+  const workspaceGenerationRef = useRef(0);
+  const lastWorkspaceKey = `${workspacePath}\u0000${workspaceIdentity ?? ""}`;
+  const lastWorkspaceKeyRef = useRef(lastWorkspaceKey);
+  if (lastWorkspaceKeyRef.current !== lastWorkspaceKey) {
+    lastWorkspaceKeyRef.current = lastWorkspaceKey;
+    workspaceGenerationRef.current += 1;
+    loadingRef.current = false;
+    // 迟到的 A 代结果因代号失配不再写入；立即清空旧数据，B 的首查落地前不显示 A 的看板。
+    setState({ result: null, error: false, errorMessage: null });
+  }
+  const generationAtFetchRef = useRef(workspaceGenerationRef.current);
   // 窗口起点必须按 windowKey 记忆化：裸 Date.now() 每次渲染都是新值 → refresh 身份
   // 每渲染都变 → useEffect([refresh]) 每渲染拆装并立刻重查 → 「查询→setState→渲染→
   // 再查询」死循环（2026-12-09 真机实锤：CLI 日志 128 次 delta/分钟，页面被查询风暴
@@ -67,6 +82,7 @@ export function useFlowBoardData({
   const refresh = useCallback(async () => {
     if (paused || loadingRef.current || !stepvokeAgentService.queryFlowEvents) return;
     loadingRef.current = true;
+    generationAtFetchRef.current = workspaceGenerationRef.current;
     setLoading(true);
     const startedAt = Date.now();
     try {
@@ -82,7 +98,12 @@ export function useFlowBoardData({
         elapsedMs: Date.now() - startedAt,
         events: result.events.length,
       });
-      if (!disposedRef.current) setState({ result, error: false, errorMessage: null });
+      if (
+        !disposedRef.current &&
+        generationAtFetchRef.current === workspaceGenerationRef.current
+      ) {
+        setState({ result, error: false, errorMessage: null });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       logger.warn("Flow board query failed", {
@@ -91,11 +112,17 @@ export function useFlowBoardData({
         elapsedMs: Date.now() - startedAt,
         errorMessage: message,
       });
-      if (!disposedRef.current)
+      if (
+        !disposedRef.current &&
+        generationAtFetchRef.current === workspaceGenerationRef.current
+      ) {
         setState((prev) => ({ result: prev.result, error: true, errorMessage: message }));
+      }
     } finally {
-      loadingRef.current = false;
-      if (!disposedRef.current) setLoading(false);
+      if (generationAtFetchRef.current === workspaceGenerationRef.current) {
+        loadingRef.current = false;
+        if (!disposedRef.current) setLoading(false);
+      }
     }
     // fromMs 记忆化后仅随窗口档位变化；workspace 变更重查。
   }, [paused, stepvokeAgentService, workspacePath, workspaceIdentity, fromMs]);

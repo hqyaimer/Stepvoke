@@ -37,8 +37,8 @@ function reopenSubscriberDraft(deps: TriggerEntryActionDeps, ownerId: string | u
       ? deps.enteredProjectId
         ? mainAgentGroupId(deps.enteredProjectId)
         : null
-      : ownerId !== undefined
-        ? workerGroupId(ownerId)
+      : ownerId !== undefined && deps.enteredProjectId
+        ? workerGroupId(deps.enteredProjectId, ownerId)
         : null;
   if (!groupId) return;
   const ownerGroup = deps.groups.find((group) => group.id === groupId);

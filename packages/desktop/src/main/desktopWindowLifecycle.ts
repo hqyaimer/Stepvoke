@@ -41,9 +41,12 @@ export function createWindow(options: {
   spawnHostProcess: (
     win: BrowserWindow,
     label: string,
-    // Main 在包装层统一注入 stepvokeBuiltinProviderConfigFilePath（Electron 安装布局只有 Main 知道），
+    // Main 在包装层统一注入 Main 独知的物理路径字段（Electron 安装布局只有 Main 知道），
     // 窗口生命周期只负责组装其余 InitLocal 字段。
-    initMessage: Omit<HostInitMessage, "stepvokeBuiltinProviderConfigFilePath">,
+    initMessage: Omit<
+      HostInitMessage,
+      "stepvokeBuiltinProviderConfigFilePath" | "builtinTemplatesRoot"
+    >,
   ) => ElectronUtilityProcess;
   disposeHostProcess: (
     child: ElectronUtilityProcess,

@@ -14,6 +14,11 @@ const modelStreamSchema = z.object({
   idleTimeoutMs: positiveNumberSchema.optional(),
 });
 
+// 精简提示词注入模式（specs/concise-prompt-mode.md）：非法值拒收落缺省 standard。
+const promptInjectionSchema = z.object({
+  mode: z.enum(["standard", "concise"]).optional(),
+});
+
 const permissionSchema = z.object({
   mode: z.enum(["plan", "build", "edit", "yolo", "guarded", "auto"]).optional(),
   allowedTools: z.array(z.string()).optional(),
@@ -315,6 +320,7 @@ export const StepvokeConfigFileSchema = z
   .object({
     $schema: z.string().optional(),
     modelStream: modelStreamSchema.optional(),
+    promptInjection: promptInjectionSchema.optional(),
     permission: permissionSchema.optional(),
     storage: storageSchema.optional(),
     network: networkSchema.optional(),
@@ -453,6 +459,7 @@ export function parseConfigFileToRuntimePatchWithDiagnostics(
 function parsedConfigFileToRuntimePatch(parsed: StepvokeConfigFile): RuntimeConfigPatch {
   const config: RuntimeConfigPatch = {};
   if (parsed.modelStream) config.modelStream = parsed.modelStream;
+  if (parsed.promptInjection) config.promptInjection = parsed.promptInjection;
 
   if (parsed.permission) config.permission = parsed.permission;
   if (parsed.storage) config.storage = parsed.storage;

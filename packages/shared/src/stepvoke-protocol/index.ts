@@ -32,15 +32,12 @@ export { conversationQuoteSchema, conversationQuotesSchema } from "../conversati
 // 上述旧协议 client/server 组删除时，本文件整体删除。
 // 注：外部零消费 schema 多为存活 schema 联合的内部依赖，随宿主文件一起处理，勿单删。
 import { z } from "zod";
-// ops-panel 协议词汇（2026-11-24 运营面板；v2 2026-11-30 重定位为审核/反馈两 kind）：
-// opsPanel/* 反向请求族直接组合 ops-panel 的条目/视图/actor schema（同包单一收口）。
+// ops-panel 协议词汇（2026-12-26 运营面板退役后仅存进度账本）：
+// opsPanel/* 反向请求族直接组合 ops-panel 的视图/actor schema（同包单一收口）。
 import {
   opsPanelActorSchema,
-  opsPanelEntrySchema,
-  opsPanelViewSchema,
   progressEntrySchema,
   progressViewSchema,
-  reviewItemSchema,
 } from "../ops-panel/index.js";
 // 项目环境变量协议词汇（2026-12-03，specs/project-env-vars.md）：projectEnv/* 反向请求族
 // 直接组合 project-env 的条目 schema（同包单一收口；key 校验/限额/机密加密在服务层）。
@@ -118,6 +115,10 @@ import { browserClientModeSchema, browserCommandSchema } from "../browser-use/co
 import { browserCommandResultSchema } from "../browser-use/result.js";
 import { appToolSearchModeSchema } from "../app-runtime-preferences.js";
 import { integratedTerminalShellSelectionSchema } from "../validationAppSettings.js";
+
+// AppSettings 完整对象 schema 面向包外消费者（测试/工具面校验）additive 导出；
+// 2026-12-19 工具面优化批新增（specs/concise-prompt-mode.md §5.2 默认值回归用）。
+export { appSettingsObjectSchema } from "../validationAppSettings.js";
 import { stepvokeTaskModeSchema } from "../stepvoke-task-mode-schema.js";
 import {
   OFFICIAL_AUTH_CONSUMER_KINDS,
@@ -2688,9 +2689,9 @@ export type StepvokeAgentFilesReconcileReportResult = z.infer<
   typeof stepvokeAgentFilesReconcileReportResultSchema
 >;
 
-// opsPanel/*（2026-11-24 需求/审批/反馈面板 MVP）：CLI→Host 反向请求族。ManageOpsPanel
-// 工具 → 面板服务（IOpsPanelService，权限矩阵 + worker 可见性在服务层强制）。actor 由
-// CLI 机制层（会话身份）派生随请求携带；条目/视图形状直接组合 ops-panel 协议 schema
+// opsPanel/*（2026-11-24 面板反向请求族；2026-12-26 运营面板退役后仅存进度族）：
+// ManageOpsPanel 工具 → 面板服务（IOpsPanelService，master 独占在服务层 assert）。actor 由
+// CLI 机制层（会话身份）派生随请求携带；视图形状直接组合 ops-panel 协议 schema
 // （同包单一收口，与 contracts 的输出镜像由契约测试守一致）。
 const stepvokeOpsPanelActorField = opsPanelActorSchema;
 const stepvokeOpsPanelBaseShape = {
@@ -2698,88 +2699,6 @@ const stepvokeOpsPanelBaseShape = {
   workspace: stepvokeWorkspaceRefSchema.optional(),
   actor: stepvokeOpsPanelActorField,
 } as const;
-
-export const stepvokeOpsPanelListEntriesParamsSchema = z
-  .object(stepvokeOpsPanelBaseShape)
-  .strict();
-export type StepvokeOpsPanelListEntriesParams = z.infer<
-  typeof stepvokeOpsPanelListEntriesParamsSchema
->;
-
-export const stepvokeOpsPanelGetEntryParamsSchema = z
-  .object({ ...stepvokeOpsPanelBaseShape, entryId: nonEmptyString })
-  .strict();
-export type StepvokeOpsPanelGetEntryParams = z.infer<typeof stepvokeOpsPanelGetEntryParamsSchema>;
-
-export const stepvokeOpsPanelCreateEntryParamsSchema = z
-  .object({
-    ...stepvokeOpsPanelBaseShape,
-    kind: z.enum(["review", "feedback"]),
-    title: nonEmptyString,
-    body: nonEmptyString,
-    /**
-     * 审核内容包清单（v2 重定位：一次提审 = 内容包多项清单，specs §2）。kind=review
-     * 必填 1..N 项；index 由服务端分配（输入不传），判定字段（decision/note）仅服务端
-     * 写入（用户 UI 专属），输入携带即协议违约。
-     */
-    items: z.array(reviewItemSchema).min(1).max(99).optional(),
-    /**
-     * 来源标记（2026-11-24 录入与来源拆分）：master 代录反馈时必传 "user"|"master"；
-     * review 恒 master（服务层派生，不传）；worker 自录不传（机制层派生赢）。
-     */
-    author: z.enum(["user", "master"]).optional(),
-  })
-  .strict()
-  .superRefine((params, ctx) => {
-    if (params.kind === "review" && (params.items === undefined || params.items.length === 0)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["items"],
-        message: "createEntry with kind=review requires a non-empty items list.",
-      });
-    }
-    if (params.kind === "feedback" && params.items !== undefined) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["items"],
-        message: "items is only valid for kind=review.",
-      });
-    }
-  });
-export type StepvokeOpsPanelCreateEntryParams = z.infer<
-  typeof stepvokeOpsPanelCreateEntryParamsSchema
->;
-
-export const stepvokeOpsPanelResolveFeedbackParamsSchema = z
-  .object({
-    ...stepvokeOpsPanelBaseShape,
-    entryId: nonEmptyString,
-    note: nonEmptyString.optional(),
-  })
-  .strict();
-export type StepvokeOpsPanelResolveFeedbackParams = z.infer<
-  typeof stepvokeOpsPanelResolveFeedbackParamsSchema
->;
-
-// v2 重定位（2026-11-30）：decideRequirement 随需求退役删除；acknowledgeApproval 更名
-// acknowledgeReview（审核包判定已执行确认，语义沿 v1 ack）。逐项判定（decideReview）
-// 是用户 UI 专属动作，不进本协议族（agent 工具面）。
-export const stepvokeOpsPanelAcknowledgeReviewParamsSchema = z
-  .object({
-    ...stepvokeOpsPanelBaseShape,
-    entryId: nonEmptyString,
-    note: nonEmptyString.optional(),
-  })
-  .strict();
-export type StepvokeOpsPanelAcknowledgeReviewParams = z.infer<
-  typeof stepvokeOpsPanelAcknowledgeReviewParamsSchema
->;
-
-export const stepvokeOpsPanelViewResultSchema = opsPanelViewSchema;
-export type StepvokeOpsPanelViewResult = z.infer<typeof stepvokeOpsPanelViewResultSchema>;
-
-export const stepvokeOpsPanelEntryResultSchema = z.object({ entry: opsPanelEntrySchema }).strict();
-export type StepvokeOpsPanelEntryResult = z.infer<typeof stepvokeOpsPanelEntryResultSchema>;
 
 // opsPanel/* 进度族（2026-11-25 项目进度账本，specs/progress-ledger.md）：同一反向
 // 请求族的进度分支——master 独占维护（服务层 assert），user 只读，worker 拒绝。
@@ -5064,17 +4983,10 @@ export const stepvokeProtocolMethods = {
   // partnerRosterScope（2026-12-16 名单裁剪，specs/partner-agents.md §5）：CLI→Host 反向
   // 请求——成员会话名册可见集现查（勾选集 ∪ 名册自有），枚举面裁剪的机制层事实源。
   partnerRosterScope: "partnerRosterScope",
-  // opsPanel/*（2026-11-24 运营面板 MVP；v2 2026-11-30 重定位为审核/反馈）：CLI→Host
-  // 反向请求族——ManageOpsPanel 工具经此落到 host 面板服务（权限矩阵 + worker 可见性
-  // 在服务层强制）。v2：decideRequirement 随需求退役删除；acknowledgeApproval 更名
-  // acknowledgeReview。
-  opsPanelListEntries: "opsPanel/listEntries",
-  opsPanelGetEntry: "opsPanel/getEntry",
-  opsPanelCreateEntry: "opsPanel/createEntry",
-  opsPanelResolveFeedback: "opsPanel/resolveFeedback",
-  opsPanelAcknowledgeReview: "opsPanel/acknowledgeReview",
   // opsPanel/* 进度族（2026-11-25 项目进度账本，specs/progress-ledger.md）：CLI→Host
   // 反向请求——ManageOpsPanel 进度动作落到面板服务（master 独占，服务层 assert）。
+  // 2026-12-26 运营面板退役：审核反馈条目族五方法（listEntries/getEntry/createEntry/
+  // resolveFeedback/acknowledgeReview）随面板删除，进度族是本方法族全部内容。
   opsPanelAppendProgress: "opsPanel/appendProgress",
   opsPanelUpdateProgress: "opsPanel/updateProgress",
   opsPanelDeleteProgress: "opsPanel/deleteProgress",

@@ -77,6 +77,9 @@ class ConfigStore {
     if (config.modelStream?.idleTimeoutMs !== undefined) {
       this.set(ConfigKey.ModelStreamIdleTimeout, config.modelStream.idleTimeoutMs, scope);
     }
+    if (config.promptInjection?.mode !== undefined) {
+      this.set(ConfigKey.PromptInjectionMode, config.promptInjection.mode, scope);
+    }
     if (config.permission) {
       if (config.permission.mode) this.set(ConfigKey.PermissionMode, config.permission.mode, scope);
       if (config.permission.allowedTools)
@@ -261,6 +264,9 @@ export class ConfigPortImpl implements ConfigPort {
         idleTimeoutMs:
           this.store.get(ConfigKey.ModelStreamIdleTimeout) ??
           DefaultConfig.modelStream.idleTimeoutMs,
+      },
+      promptInjection: {
+        mode: this.store.get(ConfigKey.PromptInjectionMode) ?? DefaultConfig.promptInjection.mode,
       },
       permission: {
         mode: this.get(ConfigKey.PermissionMode),

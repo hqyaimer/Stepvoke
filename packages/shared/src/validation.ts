@@ -57,6 +57,7 @@ import {
 import { stepvokeTaskModeSchema } from "./stepvoke-task-mode-schema.js";
 
 export {
+  appSettingsKnownTopLevelKeys,
   appSettingsOccupationEnum,
   appSettingsPatchSchema,
   appSettingsSchema,
@@ -698,6 +699,8 @@ export const hostInitLocalMessageSchema = z.object({
   /** spawn 时刻 Main 的实时界面语言；后续变化由 application-locale-changed 推送。 */
   locale: localeSchema.optional(),
   stepvokeBuiltinProviderConfigFilePath: nonEmptyStringSchema,
+  /** Main 解析后的内置项目模板根（desktop 注入链与 provider config 同模式；缺字段会在 host 侧被剥掉）。 */
+  builtinTemplatesRoot: nonEmptyStringSchema,
   runtimeProcessEnvPatch: z
     .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string())
     .optional(),

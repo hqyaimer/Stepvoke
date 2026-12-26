@@ -5,7 +5,6 @@ export { ProjectManagement } from "@/project-sidebar/ProjectManagement.js";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScrollFadeViewport } from "@/components/ui/scroll-fade-viewport.js";
 import { TID_SIDEBAR } from "@stepvoke/shared/test-ids";
-import { remoteHostIdFromWorkspaceIdentity } from "@/project-sidebar/contract.js";
 import type {
   ProjectSidebarProps,
   ProjectTask,
@@ -45,7 +44,9 @@ import {
 } from "@/project-sidebar/ProjectSidebarNode.js";
 import { ProjectCreation } from "@/project-sidebar/ProjectCreation.js";
 import { ProjectEditor } from "@/project-sidebar/ProjectEditor.js";
+import { ProjectTemplateExportDialog } from "@/project-sidebar/ProjectTemplateExportDialog.js";
 import { RemoteProjectPicker } from "@/project-sidebar/RemoteProjectPicker.js";
+import { usePrincipal } from "@/principal/PrincipalContext.js";
 import { ProjectSidebarListHeader } from "@/project-sidebar/ProjectSidebarListHeader.js";
 import { ProjectSidebarNavigation } from "@/project-sidebar/ProjectSidebarNavigation.js";
 import { HomeOnlyWorkspaceRows } from "@/project-sidebar/HomeOnlyWorkspaceRows.js";
@@ -105,15 +106,15 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
   const [groupedSticky, setGroupedSticky] = useState<HTMLDivElement | null>(null);
   const [editor, setEditor] = useState<{ project: VirtualProject | null } | null>(null);
   const [creating, setCreating] = useState(false);
-  // 当前任务只影响远端“创建项目”的默认设备；分组继承在点击时读，
-  // 避免本地会话/草稿切换让全部项目的菜单与 Tooltip 重渲染。
-  const hasActiveRemoteTask = useStepvokeSessionStore((state) =>
-    Boolean(
-      props.workspaceIdentity &&
-      state.workspaces[props.workspaceIdentity.trim() || props.workspacePath]?.activeTaskId,
-    ),
-  );
   const [remotePicker, setRemotePicker] = useState<RemoteProjectHost | null>(null);
+  // 导出为模板（specs/project-templates.md §9）：目标项目状态 + 门控（机主+桌面+非远控；
+  // 本地项目判定在回调接线处——远程项目读不到本机目录，无产物语义）。与 setEditor 同款装配。
+  const principal = usePrincipal();
+  const canExportTemplates = Boolean(
+    props.isDesktop && !props.isWebRemoteControl && principal.role === "owner",
+  );
+  const [exportTarget, setExportTarget] = useState<VirtualProject | null>(null);
+  const openTemplateExport = useCallback((project: VirtualProject) => setExportTarget(project), []);
   const { openFiles, openTaskFiles } = useProjectFileTree(props, directory, remoteService);
   const remoteControlEnabled = useWebRemoteControlFeatureEnabled();
   const mobileStatus = useWebRemoteControlStatus({
@@ -304,6 +305,9 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
       onCreateTask={props.onCreateTask}
       onReconnectRemoteWorkspace={props.onReconnectRemoteWorkspace}
       onEdit={setEditor}
+      onExportTemplate={
+        canExportTemplates && project.hostId === "local" ? openTemplateExport : undefined
+      }
       onViewFiles={openFiles}
       remoteActions={remoteSync.actions}
     >
@@ -343,7 +347,11 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
               data-project-sidebar-panel="navigation"
               className="absolute inset-0 flex min-h-0 flex-col"
             >
-              <ProjectSidebarNavigation props={props} agentPageMode={agentPageMode} />
+              <ProjectSidebarNavigation
+                props={props}
+                agentPageMode={agentPageMode}
+                workspacePath={props.workspacePath ?? null}
+              />
               <div
                 data-testid="sidebar-task-list-region"
                 className="flex min-h-0 flex-1 flex-col border-t border-border/50 pt-3 [anchor-name:--sidebar-task-list-divider]"
@@ -375,6 +383,11 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
                         onCreateTask={props.onCreateTask}
                         onReconnectRemoteWorkspace={props.onReconnectRemoteWorkspace}
                         onEdit={setEditor}
+                        onExportTemplate={
+                          canExportTemplates && enteredProject.hostId === "local"
+                            ? openTemplateExport
+                            : undefined
+                        }
                         onViewFiles={openFiles}
                         remoteActions={remoteSync.actions}
                         refresh={refresh}
@@ -486,16 +499,14 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
               workspaceIdentity={props.workspaceIdentity}
               onCreateTask={props.onCreateTask}
               directory={directory}
-              defaultDeviceId={
-                hasActiveRemoteTask && props.workspaceIdentity
-                  ? (remoteHostIdFromWorkspaceIdentity(props.workspaceIdentity) ?? "local")
-                  : "local"
-              }
-              allowDeviceManagement={props.isDesktop === true}
+              // Stepvoke(2026-12-18): [prune-remote-devices] 0.0.8 批 2 设置页裁剪（用户裁决）：
+              // 新建项目不再提供设备选择与远程连接入口——allowDeviceManagement 恒 false 断开
+              // 挂载点（ProjectEditor 的设备下拉/onAddDevice 由该 prop 门控）；既有远程项目
+              // 的编辑（host/fixedFolder 链）不受影响。
+              allowDeviceManagement={false}
               projects={tree.projects}
               service={service}
               remoteService={remoteService}
-              onOpenRemoteWorkspace={props.onOpenRemoteWorkspace}
               onClose={() => setCreating(false)}
               onSaved={refresh}
             />
@@ -522,6 +533,13 @@ export const ProjectSidebar = memo(function ProjectSidebar(props: ProjectSidebar
               onClose={() => setEditor(null)}
               onSaved={refresh}
               onDeleted={refresh}
+            />
+          ) : null}
+          {exportTarget ? (
+            <ProjectTemplateExportDialog
+              project={exportTarget}
+              onCreateTask={props.onCreateTask}
+              onClose={() => setExportTarget(null)}
             />
           ) : null}
           {remoteSync.dialog}

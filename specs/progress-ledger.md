@@ -1,9 +1,11 @@
-# 项目进度账本（运营面板·进度 tab）— 需求说明（Spec）
+# 项目进度账本 — 需求说明（Spec）
 
-- 日期：2026-11-25
+- 日期：2026-11-25 / **2026-12-26（宿主面板退役，展示归消息流看板，本版）**
 - 作者：项目总管（产品职能）
-- 状态：**范围已由用户确认，spec 评审中（通过后进入开发）**（设计讨论同日三轮收敛：先只做进度，不做泛化"记忆管理框架"）
-- 关联：`specs/requirements-approval-feedback-panel.md`（面板宿主；工具/协议/存储/广播基建全部复用）、`docs/task-checklist.md`（定位区分）
+- 状态：**已落地并持续存活**（v0.0.2 入版；2026-12-26 运营面板退役〔正身 `specs/requirements-approval-feedback-panel.md` §0-A〕后账本机制原样保留）
+- 关联：`specs/requirements-approval-feedback-panel.md` §0-A（原面板宿主的退役裁决）、`specs/message-flow-board.md`（现展示宿主：进度账本分段分隔）、`docs/task-checklist.md`（定位区分）
+
+> **2026-12-26 宿主变更（面板退役）**：运营面板整体退役后，本功能的**机制面零改动**——`progress_entries` 表（0010）、追加/原位维护/软删语义、系统锚条目、master 独占双层强制、`ManageOpsPanel` 进度四动作（工具名按机制层命名不变纪律保留）、`state:ops-panel` 广播全部不变。唯一变化是**展示壳**：原「面板进度 tab」改为**消息流看板的进度账本分段分隔**（`FlowBoardPage` 的 `useFlowBoardProgress`，读 `getProgressView` + 广播刷新）。用户侧不再有独立只读页面；`append_progress` 后看板分段即时更新取代原验收 2 的「进度 tab 即时出现」。下文 §1-§5/§9-§10 为机制正身继续有效；§6-§8 的面板 UI 表述以本注为准。
 
 ---
 

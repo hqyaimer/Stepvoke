@@ -48,6 +48,9 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
     if (config.modelStream) {
       result.modelStream = { ...result.modelStream, ...config.modelStream };
     }
+    if (config.promptInjection) {
+      result.promptInjection = { ...result.promptInjection, ...config.promptInjection };
+    }
     if (config.permission) {
       result.permission = { ...result.permission, ...config.permission };
     }

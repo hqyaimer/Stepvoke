@@ -14,10 +14,9 @@ export const SUBAGENT_CHILD_FORCED_DISALLOWED_TOOLS = [
   // 2026-11-20 worker 会话同构化：worker 会话的禁用由注册面 includeManageWorkers 门
   // 承载（worker 会话是主会话形态，不走本名单）；DispatchWorker 已随同构化退役。
   MANAGE_WORKERS_TOOL_NAME,
-  // 需求/审批/反馈面板（2026-11-24 MVP）：面板工具面只属于常驻会话（master/worker，
-  // 权限矩阵只定义这两类智能体身份）。临时 subagent 无 workerIdentity，变体门会把它
-  // 误判成 master（拿到处置/分诊等特权动作）；且临时 subagent 只向创建者汇报，不直接
-  // 在共享面板上动账——一切诉求经创建者走（master 可代提反馈）。
+  // 进度账本（2026-12-26 面板退役后 ManageOpsPanel 只剩进度四动作，master 独占——
+  // host 服务层 assertMasterActor）。临时 subagent 只向创建者汇报，不动项目进度账；
+  // worker 写入走身份派生（worker:<id>），临时 subagent 无身份依据，一律禁用。
   MANAGE_OPS_PANEL_TOOL_NAME,
 ] as const;
 

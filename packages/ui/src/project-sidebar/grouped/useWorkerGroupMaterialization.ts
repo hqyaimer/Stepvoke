@@ -28,11 +28,21 @@ export function useWorkerGroupMaterialization(params: {
   const { enteredProject, workers, organization } = params;
   const principal = usePrincipal();
   useEffect(() => {
+    // 2026-12-23 诊断（模板建项目 worker 组未物化排查）：effect 入口与跳过原因升 info
+    // 留痕——此前全链静默，「读失败 / 名册空 / 成员跳过」在日志里不可区分。
     if (principal.role === "member") return;
-    if (!enteredProject || workers.length === 0) return;
+    if (!enteredProject || workers.length === 0) {
+      logger.info("[workers] 物化跳过", {
+        role: principal.role,
+        entered: enteredProject?.id ?? null,
+        workers: workers.length,
+      });
+      return;
+    }
     const existing = new Map(organization.structure.groups.map((group) => [group.id, group.title]));
     for (const worker of workers) {
-      if (existing.get(workerGroupId(worker.id)) === worker.name) continue;
+      if (existing.get(workerGroupId(enteredProject.id, worker.id)) === worker.name) continue;
+      logger.info("[workers] 物化 worker 组", { workerId: worker.id, title: worker.name });
       organization
         .ensureWorkerGroup({
           projectId: enteredProject.id,

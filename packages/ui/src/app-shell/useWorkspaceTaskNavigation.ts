@@ -5,10 +5,10 @@ import {
   canGoBack as navCanGoBack,
   canGoForward as navCanGoForward,
   isAutomationsNavEntry,
-  isOpsPanelNavEntry,
   isPluginStoreNavEntry,
   isProjectEnvVarsNavEntry,
   isMessageFlowBoardNavEntry,
+  isTriggerHistoryNavEntry,
   type AutomationsNavigationTab,
 } from "@/lib/taskNavigationHistory.js";
 import { shouldBlockTaskSelectionDuringModelRestart } from "@/lib/taskSwitchGuard.js";
@@ -45,9 +45,9 @@ export function useWorkspaceTaskNavigation({
   onNavigateToTask,
   onNavigateToAutomations,
   onNavigateToPluginStore,
-  onNavigateToOpsPanel,
   onNavigateToProjectEnvVars,
   onNavigateToMessageFlowBoard,
+  onNavigateToTriggerHistory,
 }: {
   intl: { formatMessage: (descriptor: { id: string }) => string };
   workspaceAbsPath: string;
@@ -56,9 +56,12 @@ export function useWorkspaceTaskNavigation({
   onNavigateToTask?: () => void;
   onNavigateToAutomations?: (target: AutomationsNavigationTarget) => void;
   onNavigateToPluginStore?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
-  onNavigateToOpsPanel?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
   onNavigateToProjectEnvVars?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
   onNavigateToMessageFlowBoard?: (target: Omit<AutomationsNavigationTarget, "automationId">) => void;
+  /** 触发记录整页（2026-12-21，docs/trigger-system.md）：target.triggerEntryId 为目标条目。 */
+  onNavigateToTriggerHistory?: (
+    target: Omit<AutomationsNavigationTarget, "automationId"> & { triggerEntryId: string },
+  ) => void;
 }) {
   // 跨 workspace 选择会先同步切换 tab，但本次 React render 捕获的 ambient
   // services 仍可能属于旧 remote attachment。local 目标必须固定从 window base attachment
@@ -69,11 +72,11 @@ export function useWorkspaceTaskNavigation({
   const taskNavHistory = useStepvokeSessionStore((s) => s.taskNavHistory);
   const taskNavPushAutomations = useStepvokeSessionStore((s) => s.taskNavPushAutomations);
   const taskNavPushPluginStore = useStepvokeSessionStore((s) => s.taskNavPushPluginStore);
-  const taskNavPushOpsPanel = useStepvokeSessionStore((s) => s.taskNavPushOpsPanel);
   const taskNavPushProjectEnvVars = useStepvokeSessionStore((s) => s.taskNavPushProjectEnvVars);
   const taskNavPushMessageFlowBoard = useStepvokeSessionStore(
     (s) => s.taskNavPushMessageFlowBoard,
   );
+  const taskNavPushTriggerHistory = useStepvokeSessionStore((s) => s.taskNavPushTriggerHistory);
   const taskNavGoBack = useStepvokeSessionStore((s) => s.taskNavGoBack);
   const taskNavGoForward = useStepvokeSessionStore((s) => s.taskNavGoForward);
   const removeTaskFromNavHistory = useStepvokeSessionStore((s) => s.removeTaskFromNavHistory);
@@ -246,23 +249,31 @@ export function useWorkspaceTaskNavigation({
     onNavigateToPluginStore?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
   }, [onNavigateToPluginStore, taskNavPushPluginStore, workspaceAbsPath, workspaceIdentity]);
 
-  // 需求/审批/反馈面板（2026-11-24 MVP）：与 automations/plugin-store 同款导航入栈。
-  const handleOpenOpsPanel = useCallback(() => {
-    taskNavPushOpsPanel(workspaceAbsPath, workspaceIdentity);
-    onNavigateToOpsPanel?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
-  }, [onNavigateToOpsPanel, taskNavPushOpsPanel, workspaceAbsPath, workspaceIdentity]);
-
-  // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：与 ops-panel 同款导航入栈。
+  // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：同款导航入栈。
   const handleOpenProjectEnvVars = useCallback(() => {
     taskNavPushProjectEnvVars(workspaceAbsPath, workspaceIdentity);
     onNavigateToProjectEnvVars?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
   }, [onNavigateToProjectEnvVars, taskNavPushProjectEnvVars, workspaceAbsPath, workspaceIdentity]);
 
-  // 消息流看板（2026-12-09，specs/message-flow-board.md）：与 ops-panel 同款导航入栈。
+  // 消息流看板（2026-12-09，specs/message-flow-board.md）：同款导航入栈。
   const handleOpenMessageFlowBoard = useCallback(() => {
     taskNavPushMessageFlowBoard(workspaceAbsPath, workspaceIdentity);
     onNavigateToMessageFlowBoard?.({ workspacePath: workspaceAbsPath, workspaceIdentity });
   }, [onNavigateToMessageFlowBoard, taskNavPushMessageFlowBoard, workspaceAbsPath, workspaceIdentity]);
+
+  // 触发记录整页（2026-12-21，docs/trigger-system.md）：同款导航入栈，
+  // 条目 id 随导航历史走，前进/后退能还原到同一触发器的记录页。
+  const handleOpenTriggerHistory = useCallback(
+    (triggerEntryId: string) => {
+      taskNavPushTriggerHistory(workspaceAbsPath, triggerEntryId, workspaceIdentity);
+      onNavigateToTriggerHistory?.({
+        workspacePath: workspaceAbsPath,
+        triggerEntryId,
+        ...(workspaceIdentity ? { workspaceIdentity } : {}),
+      });
+    },
+    [onNavigateToTriggerHistory, taskNavPushTriggerHistory, workspaceAbsPath, workspaceIdentity],
+  );
 
   const handleTaskNavBack = useCallback(() => {
     const currentWorkspaceState = useStepvokeSessionStore
@@ -317,16 +328,6 @@ export function useWorkspaceTaskNavigation({
         onNavigateToPluginStore?.(currentEntry);
         return;
       }
-      if (isOpsPanelNavEntry(currentEntry)) {
-        activateTabByPath(
-          currentEntry.workspacePath,
-          currentEntry.workspaceIdentity
-            ? { workspaceIdentity: currentEntry.workspaceIdentity }
-            : undefined,
-        );
-        onNavigateToOpsPanel?.(currentEntry);
-        return;
-      }
       if (isProjectEnvVarsNavEntry(currentEntry)) {
         activateTabByPath(
           currentEntry.workspacePath,
@@ -345,6 +346,16 @@ export function useWorkspaceTaskNavigation({
             : undefined,
         );
         onNavigateToMessageFlowBoard?.(currentEntry);
+        return;
+      }
+      if (isTriggerHistoryNavEntry(currentEntry)) {
+        activateTabByPath(
+          currentEntry.workspacePath,
+          currentEntry.workspaceIdentity
+            ? { workspaceIdentity: currentEntry.workspaceIdentity }
+            : undefined,
+        );
+        onNavigateToTriggerHistory?.(currentEntry);
         return;
       }
       const navWorkspaceState = useStepvokeSessionStore
@@ -376,9 +387,9 @@ export function useWorkspaceTaskNavigation({
     intl,
     onNavigateToAutomations,
     onNavigateToPluginStore,
-    onNavigateToOpsPanel,
     onNavigateToProjectEnvVars,
     onNavigateToMessageFlowBoard,
+    onNavigateToTriggerHistory,
     removeTaskFromNavHistory,
     taskNavGoBack,
     workspaceAbsPath,
@@ -436,16 +447,6 @@ export function useWorkspaceTaskNavigation({
         onNavigateToPluginStore?.(currentEntry);
         return;
       }
-      if (isOpsPanelNavEntry(currentEntry)) {
-        activateTabByPath(
-          currentEntry.workspacePath,
-          currentEntry.workspaceIdentity
-            ? { workspaceIdentity: currentEntry.workspaceIdentity }
-            : undefined,
-        );
-        onNavigateToOpsPanel?.(currentEntry);
-        return;
-      }
       if (isProjectEnvVarsNavEntry(currentEntry)) {
         activateTabByPath(
           currentEntry.workspacePath,
@@ -464,6 +465,16 @@ export function useWorkspaceTaskNavigation({
             : undefined,
         );
         onNavigateToMessageFlowBoard?.(currentEntry);
+        return;
+      }
+      if (isTriggerHistoryNavEntry(currentEntry)) {
+        activateTabByPath(
+          currentEntry.workspacePath,
+          currentEntry.workspaceIdentity
+            ? { workspaceIdentity: currentEntry.workspaceIdentity }
+            : undefined,
+        );
+        onNavigateToTriggerHistory?.(currentEntry);
         return;
       }
       const navWorkspaceState = useStepvokeSessionStore
@@ -494,9 +505,9 @@ export function useWorkspaceTaskNavigation({
     intl,
     onNavigateToAutomations,
     onNavigateToPluginStore,
-    onNavigateToOpsPanel,
     onNavigateToProjectEnvVars,
     onNavigateToMessageFlowBoard,
+    onNavigateToTriggerHistory,
     removeTaskFromNavHistory,
     taskNavGoForward,
     workspaceAbsPath,
@@ -518,9 +529,9 @@ export function useWorkspaceTaskNavigation({
     handleSelectTask,
     handleOpenAutomations,
     handleOpenPluginStore,
-    handleOpenOpsPanel,
     handleOpenProjectEnvVars,
     handleOpenMessageFlowBoard,
+    handleOpenTriggerHistory,
     handleTaskNavBack,
     handleTaskNavForward,
     canGoBack,

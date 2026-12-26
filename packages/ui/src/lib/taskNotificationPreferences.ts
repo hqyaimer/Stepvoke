@@ -1,5 +1,9 @@
 const TASK_NOTIFICATION_ENABLED_STORAGE_KEY = "stepvoke-notification-enabled";
 const TASK_NOTIFICATION_SOUND_ENABLED_STORAGE_KEY = "stepvoke-notification-sound-enabled";
+// 非自己会话（成员归属会话）提醒开关（2026-12-18，specs/multi-user.md §6.1）：
+// 缺省 false——机主此前被成员/后台会话的完成提醒打扰，新开关默认只提醒自己的会话。
+const MEMBER_SESSION_NOTIFICATION_ENABLED_STORAGE_KEY =
+  "stepvoke-notification-member-sessions-enabled";
 
 function readStoredBoolean(key: string, defaultValue: boolean): boolean {
   try {
@@ -44,4 +48,13 @@ export function persistTaskNotificationEnabled(enabled: boolean): void {
 
 export function persistTaskNotificationSoundEnabled(enabled: boolean): void {
   persistStoredBoolean(TASK_NOTIFICATION_SOUND_ENABLED_STORAGE_KEY, enabled);
+}
+
+/** 非自己会话提醒偏好；缺省关闭（只提醒当前主体自己的会话）。 */
+export function isMemberSessionNotificationEnabled(): boolean {
+  return readStoredBoolean(MEMBER_SESSION_NOTIFICATION_ENABLED_STORAGE_KEY, false);
+}
+
+export function persistMemberSessionNotificationEnabled(enabled: boolean): void {
+  persistStoredBoolean(MEMBER_SESSION_NOTIFICATION_ENABLED_STORAGE_KEY, enabled);
 }

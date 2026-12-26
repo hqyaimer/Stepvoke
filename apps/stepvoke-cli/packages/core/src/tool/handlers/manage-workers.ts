@@ -512,6 +512,9 @@ function formatManageWorkersModelContent(output: unknown): string {
 export const manageWorkersToolEntry: ToolEntry = {
   capability: "Manage the project worker roster (create, update metadata, activate/deactivate)",
   metadata: {
+    // 按需加载打标（specs/concise-prompt-mode.md §5.2）：多智能体模块工具，同 manage-triggers。
+    shouldDefer: true,
+    searchHint: "workers module: create roster workers, edit duty definitions, query the roster",
     name: MANAGE_WORKERS_TOOL_NAME,
     description: [
       "Manage and query this project's worker roster. Only the main agent manages the roster; users cannot create or edit workers directly, so route any such request through this tool.",

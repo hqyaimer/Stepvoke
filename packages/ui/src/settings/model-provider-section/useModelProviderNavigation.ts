@@ -223,7 +223,10 @@ export function useModelProviderNavigation({
       },
     ];
 
-    return groups;
+    // 智谱降级（0.0.8 批 2 追加修复，真机反馈）：preset 规格表置空后 preset 组 items
+    // 为空但组标题「智谱」（presetTitle 文案）仍渲染成一个空分组——过滤空组，组标题
+    // 不再出现；恢复内置入口时还原两张规格表即可。
+    return groups.filter((group) => group.items.length > 0);
   }, [
     customProviders,
     codingPlanItems,

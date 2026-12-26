@@ -135,6 +135,15 @@ agent_files
 
 **定位**：定期消除盲区（用户裁决 §1.3），不是实时同步；不做信息转达，不产生指令。
 
+> **2026-12-26 追加裁决**（0.0.8 收尾批后）：①**触发器展示名「多用户进度巡检」**——原「对账」
+> 用户不可读（用户裁决）；机制名对账轮保留为内部词汇，README / 唤醒正文 / `/sync` 正文 /
+> 设置页标签随新名改写，存量合伙制项目靠幂等 name 比对自动重播种改名。②**播种真门控**——
+> 本节「单 master 项目不挂，零变化」自本日起为真实现（此前实现为「非合伙制播种无 schedule
+> 在册条目」的在册不调度设计，条目只造触发器文件夹噪音）；非合伙制项目经新平台通道
+> `removeSystemSubscription` 幂等移除条目（system 条目正常途径删不掉，与退役修剪共用
+> removeSystemSubscriptionEntry 实现）；移除不写审计（appendAudit 会重建已删的 `<id>/` 目录，
+> 同 trg-ops-panel 教训）。
+
 - **启用条件**：合伙制项目（≥1 非机主成员可访问，2026-12-13 二轮裁决后按成员白名单判定，不再有分管配置表）自动启用；单 master 项目不挂，零变化。
 - **周期设置**：项目设置内可调（仅合伙制项目显示该分区），**支持 cron 表达式自定义时间与周期**（触发器引擎 scheduled 模式同款 cron/interval 两形态），默认每日 04:00；可设「仅手动」关闭定时。
 - **手动同步**：`/sync` 命令（暂名，/init 同款交互）——机主或任一管理节点会话内立即执行同一套对账例程；覆盖「特别重要的规则更新」场景（用户裁决），master 自己得知规则变更时也可主动跑。
@@ -199,7 +208,12 @@ agent_files
 - 协议与工具面：`agentFiles/*` 六方法反向请求族（表驱动分发）+ `ManageAgentFiles` 工具（登记契约入工具描述）+ core handler（actor = requesterUserId 链 + partnerIdentity 域派生）+ 端口转发三处抄写清单 + **文件写 hook（①层主路径已接）**：Write/Edit 落盘成功 fire-and-forget 登记（`agent-files-hook.ts`，范围过滤 + 轮级身份作者，失败静默由对账自愈兜底）。
 - 分管会话：`agentIdentity` wire 联合（session/create + v4 createSession payload）→ createRecord partner 分支 → runtimeConfig.partnerIdentity → core config → 冷恢复 resume 分流 → **提示词因子化**（collaboration section 拆层：总管层引言/域层引言互斥 + 管理通用层同源；`partner-prompt.ts` 域层+用户层个体槽位）→ workers.json `ownerId` 创建来源记账（additive 不升版；2026-12-17 去产权改判）+ ManageWorkers 可访问集校验（写面 = 勾选集 ∪ 自建，集外按「未授予」拒绝）。
 - 路由：连接门面 `resolvePartnerSessionIdentity`（host 按 AppSettings 现查注入成员连接 createSession；owner 恒不注入）。
-- 对账轮：system 型条目 additive `schedule`（不升版）+ `scheduleOf`/`onScheduleFire` system 分支 + `syncAgentReconcileSubscriptions` 播种（合伙制项目幂等播种、周期改动即时生效、启用回填挂钩）+ `systemScheduleFire` 唤醒正文渲染（无 diff 静默跳过）+ `/sync` 内置命令。
+- 对账轮：system 型条目 additive `schedule`（不升版）+ `scheduleOf`/`onScheduleFire` system 分支 + `syncAgentReconcileSubscriptions` 播种（合伙制项目幂等播种、周期改动即时生效、启用回填挂钩）+ `systemScheduleFire` 唤醒正文渲染（无 diff 静默跳过）+ `/sync` 内置命令。**投递会话策略改判（2026-12-21 用户裁决「改为每次都是新会话」）**：对账轮不走触发器绑定会话复用——`dispatchSystemSubscriptionWakeup` additive `newSessionPerDelivery`（对账轮传 true：绑定表不读不写、不写回 sessionBindings，每次有 diff 都新建一条 master 会话，一次一议不续聊旧轮次；合成 schedule 事件携带触发时刻摘要供侧栏区分）；面板订阅（approval/review/feedback）不受影响仍绑定复用（触发器文件夹即处理台账）。无 diff 仍静默跳过（连会话都不建）。**周期输入交互（2026-12-21 用户裁决「失去焦点时才保存」）**：`ReconcileScheduleControl` 的 cron/间隔输入框**非受控输入**（终版形态，同分区 PortInput 同规）——失焦/回车校验提交（合法落盘、越界/清空回退已提交值）。演进四步，全部真机/CDP 实盘定位：①初版受控值 + 逐键提交——有效性门丢弃越界中间态（打了不动）、逐键落盘往返回灌吞键、逐键触发订阅重播种；②受控草稿态——回灌 effect 挂上失焦引发的 state 变化，IPC 往返完成前用旧已提交值冲掉草稿（「失焦瞬间变回原值」）；③提交改读 DOM 真值——React 在输入法组字期间抑制 onChange（事件 `isComposing`），草稿落后于输入框真实内容，按草稿提交把旧值写回盘（日志实锤：提交携带旧值）；④**真机截图实锤终局**：用户输入 "2" 未失焦即弹回 "24"——受控值在任何一次父级重渲染都会覆盖「onChange 未触发的输入」（组字/漏发事件）留下的 DOM 内容，受控路线结构性不可修。终版：**uncontrolled + ref**——DOM 即编辑期唯一事实源（重渲染永不触碰输入框）；已提交值变化只在**未聚焦**时同步 DOM（聚焦中绝不打断输入）；失焦/回车提交 `event.currentTarget.value`（回车加 `isComposing` 守卫：组字中的回车是确认组字不是提交）。**间隔下限放开 15→1（同日用户实测实锤：输 240 可以、输 2 不行，四轮「输入 bug」实为 schema `intervalMinutes` 最小 15 的越界回退）**：无 diff 到点静默跳过不唤醒 master，短周期空转零成本，测试期需要分钟级间隔；上限 10080（7 天）不变；非法回退从静默改 **toast 告知**（`reconcile.intervalInvalid`）——静默回退正是四轮误判的根源。**最近同步时间 + 页面拆分（同日用户裁决「设置页项目同步那里要显示最近一次同步时间；用户管理拆出单独一页叫多用户协同，对账周期单独一块」）**：①UI `ReconcileScheduleCard`（agent-files 模块新文件）每合伙制项目一行显示「最近同步：{time} / 从未触发」——数据源 = 触发器注册表 `trg-agent-reconcile.lastFireAt`（引擎到点即写，无 diff 静默跳过同样留痕，让静默对用户可见）；最小订阅（挂载拉取 + state:triggers 广播 + 30s 轮询兜底，同 ProjectEnvVarsPage 先例，不引 project-sidebar 的 useTriggerSnapshots 防 settings→project-sidebar 反向依赖）。②设置页新分区 `multiUserCollab`「多用户协同」（与 LAN 远控同门控：DESKTOP_ONLY + MEMBER_HIDDEN）承载用户管理卡 + 对账周期卡两块；LAN 远控页只剩连接开关/端口/状态；`LanRemoteControlPersonsCard` 摘除对账周期块与相应 props；LAN 未启用时多用户协同页显示前置提示（开关在 LAN 页）。
+- 对账订阅门控与更名（2026-12-26 用户裁决，0.0.8 收尾批后）：`syncAgentReconcileSubscriptions`
+  改真门控——合伙制项目 ensure 在册、非合伙制项目经新引擎公开方法 `removeSystemSubscription`
+  幂等移除（旧「无 schedule 在册条目」设计作废）；触发器名「对账」→「多用户进度巡检」（README/
+  唤醒 prompt/`/sync` 正文/设置页 i18n 标签同步）；引擎 `ensureSystemSubscription` 契约补
+  `schedule` 字段（原靠结构透传类型面失真）；新增 reconcileScheduler 调度面测试（原无覆盖）。
 - 架构：architecture-policy 新模块 `agent-files` 登记。
 
 - 成员侧栏：成员可见树过滤（用户代理 + 可见智能体，host 投影层执法）+ 会话过滤「全部 / 与我相关」（`specs/multi-user.md` §6.1，项目行切换按钮）。

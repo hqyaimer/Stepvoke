@@ -73,9 +73,9 @@ export function isMainAgentGroupId(groupId: string): boolean {
 
 /**
  * worker 分组的 id 前缀：每个 active worker 一个会话组织组（2026-11-16 物化裁决）。
- * id 确定性派生为 `${WORKER_GROUP_PREFIX}${workerId}`；workers.json 仍是 worker 身份
- * 唯一事实源（改名/停用语义不变），组行只是会话组织投影——标题随注册表同步（注册表
- * 赢），颜色存组行（用户可改），禁止重命名/解散（名单归 ManageWorkers）。
+ * id 确定性派生为 `${WORKER_GROUP_PREFIX}${projectId}-${workerId}`；workers.json 仍是
+ * worker 身份唯一事实源（改名/停用语义不变），组行只是会话组织投影——标题随注册表
+ * 同步（注册表赢），颜色存组行（用户可改），禁止重命名/解散（名单归 ManageWorkers）。
  */
 export const WORKER_GROUP_PREFIX = "stepvoke-worker-";
 
@@ -86,19 +86,42 @@ export const WORKER_GROUP_PREFIX = "stepvoke-worker-";
  */
 export const WORKER_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
-/** 由 worker id 派生其会话组织分组的确定性 id。 */
-export function workerGroupId(workerId: string): string {
-  return `${WORKER_GROUP_PREFIX}${workerId}`;
+/**
+ * 由项目 id + worker id 派生其会话组织分组的确定性 id（组是项目内的组织投影）。
+ * Bugfix（2026-12-23 模板导出真机，specs/project-templates.md §9 目验）：旧形状
+ * `stepvoke-worker-<workerId>` 无项目维度，建立在「wkr-id 全局唯一」假设上——模板
+ * 「完整复制项目」按设计原样带过 worker id，新项目物化时撞上源项目同 id 组被静默
+ * 跳过（同 mainAgentGroupId/partnerGroupId 嵌 projectId 的既有模式对齐）。存量行由
+ * 0017 迁移改写。
+ */
+export function workerGroupId(projectId: string, workerId: string): string {
+  return `${WORKER_GROUP_PREFIX}${projectId}-${workerId}`;
 }
 
-/** 判断一个分组 id 是否是某个 worker 的会话组织组。 */
+/** 判断一个分组 id 是否是某个 worker 的会话组织组（新旧形状都命中）。 */
 export function isWorkerGroupId(groupId: string): boolean {
   return groupId.startsWith(WORKER_GROUP_PREFIX);
 }
 
-/** 从 worker 分组 id 反解 worker id（`isWorkerGroupId` 为真时才有意义）。 */
+/**
+ * 从 worker 分组 id 反解 worker id（`isWorkerGroupId` 为真时才有意义）。
+ * 形状 `<projectId>-<workerId>`：projectId 是 uuid（十六进制+连字符，不含 wkr 字符），
+ * worker id 按管理面生成约定以 `wkr-` 开头——取最后一个 `wkr-` 锚点即 worker id；
+ * 旧形状（无项目维度）rest 即 worker id，锚点在 0 处命中，天然兼容。
+ */
 export function workerIdFromWorkerGroupId(groupId: string): string {
-  return groupId.slice(WORKER_GROUP_PREFIX.length);
+  const rest = groupId.slice(WORKER_GROUP_PREFIX.length);
+  const marker = rest.lastIndexOf("wkr-");
+  return marker > 0 ? rest.slice(marker) : rest;
+}
+
+/**
+ * 仅项目维度不可得的着色/查找面用的别名键（`${WORKER_GROUP_PREFIX}${workerId}`，旧形状）。
+ * 色表构建方对 worker 组同时按组 id 与本别名键各投一份，让「只有 workerId 手上没有
+ * projectId」的消费方（会话行发送者头像染色等）无需感知项目维度。不是任何真实组的 id。
+ */
+export function workerGroupColorKey(workerId: string): string {
+  return `${WORKER_GROUP_PREFIX}${workerId}`;
 }
 
 /**

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "minimal",
+  "name": "最小骨架",
+  "description": "从零开始的空白起点：只提供项目目录约定，不带任何智能体编制与触发器；适合想自己搭建一切的爱好者项目或极简自动化。",
+  "version": "1.0.0",
+  "builtIn": true
+}

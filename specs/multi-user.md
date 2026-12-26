@@ -106,7 +106,8 @@
 - ContactAgent/触发器投递已有 sender 身份，additive 带上发起人 userId（仲裁/回路由用，见 §6）。
 - **盖印链必须覆盖全部 userInput 行发射点**（2026-12-12 真机修复教训）：忙时排队消息的可见行走 **drain 分支**（product-projection 的 queue/guide 消费行），该分支此前漏并 `senderUserId/senderUserRole`、且 realUser 行不带 originMeta——成员视角把机主/他人消息误判成「自己发的」（右侧气泡无归属块）。修复后 drain 行与 TurnStarted/通知分支同字段同形（sender/senderId/senderLabel/fromSessionId/userId/userRole），带身份的真实用户行也携带 originMeta。改行发射点时逐点核对身份字段，两分支分开写会互相覆盖（§14 同款教训）。
 - **wire schema 与 UI schema 必须同批对齐**（2026-12-12 二次真机排查教训，drain 修复「必要但不充分」的两层剥字段点）：①`webRemoteControlWindowBootstrapResultSchema` 批 2 漏 additive `principal`——relay payload 校验把 manager 回填的连接主体剥掉，成员页 Root 走缺省 owner，行带身份也判「本人」；与 AttachServicePort 同形补齐（缺席 = 旧桌面）。②**dev LAN 静态页产物（`packages/desktop/build/remote-frontend`）不随 tsup watch 重建**——产物停在 12/8（批 1 之前）时，旧 bundle 的行 zod schema 在页面侧 parse 剥掉新身份字段，任何 CLI/主进程修复都到不了页面。改页面消费的 schema/渲染，真机验证前必手跑 `build:web-remote-control:lan` 重建产物。通用判别法：两端 zod parse（send/receive）都是「未知键静默剥离」，additive 字段漏了任何一端的 schema 都表现为「字段消失」而非报错——排查时先对两端 schema 差分，再怀疑数据面。
-- **旧版本实例并发会剥新键**（2026-12-12 运行事件）：安装版 v0.0.6 与 dev 共用 `setting.json`，旧 schema 全量写回剥掉 `lanRemoteControlPersons` → LAN 成员鉴权 401（服务器按磁盘实时读注册表）。恢复手段：从 dev 写盘日志（`v2/logs/*.log` 的 settings 全量 dump）嫁接回键值。长期方案（写回未知键保护 / 数据根隔离）未定，待用户对齐。
+- **旧版本实例并发会剥新键**（2026-12-12 运行事件）：安装版 v0.0.6 与 dev 共用 `setting.json`，旧 schema 全量写回剥掉 `lanRemoteControlPersons` → LAN 成员鉴权 401（服务器按磁盘实时读注册表）。恢复手段：从 dev 写盘日志（`v2/logs/*.log` 的 settings 全量 dump）嫁接回键值。**二次复发（2026-12-18，2026-12-21 排查实锤）**：成员 Test/Test1 及 `lanRemoteControlPersonProjectAccess`/`lanRemoteControlMemberVisibleAgents` 三键全灭——日志时间线：12-17 23:40 dev 最后一次带成员写盘 → 12-18 11:45:58 安装版 v0.0.6（env=prod）启动，11:46:18 起连写 setting.json（写回对象里三个键整体缺席）→ dev 12:54 首次写盘已是空数组（读到的是被剥后的盘面）。同法从 12-17 日志嫁接恢复（成员 token 在 credential 里未受影响，专属链接继续有效；备份 `setting.json.bak-20261221-pre-graft`）。教训固化：settingService `update()` 是磁盘现读-改-写（无内存缓存覆盖），dev 运行中嫁接安全；剥键者只会是「schema 早于该键的旧实例」。
+- **根治裁决：写回未知键保护（2026-12-21 用户裁决，当日落地）**：`writeSettingsAt` 写盘前读原文件，把磁盘上存在而 `appSettingsObjectSchema.shape` 不认识的顶层键原样合入写回对象（shared 导出 `appSettingsKnownTopLevelKeys` 集合；`retainUnknownTopLevelSettingsKeys` 助手；settings 来自 schema parse 只含已知键，无键位冲突）。边界三条：①旧实例（v0.0.6/v0.0.7）不带新代码防不了自己——已在外旧版仍需升级/避免与 dev 并发，本保护管住的是「此后所有新版本互不剥键」；②嵌套未知键（如 person 条目新增子键被旧版 strict 拒）不在保护范围（顶层键级，§5.6 的嵌套变体仍靠顶层键 fail-closed 设计规避）；③品牌键双认等 preprocess 旧键名不在已知集合，磁盘若有残留会一并保留（只保不删，与读兼容方向一致）。写盘 dump 日志改记最终落盘对象（保留结果可见，恢复源不断链）；dev 数据根隔离备选被否（用户工作流共享数据）。工程测试 `settingUnknownKeyPreservation.test.ts` 2 用例。
 - **旧消息不回填**：读取时一律按 owner 处理（同「老消息不回填 sender」裁决）。
 - **识别用户用 id（2026-12-14 用户裁决）**：所有 agent 的 Harness 基座块（core context identity section 的 `buildHarnessBlock`，master / worker / subagent / 用户代理逐字共用）新增常驻规则——分辨用户以 `<system-status>` 区块的稳定 `userId` 为准（`owner` / `m-<8hex>`），显示名是可变的展示标签，不得作为身份锚；**一切落文档**（章程 / 进度账本 / 知识库 / 任务记录 / 对账清单）引用用户一律写 `userId`。机制依据：userId 随盖印链全链保真（本节），改名只动注册表 `displayName`（与「历史值冻结不随 sweep」同款纪律——id 恒定、名可改）。
 
@@ -143,8 +144,10 @@
 
 - 判定 = 满足任一：① 本会话有本人发言（消息归属）；② 本人发起、经 master ContactAgent 派发出去的会话（master 派发时把发起人 userId 带入投递的 systemStatus，worker 会话按派发链记录参与者）；③ 本人为会话创建者（创建时连接 principal 盖印的归属）。
 - 参与者由 host 维护（tasks-index 行 additive 列或 session 元数据），**筛选在 host 侧栏投影层做**，不动 CLI 行集合（I5）。
-- UI（2026-12-13 二轮裁决改落点）：**项目名称行右侧切换按钮**「全部 / 与我相关」（成员角色可见；放不下则项目名下加一行承载全部会话操作按钮）；会话行带参与者标识（成员色点/名字，多人时收拢为头像组）。
+- UI（2026-12-13 二轮裁决改落点；**2026-12-21 用户裁决改位置**）：**智能体页头部切换按钮**「全部 / 与我相关」（成员/机主可见）——首版放在项目名称行右侧，用户裁决移除（「项目列表也有过滤按钮，这个要去掉；这个按钮是用来过滤会话的」）：过滤对象是会话，项目列表页没有会话可过滤，入口收敛到智能体页头部（`ProjectHeaderActions`）一处；会话行带参与者标识（成员色点/名字，多人时收拢为头像组）。
 - **按用户隔离下的语义（2026-12-15 批 4 裁决）**：成员对可见智能体的共享会话保持可见但**只读围观**（输入禁用——每会话至多一个人类归属人，§3.3）；「与我相关」收敛为本人归属会话全集；可见智能体勾选语义升级为「可与该 worker 开**成员私有会话**」（§8.2 路径 B）——`relatedUserIds` 记账机制保留（派发链参与仍是事实），只收紧发送面。
+- **机主过滤「只看自己的」（2026-12-18 批 1 增补，用户裁决「机主侧也增加过滤按钮」）**：同一切换按钮对机主是「全部 / 只看自己的」——激活时隐藏**成员归属会话**（判定 = meta 带 `partnerPersonId` 章），master/worker/触发器等机主侧会话保持全量。判定依据：批 4 输入门收口后成员只能在自己名下会话发言，`relatedUserIds` 记账必然伴随归属章，归属章一项即完整判据。状态复用 `sessionFilterStore`（同一布尔，两角色语义各自成立），过滤函数与成员过滤同文件（`grouped/member-task-filter.ts` 的 `filterOwnerOwnTasks`）。
+- **非自己会话提醒开关（2026-12-18 批 1 增补，用户裁决「关闭非自己会话的通知」）**：renderer 通知偏好三件套新增 `memberSessionNotificationEnabled`（缺省**关闭**，升级后成员归属会话默认不弹系统通知；机主自己的会话永远提醒，归属人 = 当前主体时豁免）。判据与过滤同源：终态通知按 sessions-index summary 的 `partner` 章（三源查找的 index 源）；阻塞交互通知按 `useSessionOwnershipGate` 的三源归属（index/tree/meta——覆盖成员派发 worker 会话的 meta 章判据）。已知覆盖边角：UA 经 ContactAgent 派发的 worker 会话 meta 带章但 sessions-index summary 不带 `partner` 章（runtime record 只有 workerIdentity），终态通知对这类会话仍会弹——属共享 worker 组的会话，可接受；如需全量收口，走 `sessionWorkerIdentitySchema` seam additive 扩展（该 seam 注释预留的扩展点）。
 
 ### 6.2 消息渲染
 
@@ -210,6 +213,8 @@
 5. **选择性合并 = master 规程契约（零系统机制）**：「未合并的部分保持成员独有」是默认状态而非功能；手段 git 原生三档——文件级（`git checkout stepvoke-u-<成员> -- <路径>` + commit）、提交级（`git cherry-pick`）、块级（`git apply --cached`），全部写进 master 规程提示词。部分合并后同文件在两线分叉，将来全量合并正常出冲突由 master 解决；规程须写明「合了哪些、留哪些、完成后告知用户代理」。
 6. **master 成员环境权限三句**：①**读自由**——master 随时读任意成员环境的文件与 git 状态（同盘物理可读，此条把它授权化）；②**写仅限并回合并**——对成员环境的唯一正规写操作是第 3 条的 merge（每次写成为一个可追溯的合并提交，提交者=master）；③**直接改文件 = 例外兜底**（与跨环境直读同款地位：紧急手段，不产生则不产生脏改动）。master 的环境认知**装进系统不靠记性**：`git worktree list` 一条命令枚举全部成员环境（同一仓库的零成本事实）+ 路径规则恒定（第 1 条布局）。
 7. **提交纪律与归属**：用户代理汇报完成前先 commit（未提交的半成品不参与合并/并回，写进管理通用层章程）；并回合并提交的提交者=master、成员原提交作者不变——git 历史自带「谁做了什么」的双向审计。
+
+**机主 worker 组新建对话对齐（2026-12-25 追加裁决，用户确认「对齐成员行为」）**：机主在 worker 分组「新建对话」此前只做组织进组（placement），createSession 不带任何身份——落成无身份 master 会话穿 worker 组的马甲，模型按 master 身份作答（真机实锤：内容生产组会话自称项目总管、把目标 worker 说成别人；12-19 起全部机主新建会话无身份）。本批起与成员路径同构：UI worker 分组草稿首发 = 一次性 createSession 随带 `targetWorkerId`（机主分支；预热会话未提升由预热生命周期就地清理），host 门面对 owner 连接经名册校验（存在且 active，fail-closed 未命中拒建 `fault.command.workerNotFound`）翻成 `agentIdentity={kind:"worker"}`，CLI 走既有 workerIdentity 落库链——精简/标准两模式的 worker 注入链自此按会话身份正确解析。与成员的差异：机主无环境隔离（cwd=主目录）、无勾选集/归属章（机主全域直连），仅共享「分组新建 = 真 worker 会话」语义。schema `targetWorkerId` 注释与门面消费同批对齐（§5.4 教训）。
 
 ### 8.3 `.stepvoke` 状态归属（Stepvoke 版上游 §7.2 表）
 
@@ -285,6 +290,7 @@
 18. **成员私有 worker 会话（§8.2 路径 B）**：成员在 worker 分组「新建对话」→ **恒新建**成员私有会话（cwd=成员环境，草稿 createSession 携带 targetWorkerId；2026-12-16 用户裁决「成员跟机主行为一致，只是由机主配置的权限不同、可访问的 worker 不同且环境隔离」——同人同 worker 可并存多个私有会话，初版「同人同 worker 最早行复用」废止：复用让新消息静默落进旧会话，真机首验被纠正）；**会话创建即对成员可见**（2026-12-16 真机回归：激活章 `partnerActivated` + `workerId` 随创建直落，不等 facts 流——成员树 `dropInactivePartnerTasks` 过滤未激活 partner 行，缺章时行对成员隐形，UI 首发导航 `commitCreatedTask` 等行到达才收敛 = 发送按钮永转、不进对话页；路径 B 会话由已连接成员即时创建，不存在「预建未激活窗口」〔那是机主预建用户代理的语义〕）；`listPartnerTaskRows` 排除带 `workerId` 的行（四个消费方全是 UA 语义，激活遍历不得把私有 worker 会话误挂进用户代理确定性组）；worker 的 owner 侧共享会话不被成员消息触碰；两条会话共享同一份名册/记忆（resolver 映射）；**派发面（2026-12-16 真机缺口修复）**：成员用户代理经 ContactAgent 缺省新建 worker 会话 → cwd=成员环境 + 任务行四章齐（归属/激活/workerId/创建者台账——此前默认创建落主目录 master、worktree_root=null、无归属章——真机实测；台账章缺失时成员收敛过滤不渲染，成员找不到 UA 代开的会话——同日二次回归实锤）；成员显式续聊他人名下 worker 会话（含机主共享无归属章）被拒——与 UI 发送面同一归属门。
 19. **选择性合并与并回（§8.2 第 3/5 条）**：master 部分合并（文件级/提交级/块级任一）→ 未合并部分仍在成员环境；并回后成员分支含合并提交、成员原提交哈希不变；成员工作区有未提交改动且与并回范围重叠时并回被 git 拒绝（安全阀可见）。
 20. **存量用户代理重建（§8.2 第 2 条）**：批 4 生效后存量成员首连激活 → 用户代理换新（cwd=成员环境）→ 旧会话只读归档不再路由；新消息全部落新会话。
+21. **机主 worker 组新建对话（2026-12-25 机主对齐）**：机主在 worker 分组「新建对话」首发 → createSession 随带 targetWorkerId → 名册校验通过后落 `worker_identity`（CLI 库可查）→ 会话按 worker 身份注入提示词（精简模式角色行 = worker、标准模式不注入 master 协作段）→ 模型自称该 worker 而非项目总管；名册未命中（worker 已删除/停用）→ 创建被拒（结构化错误），不产生无身份会话；机主在主智能体组/顶层新建 → 行为不变（master 会话）。
 
 ## 13. 批次划分
 

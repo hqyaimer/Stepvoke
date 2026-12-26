@@ -435,6 +435,12 @@ export { IOpsPanelService } from "#src/ops-panel/contract.js";
 // 项目环境变量表（2026-12-03，specs/project-env-vars.md）：服务描述符（同款 renderer
 // 可达纪律；repo/service/migration 是 node 侧，经深路径消费）。
 export { IProjectEnvService } from "#src/project-env/contract.js";
+// 项目模板（0.0.8 批 3，specs/project-templates.md）：服务描述符（同款纪律）。
+// Bugfix（真机 dev 实测 util.inherits is not a function）：工厂实现顶层 import yauzl
+// （zip 解包），曾从本桶导出导致 renderer 经 @stepvoke/services 桶把 yauzl 拉进浏览器
+// bundle（浏览器 util polyfill 无 inherits）。工厂是 node 侧（host node.ts 深路径消费），
+// 与 ops-panel/project-env 同款：桶只出描述符，不出实现。
+export { IProjectTemplatesService } from "#src/project-templates/contract.js";
 // 共享面文件登记表（2026-12-13，specs/partner-agents.md §6）：服务描述符（同款纪律）。
 export { IAgentFilesService } from "#src/agent-files/contract.js";
 export type {

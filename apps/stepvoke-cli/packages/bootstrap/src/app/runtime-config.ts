@@ -171,6 +171,9 @@ export function resolveAppRuntimeConfig(input: {
         env: options.env,
       }),
     runtimeFeatures: pluginRuntimeFeatures,
+    // 精简提示词模式（0.0.8 批 4，specs/concise-prompt-mode.md）：CLI 配置（env 注入）
+    // 进程级快照——会话级 options.runtimeConfig 不覆盖（进程内恒定，切换不发生中途）。
+    promptInjectionMode: configResult.config.promptInjection.mode,
     language: options.runtimeConfig?.language,
     titleGeneration,
     workingDirectory,

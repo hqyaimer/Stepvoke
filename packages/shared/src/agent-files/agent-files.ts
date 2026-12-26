@@ -199,23 +199,27 @@ export function isAgentFileVisibleTo(
   return computeVisiblePersons(entry).includes(personId);
 }
 
-/** 对账周期设置（specs/partner-agents.md §7；仅合伙制项目生效，单 master 项目不挂）。 */
+/** 巡检周期设置（specs/partner-agents.md §7；仅合伙制项目生效，单 master 项目不挂）。 */
 export const AGENT_RECONCILE_DEFAULT_CRON = "0 4 * * *";
 
-/** 对账系统订阅（触发器注册表 system 型 + schedule；specs §7 实现挂点）。 */
+/**
+ * 巡检系统订阅（触发器注册表 system 型 + schedule；specs §7 实现挂点）。机制名对账轮
+ * 不变；触发器展示名 2026-12-26 用户裁决改「多用户进度巡检」（原「对账」用户不可读），
+ * 存量合伙制项目靠幂等 name 比对自动重播种改名。
+ */
 export const AGENT_RECONCILE_TRIGGER_ID = "trg-agent-reconcile";
-export const AGENT_RECONCILE_TRIGGER_NAME = "对账";
+export const AGENT_RECONCILE_TRIGGER_NAME = "多用户进度巡检";
 
-/** 对账订阅 README（触发器文件夹详情/系统提示词注入，同 ops-panel 订阅先例）。 */
+/** 巡检订阅 README（触发器文件夹详情/系统提示词注入，同 ops-panel 订阅先例）。 */
 export const AGENT_RECONCILE_TRIGGER_README = [
-  "系统播种的对账轮（合伙人制多管理节点，specs/partner-agents.md §7）。",
+  "系统播种的多用户进度巡检（合伙人制多用户协同，specs/partner-agents.md §7）。",
   "",
   "- 订阅者：项目主智能体（master）；任何智能体与用户不可停用/删除/修改本条目。",
   "- 到点：引擎按注册表 schedule 定时 fire（默认每日 04:00，项目设置可调 cron/interval，",
-  "  可设「仅手动」关闭定时）；无 diff 时不唤醒（对账是定期消除盲区，不是例行播报）。",
+  "  可设「仅手动」关闭定时）；无变更时不唤醒（巡检是定期消除盲区，不是例行播报）。",
   "- 手动同步：master 会话 /sync 命令，或直接调用 ManageAgentFiles reconcile_report。",
-  "- 流程：查登记表水位 diff（谁改了什么）→ 自愈扫描（补登/墓碑/hash 配对改名）→",
-  "  master 自主裁量阅读 → 写对账注记到 .stepvoke/agents/shared/coord/ →",
+  "- 流程：查共享文件登记表水位 diff（谁改了什么）→ 自愈扫描（补登/墓碑/hash 配对改名）→",
+  "  master 自主裁量阅读 → 写巡检注记到 .stepvoke/agents/shared/coord/ →",
   "  ManageAgentFiles mark_reconciled 推进水位。",
   "- 「清单是视野，不是任务清单」：diff 只用于消除盲区与发现冲突，不得越级指挥域内细节。",
 ].join("\n");
@@ -226,8 +230,8 @@ export const agentReconcileScheduleSchema = z
     mode: z.enum(["cron", "interval", "manual"]),
     /** mode=cron 时的 5 段 cron 表达式（本机时区）。 */
     cron: z.string().min(1).max(64).optional(),
-    /** mode=interval 时的间隔分钟数（≥15——对账定位是定期消除盲区，不鼓励高频）。 */
-    intervalMinutes: z.number().int().min(15).max(10_080).optional(),
+    /** mode=interval 时的间隔分钟数（下限 1：2026-12-21 用户裁决放开 15 下限——无 diff 到点静默跳过不唤醒 master，短周期空转零成本，测试期需要分钟级间隔；上限 10080 = 7 天）。 */
+    intervalMinutes: z.number().int().min(1).max(10_080).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

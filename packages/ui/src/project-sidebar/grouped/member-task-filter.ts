@@ -38,3 +38,24 @@ export function filterMemberRelatedTasks(params: {
     (task) => task.relatedUserIds?.includes(params.personId) === true,
   );
 }
+
+/**
+ * 成员归属判定（2026-12-18 机主过滤，specs/multi-user.md §6.1 机主段）：带
+ * partnerPersonId 章的会话 = 成员名下会话（用户代理 + 成员私有/派发 worker 会话）。
+ * 批 4 输入门收口后成员只能在自己名下会话发言，relatedUserIds 记账必然伴随归属章，
+ * 故归属章一项即完整判据（「成员发过言的共享会话」形态已不存在）。
+ */
+export function isMemberAttributedTask(
+  task: Pick<ProjectTask, "partnerPersonId">,
+): boolean {
+  return task.partnerPersonId != null;
+}
+
+/**
+ * 机主「只看自己的会话」过滤（2026-12-18，specs/multi-user.md §6.1 机主段）：切换按钮
+ * 激活时隐藏全部成员归属会话，master/worker/触发器等机主侧会话保持原样。与成员过滤
+ * （上方两函数）共用同一 meta 数据面，机主全量视图在未激活时零回归。
+ */
+export function filterOwnerOwnTasks(params: { tasks: ProjectTask[] }): ProjectTask[] {
+  return params.tasks.filter((task) => !isMemberAttributedTask(task));
+}

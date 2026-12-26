@@ -2,11 +2,23 @@
    （文件行数上限）：幂等播种 `system` 型条目 + `<id>/README.md` 说明——缺失/被删/被破坏
    时重建，已存在且完好（事件与豁免规则一致）时原样返回。系统订阅不可被任何智能体或
    用户停用/删除/修改（引擎与 ManageTriggers 双层拒绝）；事件不经调度器，由播种方服务
-   直接驱动投递（面板唤醒链见 system-wakeup.ts）。 */
-import { mkdir, writeFile } from "node:fs/promises";
+   直接驱动投递（唤醒链见 system-wakeup.ts）。2026-12-26 运营面板退役后，现存播种方
+   仅合伙人制对账轮（agent-files/reconcileScheduler）；面板订阅 trg-ops-panel 走退役
+   修剪（pruneRetiredSystemSubscription）。 */
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isSystemTriggerEntry, triggerReadmeFileName, type TriggerEntry } from "@stepvoke/shared";
-import { appendAudit, mutateRegistry, type RegistryWritableState } from "./registry-io.js";
+import {
+  isSystemTriggerEntry,
+  makeTriggerSessionKey,
+  triggerReadmeFileName,
+  type TriggerEntry,
+} from "@stepvoke/shared";
+import {
+  appendAudit,
+  mutateRegistry,
+  saveSessionBindings,
+  type RegistryWritableState,
+} from "./registry-io.js";
 
 /** 触发器根目录（engine/registry-io 各留一份私有定义的同款；本地私有避免跨文件引私有物）。 */
 function triggersRoot(workspacePath: string): string {
@@ -126,4 +138,72 @@ export async function ensureSystemSubscriptionEntry(
     deps.log(`system subscription ${params.subscription.id} seeded for ${params.workspacePath}`);
   }
   return result;
+}
+
+/** 退役系统订阅触发器 id：运营面板订阅（播种方已随 2026-12-26 面板退役删除）。 */
+export const RETIRED_OPS_PANEL_TRIGGER_ID = "trg-ops-panel";
+
+/**
+ * 平台侧移除系统订阅条目（幂等——无条目即零写入）：splice 注册表条目（仅 `kind===
+ * "system"` 判别命中才删，防同名普通条目误伤）+ README 目录 best-effort 删除 + 绑定
+ * 会话记录清理。系统条目受双层拒改保护正常途径删不掉，只能走本平台通道——两个消费方：
+ * 退役修剪（trg-ops-panel，引擎挂载时）与条件性移除（trg-agent-reconcile，合伙制判定
+ * 不再命中时由播种方调用，2026-12-26 用户裁决「没设置多用户的项目不该有该触发器」）。
+ */
+export async function removeSystemSubscriptionEntry(
+  deps: SystemSubscriptionDeps,
+  params: { workspacePath: string; triggerId: string },
+): Promise<void> {
+  const state = await deps.resolveState(params.workspacePath);
+  if (state.registry === null) return;
+  const isTargetEntry = (candidate: TriggerEntry): boolean =>
+    candidate.id === params.triggerId && candidate.config.kind === "system";
+  if (!state.registry.triggers.some(isTargetEntry)) return;
+  await mutateRegistry(state, (registry) => {
+    for (let index = registry.triggers.length - 1; index >= 0; index -= 1) {
+      const candidate = registry.triggers[index];
+      if (candidate !== undefined && isTargetEntry(candidate)) {
+        registry.triggers.splice(index, 1);
+      }
+    }
+  });
+  // README 目录 best-effort 删除（条目已不在注册表，目录无消费方；失败不阻塞）。
+  try {
+    await rm(join(triggersRoot(params.workspacePath), params.triggerId), {
+      recursive: true,
+      force: true,
+    });
+  } catch (error) {
+    deps.log(
+      `system subscription dir cleanup failed for ${params.workspacePath}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+  // 绑定会话记录一并清理（该 key 的绑定表残留无消费方）。
+  const bindingKey = makeTriggerSessionKey(params.triggerId);
+  if (state.sessionBindings[bindingKey] !== undefined) {
+    delete state.sessionBindings[bindingKey];
+    await saveSessionBindings(state);
+  }
+  // 不写被删条目的审计（appendAudit 落 <id>/log/audit.jsonl，会把刚删除的 <id>/
+  // 目录重建——清理被自己撤销）；引擎日志即移除记录。
+  deps.log(
+    `system subscription ${params.triggerId} removed from ${params.workspacePath}`,
+  );
+}
+
+/**
+ * 退役系统订阅修剪（2026-12-26 运营面板退役，specs/requirements-approval-feedback-panel.md
+ * §0-A）：播种方已删除，存量工作区注册表里的 trg-ops-panel 条目由引擎挂载时一次性移除。
+ * 2026-12-26 起委托通用 removeSystemSubscriptionEntry（条件性移除共用同一实现）。
+ */
+export async function pruneRetiredSystemSubscription(
+  deps: SystemSubscriptionDeps,
+  params: { workspacePath: string },
+): Promise<void> {
+  await removeSystemSubscriptionEntry(deps, {
+    workspacePath: params.workspacePath,
+    triggerId: RETIRED_OPS_PANEL_TRIGGER_ID,
+  });
 }

@@ -1,4 +1,10 @@
-import { decodeFilePathUriEscapes, isAbsoluteFilePath, joinFilePath } from "@/lib/path.js";
+import {
+  decodeFilePathUriEscapes,
+  getContainingDirectoryPath,
+  getPathLeaf,
+  isAbsoluteFilePath,
+  joinFilePath,
+} from "@/lib/path.js";
 import { stripBalancedAssistantPathQuotes } from "@/lib/assistantPathQuotes.js";
 
 interface ParsedMarkdownFileLink {
@@ -10,6 +16,11 @@ interface ParsedMarkdownFileLink {
 export interface MarkdownFileLinkResolveOptions {
   /** 当前 workspace Host 报告的用户 Home；Renderer 不自行读取本机 Home。 */
   homePath?: string;
+  /**
+   * md 源文件绝对路径。提供后，纯文件名与 `./x`、`../x` 相对引用按 md 所在目录解析
+   * （CommonMark 语义）；缺席时保持既有 workspace 根拼接行为，聊天消息场景不受影响。
+   */
+  relativeBasePath?: string;
 }
 
 const LINE_AND_COLUMN_SUFFIX_RE = /^(?<path>.+):(?<line>\d+):(?<column>\d+)$/;
@@ -176,6 +187,58 @@ function resolveContainedWorkspaceRelativePath(
   return joinFilePath(workspacePath, normalizedRelativePath.replaceAll("/", separator));
 }
 
+/**
+ * 以 md 所在目录为基准做词法拼接。与 workspace 模式不同，这里允许 `..` 回退越过
+ * md 目录（`../assets/x.png` 是合法引用），只拒绝越过文件系统根的逃逸。
+ */
+function resolvePathRelativeToBaseDir(baseDir: string, relativePath: string): string | null {
+  const trimmedBaseDir = baseDir.trim();
+  let rootDepth: number;
+  if (/^(\\\\|\/\/)/.test(trimmedBaseDir)) {
+    rootDepth = 2;
+  } else if (/^[a-zA-Z]:[\\/]/.test(trimmedBaseDir)) {
+    rootDepth = 1;
+  } else if (trimmedBaseDir.startsWith("/")) {
+    rootDepth = 0;
+  } else {
+    return null;
+  }
+
+  const useBackslash = trimmedBaseDir.includes("\\") && !trimmedBaseDir.includes("/");
+  const stack = trimmedBaseDir.split(/[\\/]/).filter((segment) => segment.length > 0);
+  for (const segment of relativePath.replace(/\\/g, "/").split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      if (stack.length <= rootDepth) return null;
+      stack.pop();
+      continue;
+    }
+    stack.push(segment);
+  }
+
+  if (/^(\\\\|\/\/)/.test(trimmedBaseDir)) {
+    return useBackslash ? `\\\\${stack.join("\\")}` : `//${stack.join("/")}`;
+  }
+  if (/^[a-zA-Z]:[\\/]/.test(trimmedBaseDir)) {
+    return stack.join(useBackslash ? "\\" : "/");
+  }
+  return `/${stack.join("/")}`;
+}
+
+/**
+ * md 目录基准下可解析的相对引用形态：`./x`、`../x`，以及带扩展名的裸文件名。
+ * 裸名与 rehype 改写期对裸链接的口径一致（有扩展名才按文件处理），无扩展名裸词
+ * 可能是站内锚点等非文件引用，不拦截。
+ */
+function isBaseRelativeMarkdownHref(path: string): boolean {
+  // Home 相对路径（~/x、./~/x）必须留给 home 分支解析，不能被 md 目录截胡。
+  if (/^(\.\/)?~/.test(path)) return false;
+  if (path.startsWith("./") || path.startsWith("../")) return true;
+  if (path.startsWith("/") || path.startsWith("#")) return false;
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(path)) return false;
+  return /\.[^./\\]+$/.test(getPathLeaf(path));
+}
+
 export function parseMarkdownFileLinkTarget(href: string): ParsedMarkdownFileLink {
   // 只在路径归一化阶段解码一次；入口提前 decode 会让 `%2520` 变成 `%20`，
   // 再由 normalizeMarkdownFilePath 解码成空格，破坏文件名中的字面 percent-escape。
@@ -261,6 +324,24 @@ export function resolveMarkdownFileLink(
     };
   }
 
+  const baseDir = options.relativeBasePath
+    ? getContainingDirectoryPath(options.relativeBasePath)
+    : null;
+  const canResolveAgainstBaseDir = Boolean(baseDir && isAbsoluteFilePath(baseDir));
+  if (canResolveAgainstBaseDir && baseDir && isBaseRelativeMarkdownHref(parsedTarget.path)) {
+    // md 预览场景：同目录图片/链接此前只按 workspace 根拼接，md 不在根目录时整篇
+    // 相对引用全部解析错。改为按 md 所在目录解析（CommonMark 语义）；越界逃逸按拒绝处理。
+    const relativeHref = parsedTarget.path.replace(/^\.?\//, "");
+    const resolvedAgainstBase = resolvePathRelativeToBaseDir(baseDir, relativeHref);
+    if (resolvedAgainstBase) {
+      return {
+        ...parsedTarget,
+        path: resolvedAgainstBase,
+      };
+    }
+    return null;
+  }
+
   if (
     isWorkspaceRelativeFileHref(parsedTarget.path) ||
     isBareWorkspaceRelativeFileHref(parsedTarget.path)
@@ -285,27 +366,38 @@ export function resolveMarkdownFileLink(
     };
   }
 
-  if (
-    workspacePath &&
-    parsedTarget.path.startsWith("/") &&
-    !isLikelyUnixAbsoluteFilePath(parsedTarget.path)
-  ) {
+  if (parsedTarget.path.startsWith("/") && !isLikelyUnixAbsoluteFilePath(parsedTarget.path)) {
     // 远程 workspace 常见 `/workspace`、`/repo` 这类非系统根目录。
     // 如果链接已经位于当前 workspace 内，不能再按 Markdown 根相对路径拼接一次。
-    if (isPathInsideWorkspaceRoot(parsedTarget.path, workspacePath)) {
+    if (workspacePath && isPathInsideWorkspaceRoot(parsedTarget.path, workspacePath)) {
       return parsedTarget;
     }
-    // Streamdown/rehype-harden 会把 `./flappy.html` 规范化成 `/flappy.html`。
-    // 这里的前导 `/` 表示 markdown 根相对链接，不是系统根目录；否则会误去 stat `/flappy.html`。
-    const containedPath = resolveContainedWorkspaceRelativePath(
-      workspacePath,
-      parsedTarget.path.slice(1),
-    );
-    if (!containedPath) return null;
-    return {
-      ...parsedTarget,
-      path: containedPath,
-    };
+    if (canResolveAgainstBaseDir && baseDir) {
+      // Streamdown/rehype-harden 会把 `./flappy.html` 规范化成 `/flappy.html`，md 预览
+      // 场景无法再区分 `./x` 与根相对 `/x`；优先按 md 所在目录解析，而不是 workspace 根。
+      const resolvedAgainstBase = resolvePathRelativeToBaseDir(baseDir, parsedTarget.path.slice(1));
+      if (resolvedAgainstBase) {
+        return {
+          ...parsedTarget,
+          path: resolvedAgainstBase,
+        };
+      }
+      return null;
+    }
+    if (!workspacePath) {
+      // 旧行为：无 workspace 上下文时落到下方绝对路径分支原样返回。
+    } else {
+      // 这里的前导 `/` 表示 markdown 根相对链接，不是系统根目录；否则会误去 stat `/flappy.html`。
+      const containedPath = resolveContainedWorkspaceRelativePath(
+        workspacePath,
+        parsedTarget.path.slice(1),
+      );
+      if (!containedPath) return null;
+      return {
+        ...parsedTarget,
+        path: containedPath,
+      };
+    }
   }
 
   if (isAbsoluteMarkdownFileHref(href, parsedTarget.path)) {

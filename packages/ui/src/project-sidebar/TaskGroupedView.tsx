@@ -74,6 +74,7 @@ import { taskKey } from "@/project-sidebar/grouped/ids.js";
 import {
   filterMemberRelatedTasks,
   filterMemberScopedTasks,
+  filterOwnerOwnTasks,
 } from "@/project-sidebar/grouped/member-task-filter.js";
 import { useWorkerGroupMaterialization } from "@/project-sidebar/grouped/useWorkerGroupMaterialization.js";
 import { projectKey } from "@/project-sidebar/view.js";
@@ -204,6 +205,8 @@ export function TaskGroupedView({
   }, [tasks, enteredProject]);
   // 成员会话过滤（2026-12-13 二轮裁决，specs/multi-user.md §6.1）：项目行切换按钮的
   // 「与我相关」态在本页收敛。机主不受影响（零回归）；过滤规则见 grouped/member-task-filter.ts。
+  // 机主过滤（2026-12-18，同 §6.1 机主段）：同一切换按钮对机主是「只看自己的」——
+  // 激活时隐藏成员归属会话（partnerPersonId 章），未激活保持全量。
   const principal = usePrincipal();
   const relatedOnly = useMemberSessionFilterStore(
     (state) => (enteredProject ? (state.relatedOnlyByProjectId[enteredProject.id] ?? false) : false),
@@ -217,11 +220,17 @@ export function TaskGroupedView({
     });
   }, [scopedTasks, organization.structure, principal]);
   const relatedScopedTasks = useMemo(() => {
-    if (principal.role !== "member" || !relatedOnly) return memberScopedTasks;
-    return filterMemberRelatedTasks({
-      tasks: memberScopedTasks,
-      personId: principal.personId,
-    });
+    if (principal.role === "member") {
+      if (!relatedOnly) return memberScopedTasks;
+      return filterMemberRelatedTasks({
+        tasks: memberScopedTasks,
+        personId: principal.personId,
+      });
+    }
+    if (principal.role === "owner" && relatedOnly) {
+      return filterOwnerOwnTasks({ tasks: memberScopedTasks });
+    }
+    return memberScopedTasks;
   }, [memberScopedTasks, principal, relatedOnly]);
   // 用户代理组本人视图标题覆盖（2026-12-14 用户裁决）：成员看自己的组 = 「用户代理」，
   // 机主保持 DB 标题「用户代理-<成员名>」。观看者身份下传给三个组标题渲染面。
@@ -297,7 +306,13 @@ export function TaskGroupedView({
   const layout = useMemo(() => {
     // 停用即隐藏（2026-11-17 裁决）：worker 组是编制投影，只显示 active worker 的组；
     // workers（useWorkers）已按 status 过滤，停用 worker 的组连同其历史会话整段隐藏。
-    const activeWorkerGroupIds = new Set(workers.map((worker) => workerGroupId(worker.id)));
+    // enteredProject 为 null（树模式全量渲染）时名册读取也从未发生（workers 空），集合
+    // 自然为空 → worker 组不参与「停用即隐藏」过滤（保持全量语义零回归）。
+    const activeWorkerGroupIds = new Set(
+      enteredProject
+        ? workers.map((worker) => workerGroupId(enteredProject.id, worker.id))
+        : workers.map((worker) => workerGroupId("", worker.id)),
+    );
     return buildAgentTreeLayout(drag.view, projects, enteredProject, { activeWorkerGroupIds });
   }, [drag.view, projects, enteredProject, workers]);
   const triggerEntriesByOwner = useMemo(
@@ -601,8 +616,9 @@ export function TaskGroupedView({
                 workspaceIdentity={workspaceIdentity}
                 activeTaskId={activeTaskId}
                 tooltipsDisabled={drag.dragging}
-                // 与会话行同一导航链路（rowActions.onSelectTask → onSelect），绑定 taskId
-                // 缺失（尚未触发）时条目本身不可点击，不会走到这里。
+                // 与会话行同一导航链路（rowActions.onSelectTask → onSelect）；绑定 taskId
+                // 缺失的条目点击走触发记录整页（条目内部经 triggerHistoryOpenStore 桥），
+                // 不会走到这里。
                 onSelectTask={(path, taskId, identity) =>
                   stableRowActions.onSelectTask(path, taskId, identity)
                 }

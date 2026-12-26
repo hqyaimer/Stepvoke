@@ -77,6 +77,11 @@ function formatRouteEventsModelContent(output: unknown): string {
 export const routeEventsToolEntry: ToolEntry = {
   capability: "Mark topic routing for events delivered to this dispatcher session",
   metadata: {
+    // 按需加载打标（specs/concise-prompt-mode.md §5.2）：触发器模块（dispatcher 路由）。
+    // 本工具在所有有引擎的桌面会话注册（越权调用由引擎机制层拒绝），但只有分发器会话
+    // 真正使用——defer 后非分发器会话不再白付 schema，分发器会话一次搜索即加载。
+    shouldDefer: true,
+    searchHint: "triggers module: dispatcher routing of trigger events to topic sessions",
     name: ROUTE_EVENTS_TOOL_NAME,
     description: [
       "Route the events delivered to this dispatcher session (dispatcher-routing triggers only): decide per event whether it continues an existing topic session or starts a new one, and mark the decision with REFERENCE IDS — the system forwards the original event payloads verbatim to the target sessions, so never restate or copy event content into this call.",

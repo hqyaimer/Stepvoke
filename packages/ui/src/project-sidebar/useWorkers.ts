@@ -55,19 +55,21 @@ export function useWorkers(projectRootPath: string | null): {
         setAvailable(false);
         return;
       }
-      setWorkers(
-        parsed.data.workers
-          .filter((worker) => worker.status === "active")
-          .map((worker) => ({
-            id: worker.id,
-            name: worker.name,
-            description: worker.description,
-          })),
-      );
+      const active = parsed.data.workers
+        .filter((worker) => worker.status === "active")
+        .map((worker) => ({
+          id: worker.id,
+          name: worker.name,
+          description: worker.description,
+        }));
+      logger.info("[workers] 名册读取完成", { path: registryPath, active: active.length });
+      setWorkers(active);
       setAvailable(true);
     } catch (error) {
       // 缺失 = 项目还没有编制（合法空态）；其他读失败（如 remote 工作区）同样静默为空。
-      logger.debug("[workers] 读取 worker 注册表失败，按空编制渲染", {
+      // 2026-12-23 诊断升级：读失败曾走 debug（不落盘）——模板建项目 worker 组未物化的
+      // 排查中无法区分「合法空态」与「读失败」，升 warn 留痕（缺失是常态，路径含 info 折抵噪音）。
+      logger.warn("[workers] 读取 worker 注册表失败，按空编制渲染", {
         path: registryPath,
         error: String(error),
       });

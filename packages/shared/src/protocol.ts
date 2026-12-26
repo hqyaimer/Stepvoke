@@ -310,6 +310,17 @@ export interface AppSettings {
   triggerScriptResidentPerWorkspace?: number;
   /** 常驻脚本触发器并发配额（全局兜底）；默认 60（原硬编码 4）。只约束 resident 常驻进程。 */
   triggerScriptResidentGlobalMax?: number;
+  /**
+   * 精简版提示词注入模式（0.0.8 批 4，specs/concise-prompt-mode.md）：standard（缺省）=
+   * 完整注入集；concise = 独立最小提示词。经 host resolveSpawnEnv 注入 CLI env，
+   * agent 进程级快照生效（改动下次 agent 启动生效，保护 KV cache）。
+   */
+  promptInjectionMode?: "standard" | "concise";
+  /**
+   * 模型无输出空闲超时毫秒（同 spec §3）：1000..3600000；缺席 = CLI 缺省 600000。
+   * 注入链与生效粒度同 promptInjectionMode。
+   */
+  modelStreamIdleTimeoutMs?: number;
   recentProjects: string[]; // 最近项目列表，最多保留 10 个
   locale: Locale; // 界面语言
   /**

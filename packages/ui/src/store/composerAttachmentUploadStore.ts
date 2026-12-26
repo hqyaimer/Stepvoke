@@ -33,6 +33,11 @@ export interface ComposerAttachmentUploadItem extends ChatComposerAttachment {
   adopted: boolean;
   showComplete: boolean;
   localZeroCopy: boolean;
+  /**
+   * localPath 附件（桌面文件选择器）的图片预览 data URL。粘贴/拖拽附件自带
+   * File → objectUrl，不走这条链；读取失败（超限/不可读）保持缺席，chip 退化为图标。
+   */
+  previewDataUrl?: string;
 }
 
 interface ComposerAttachmentUploadStoreState {

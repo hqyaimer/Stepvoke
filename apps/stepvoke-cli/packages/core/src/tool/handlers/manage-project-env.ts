@@ -77,6 +77,9 @@ export const manageProjectEnvHandler: ToolHandler = async (input, context) => {
 export const manageProjectEnvToolEntry: ToolEntry = {
   capability: "Manage the project environment variable table (list/set/delete per-project config)",
   metadata: {
+    // 按需加载打标（specs/concise-prompt-mode.md §5.2）：环境变量模块工具。
+    shouldDefer: true,
+    searchHint: "project env module: per-project environment variables backing trigger envKeys",
     name: MANAGE_PROJECT_ENV_TOOL_NAME,
     description: [
       "Manage this project's environment variable table (specs/project-env-vars.md): API keys, endpoints, tokens, feature switches and other per-project configuration - the values a trigger script consumes via its envKeys declaration. NEVER hardcode secrets or deployment-specific values in script code; put them here so configuration can change without rewriting triggers and scripts stay safe to share.",

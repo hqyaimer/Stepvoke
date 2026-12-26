@@ -889,6 +889,19 @@ html[data-document-hidden] *::after {
 }
 
 /*
+ * 修复原因：消息流看板横向滚动在 macOS 上"滚不动"（用户报障，Windows 正常）。上面的
+ * `* { scrollbar-color: … }` 全局规则会让 Chromium ≥121 忽略 ::-webkit-scrollbar 自定义样式，
+ * 改按平台行为渲染：Windows 是常驻经典滚动条（可见可拖），macOS 是悬浮式（overlay）滚动条——
+ * 静止时完全不可见，且横轴滚动条只有在已产生横向滚动后才出现，横向滚动入口等于消失。
+ * 这里对看板滚动容器把标准 scrollbar-color 重置回 auto（与下方三个框架帧同机制），重新启用
+ * ::-webkit-scrollbar 全局样式，macOS 也渲染常驻经典滚动条。overscroll-behavior-x 由
+ * FlowBoardPage 的 overscroll-x-none 承担（防边缘横扫落进浏览器手势）。
+ */
+[data-flow-board-scroll] {
+  scrollbar-color: auto;
+}
+
+/*
  * 修复原因：xterm 自己的 viewport 会吃到全局滚动条样式，在终端右侧露出一条独立滚动条。
  * 终端滚动仍交给 xterm 内部处理，这里只隐藏原生滚动条，避免终端面板出现额外视觉噪音。
  */

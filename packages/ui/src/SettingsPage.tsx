@@ -1,5 +1,3 @@
-import { DataSyncSection } from "@/data-sync/index.js";
-import { getWorkspaceSourceServerId } from "@/conversation-workspace-target/sourceIdentity.js";
 /* oxlint-disable eslint(max-lines) */
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 import { useStore } from "zustand";
@@ -43,8 +41,6 @@ import { DesktopWindowFrame } from "@/DesktopWindowFrame.js";
 import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { usePrincipal } from "@/principal/PrincipalContext.js";
-import { logger } from "@/logger.js";
-import { getPathLeaf } from "@/lib/path.js";
 import { useProviderSettingsView } from "@/hooks/useProviderSettingsView.js";
 import { useUsageEntitlement } from "@/hooks/useUsageEntitlement.js";
 import {
@@ -52,15 +48,12 @@ import {
   clearPendingSettingsPluginOrigin,
   clearPendingSettingsPluginScopeKey,
   consumeInitialSettingsSection,
-  consumePendingSettingsSourceServerId,
-  consumePendingSettingsSourceServerDetails,
   consumePendingSettingsPluginOrigin,
   consumePendingSettingsPluginScopeKey,
   consumePendingSettingsPluginTab,
   consumePendingSettingsModelProviderTarget,
   consumePendingSettingsUsageTab,
   resolveSettingsSection,
-  setPendingSettingsSectionIntent,
   shouldFallbackSettingsUsageTabToApp,
   writeLastSettingsSectionPreference,
   type SettingsModelProviderTarget,
@@ -71,16 +64,10 @@ import {
   resolveEntitledAccountProviderAccessFingerprint,
 } from "@/lib/accountProviderAccess.js";
 import { buildUsageEntitlementCacheKey } from "@/lib/usageEntitlementCache.js";
-import {
-  ArchiveManagement,
-  ProjectManagement,
-  useOptionalProjectDirectory,
-} from "@/project-sidebar/index.js";
-import { resolveRecentRemoteProjectPreference } from "@/project-sidebar/remote-project-connection.js";
+import { ArchiveManagement, ProjectManagement } from "@/project-sidebar/index.js";
 import { ModelProviderSection } from "@/settings/ModelProviderSection.js";
-import { useCodingPlanUpgradeDialog } from "@/settings/CodingPlanUpgradeDialogProvider.js";
 import { useEnterpriseCodingPlanProducts } from "@/settings/model-provider-section/useEnterpriseCodingPlanProducts.js";
-import { UsageStatsSection, type UsageStatsSectionTab } from "@/settings/UsageStatsSection.js";
+import { type UsageStatsSectionTab } from "@/settings/UsageStatsSection.js";
 import {
   buildCodingPlanUsageSources,
   type CodingPlanUsageSource,
@@ -90,13 +77,12 @@ import { SubagentsSection } from "@/settings/SubagentsSection.js";
 import { AutomationsSection } from "@/settings/AutomationsSection.js";
 import { SegmentPill } from "@/settings/PluginStoreListView.js";
 import { PluginsSection } from "@/settings/PluginsSection.js";
-import { HooksSection } from "@/settings/HooksSection.js";
 import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSection.js";
-import { MemorySettingsSection } from "@/settings/MemorySettingsSection.js";
 import { TriggersSettingsSection } from "@/settings/TriggersSettingsSection.js";
+import { ProjectTemplatesSection } from "@/settings/ProjectTemplatesSection.js";
 import { LanRemoteControlSettingsSection } from "@/settings/LanRemoteControlSettingsSection.js";
+import { MultiUserCollabSection } from "@/settings/MultiUserCollabSection.js";
 import { ModelPresetsSection } from "@/settings/ModelPresetsSection.js";
-import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
 import { ComputerUseSection } from "@/settings/ComputerUseSection.js";
 import { ShortcutSettingsSection } from "@/settings/ShortcutSettingsSection.js";
@@ -133,9 +119,6 @@ import {
   isSettingsSectionAvailable,
   resolveSettingsSectionForPlatform,
 } from "@/settingsPageHelpers.js";
-import { SourceServerManagementPanel } from "@/settings/SourceServerManagementPanel.js";
-import { useSourceServerManagementSnapshot } from "@/hooks/useSourceServerManagementSnapshot.js";
-import { useOptionalRemoteWorkspaceController } from "@/remote/useRemoteWorkspaceController.js";
 import { AppearanceSectionContent } from "./settingsCodePreview.js";
 import type { SettingsSectionId } from "@/lib/settingsNavigation.js";
 import { requestPluginStoreOpen } from "@/lib/pluginStoreNavigation.js";
@@ -309,9 +292,11 @@ export function SettingsPage({
   captionWorkspacePath,
   onBack,
   onCreateTask,
-  onOpenWorkspace,
-  onOpenRemoteWorkspace,
-  allowOpenWorkspace = true,
+  // Stepvoke(2026-12-18): [prune-settings-sections] 三个 props 原消费面在远程设备/数据同步
+  // 分支（随 0.0.8 批 2 裁剪摘除）；接口保留（Root 仍传），destructure 前缀 _ 表示有意闲置。
+  onOpenWorkspace: _onOpenWorkspace,
+  onOpenRemoteWorkspace: _onOpenRemoteWorkspace,
+  allowOpenWorkspace: _allowOpenWorkspace = true,
   onLogin,
   onLogout,
   user,
@@ -326,7 +311,7 @@ export function SettingsPage({
   onCreateTask?: (request?: CreateTaskRequest) => void;
   onOpenWorkspace?: () => void;
   onOpenRemoteWorkspace?: (preference?: RemoteConnectionOpenPreference) => void;
-  /** 远程设备卡「新任务」：激活该设备已打开的 tab 并开新草稿（Root 注入）。 */
+  /** 远程设备卡「新任务」：激活该设备已打开的 tab 并开新草稿（Root 注入）；入口已随分区裁剪闲置。 */
   allowOpenWorkspace?: boolean;
   onLogin?: () => void;
   onLogout?: () => void;
@@ -348,7 +333,9 @@ export function SettingsPage({
   const isLinuxDesktop = Boolean(isDesktop && !isMacDesktop && !isWindowsDesktop);
   const usesInlineWindowControls = Boolean(isWindowsDesktop || isLinuxDesktop);
   const platform = usePlatform();
-  const remoteWorkspaceController = useOptionalRemoteWorkspaceController();
+  // 远程设备分区随 0.0.8 批 2 裁剪摘除后，remoteWorkspaceController 的消费面（面板回调）
+  // 一并下线；Root 的远控对话框链路仍自持，hook 断开不影响。
+  // const remoteWorkspaceController = useOptionalRemoteWorkspaceController();
   const [activeSection, setActiveSection] = useState<SettingsSectionId>(() => {
     const initialSection = consumeInitialSettingsSection("general");
     const visibleInitialSection = resolveSettingsSectionForPlatform(
@@ -360,12 +347,6 @@ export function SettingsPage({
     writeLastSettingsSectionPreference(visibleInitialSection);
     return visibleInitialSection;
   });
-  const [targetSourceServerId, setTargetSourceServerId] = useState(
-    consumePendingSettingsSourceServerId,
-  );
-  const [targetSourceServerDetails, setTargetSourceServerDetails] = useState(
-    consumePendingSettingsSourceServerDetails,
-  );
   const [pluginTab, setPluginTab] = useState(() => consumePendingSettingsPluginTab());
   // Linux 关闭驻留托盘能力查询（spec：docs/desktop/linux-close-to-tray.md）：打开设置页时
   // 经 platform IPC 触发 main 侧探测（带 stale 缓存），用户装完 AppIndicator 扩展重开
@@ -434,13 +415,18 @@ export function SettingsPage({
   const setCodePreviewSettings = useStepvokeStore((state) => state.setCodePreviewSettings);
   const uiFontSizePx = useStepvokeStore((state) => state.uiFontSizePx);
   const setUiFontSizePx = useStepvokeStore((state) => state.setUiFontSizePx);
-  const hideProjectDeviceNames = useStepvokeStore((state) => state.hideProjectDeviceNames);
-  const setHideProjectDeviceNames = useStepvokeStore((state) => state.setHideProjectDeviceNames);
+  // hideProjectDeviceNames（远程设备面板「隐藏设备名」开关）消费面随分区裁剪摘除。
   const notificationEnabled = useStepvokeStore((state) => state.notificationEnabled);
   const setNotificationEnabled = useStepvokeStore((state) => state.setNotificationEnabled);
   const notificationSoundEnabled = useStepvokeStore((state) => state.notificationSoundEnabled);
   const setNotificationSoundEnabled = useStepvokeStore(
     (state) => state.setNotificationSoundEnabled,
+  );
+  const memberSessionNotificationEnabled = useStepvokeStore(
+    (state) => state.memberSessionNotificationEnabled,
+  );
+  const setMemberSessionNotificationEnabled = useStepvokeStore(
+    (state) => state.setMemberSessionNotificationEnabled,
   );
   const usageProviderSettingsRead = useProviderSettingsView();
   const usageProviderSettingsView =
@@ -692,7 +678,7 @@ export function SettingsPage({
   // // 「通用」页「打开引导」打开职业引导；迁移向导只从数据同步页「迁移」进入。
   // const openOccupationOnboarding = () => setNewUserOnboardingOpen(true);
   // Stepvoke(2026-11-22): [hide-upstream-account] 隐藏结束
-  const requestMigrationDialog = useStepvokeStore((state) => state.requestOnboardingDialog);
+  // 迁移向导入口原先只在数据同步分区（该分区已随 0.0.8 批 2 裁剪隐藏）。
   const setActiveSettingsSection = useCallback(
     (section: SettingsSectionId, fallbackSection: SettingsSectionId = activeSection) => {
       const resolvedSection = resolveSettingsSection(section, fallbackSection);
@@ -732,8 +718,7 @@ export function SettingsPage({
   // }, [setActiveSettingsSection]);
   // Stepvoke(2026-11-22): [hide-upstream-account] 隐藏结束
   const activeWorkspacePath = useTabStore((state) => state.activeWorkspacePath);
-  const activateTab = useTabStore((state) => state.activateTab);
-  const openSettingsTab = useTabStore((state) => state.openSettingsTab);
+  // activateTab/openSettingsTab 原服务远程设备分区「跳转侧栏/打开设置 tab」回调，随分区裁剪摘除。
   const tabs = useTabStore((state) => state.tabs);
   const workspaceTabs = useMemo(() => tabs.filter(isWorkspaceTab), [tabs]);
   // Settings 打开后 activeTab 会变成 settings，本地反查 activeTab 读 identity 会稳定丢失。
@@ -775,39 +760,12 @@ export function SettingsPage({
   );
   const selectDirectory = useSelectDirectory();
   const services = useServices();
-  const onboardingRecordService = services.onboardingRecordService;
   const localHostServices = useBaseWorkspaceServices();
-  const projectDirectory = useOptionalProjectDirectory();
   // SettingsPage 可能挂在远端 workspace 的 ServiceProvider 下；共享设置属于本机 Host，
   // 读写必须固定走本机 settingService，否则会写进远端 setting。
   const { settings: sharedSettings, update: updateSharedSettings } = useSettings({
     services: localHostServices,
   });
-  const sourceManagement = localHostServices.sourceServerManagementService;
-  const { snapshot: sourceManagementSnapshot } = useSourceServerManagementSnapshot(
-    sourceManagement,
-    {
-      onError: (error) =>
-        logger.warn("[SettingsPage] 读取 Source 状态失败", {
-          error: error instanceof Error ? error.message : String(error),
-        }),
-    },
-  );
-  const memoryWorkspaceDisplayNames = useMemo(() => {
-    const names = new Set<string>();
-    // Memory Scope 的项目顺序以 settings.json recentProjects 为准；打开中的
-    // Workspace 只补充尚未持久化的项目，不能抢占最近项目排序。
-    for (const path of sharedSettings?.recentProjects ?? []) {
-      const name = getPathLeaf(path).trim();
-      if (name) names.add(name);
-    }
-    for (const tab of workspaceTabs) {
-      const name = tab.label.trim() || getPathLeaf(tab.workspacePath).trim();
-      if (name) names.add(name);
-    }
-    return [...names];
-  }, [sharedSettings?.recentProjects, workspaceTabs]);
-  const memoryEnabled = sharedSettings?.memoryEnabled === true;
   // 常驻脚本并发配额（schema 默认 20/60；?? 兜底仅为 sharedSettings 尚未加载时的首帧渲染）。
   const triggerResidentPerWorkspace = sharedSettings?.triggerScriptResidentPerWorkspace ?? 20;
   const triggerResidentGlobalMax = sharedSettings?.triggerScriptResidentGlobalMax ?? 60;
@@ -888,10 +846,8 @@ export function SettingsPage({
         setActiveSettingsSection(section, activeSection);
         // 设置入口是一级路由边界。即使仍落在同一 section，也必须销毁旧的 New/Edit/Detail 子状态。
         setSettingsSectionNavigationVersion((version) => version + 1);
-        setTargetSourceServerId(section === "remoteDevices" ? detail?.sourceServerId : undefined);
-        setTargetSourceServerDetails(
-          section === "remoteDevices" && detail?.sourceServerDetails === true,
-        );
+        // 远程设备分区已随 0.0.8 批 2 裁剪隐藏，其 sourceServer 跳转意图经
+        // resolveSettingsSection 回落 general，不再携带子状态。
         if (section === "usage" && detail?.usageTab) {
           setUsageActiveTab(detail.usageTab);
         }
@@ -1087,29 +1043,6 @@ export function SettingsPage({
         action: "toggle_model_io_retention",
         trigger: "switch",
         operation: () => updateSharedSettings({ modelIoFullRetentionEnabled: enabled }),
-        completed: {
-          resultSource: "shared_settings",
-          stateAfter: enabled ? "enabled" : "disabled",
-        },
-      });
-    },
-    [updateSharedSettings],
-  );
-  const handleMemoryEnabledChange = useCallback(
-    async (enabled: boolean) => {
-      await runSettingsActionAsync({
-        featureId: "settings.memory",
-        action: "toggle_memory",
-        trigger: "switch",
-        operation: async () => {
-          await updateSharedSettings({ memoryEnabled: enabled });
-          // 手动修改反向回写 record，换号同步不会复活旧值；失败不阻塞开关。
-          await onboardingRecordService
-            ?.updateRecordPreferences({ memoryEnabled: enabled })
-            .catch((cause: unknown) => {
-              console.warn("[settings] 回写引导记录失败", String(cause));
-            });
-        },
         completed: {
           resultSource: "shared_settings",
           stateAfter: enabled ? "enabled" : "disabled",
@@ -1789,7 +1722,6 @@ export function SettingsPage({
                                     },
                                     operation: () => {
                                       setPluginNavigationOrigin(undefined);
-                                      setTargetSourceServerId(undefined);
                                       setSettingsSectionNavigationVersion((version) => version + 1);
                                       setActiveSettingsSection(id);
                                     },
@@ -1914,42 +1846,40 @@ export function SettingsPage({
                           // isWindowsDesktop && "pt-12",
                         )}
                       >
-                        {/* 数据同步自带标题与迁移入口，避免公共页头重复显示标题和间距。 */}
-                        {activeSection !== "dataSync" ? (
-                          <div>
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div className="flex min-w-0 flex-wrap items-center gap-3">
-                                {showActiveSectionTitle ? (
-                                  <h2 className="text-ui-settings-title font-semibold tracking-tight text-foreground lg:text-ui-settings-title-lg">
-                                    {activeSectionLabel}
-                                  </h2>
-                                ) : null}
-                                {!hasVisibleSettingsBreadcrumb && activeSectionMeta.titleBadgeId ? (
-                                  <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-ui-xs font-semibold tracking-normal text-foreground">
-                                    {intl.formatMessage({
-                                      id: activeSectionMeta.titleBadgeId,
-                                    })}
-                                  </span>
-                                ) : null}
-                                {activeSection === "usage" ? (
-                                  <SettingsUsageProviderTabs
-                                    activeTab={usageActiveTab}
-                                    codingPlanSources={usageCodingPlanSources}
-                                    onTabChange={handleUsageTabSelect}
-                                  />
-                                ) : null}
-                              </div>
+                        {/* 数据同步分区已随 0.0.8 批 2 裁剪隐藏（原「自带标题跳过页头」特判随之移除）。 */}
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex min-w-0 flex-wrap items-center gap-3">
+                              {showActiveSectionTitle ? (
+                                <h2 className="text-ui-settings-title font-semibold tracking-tight text-foreground lg:text-ui-settings-title-lg">
+                                  {activeSectionLabel}
+                                </h2>
+                              ) : null}
+                              {!hasVisibleSettingsBreadcrumb && activeSectionMeta.titleBadgeId ? (
+                                <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-ui-xs font-semibold tracking-normal text-foreground">
+                                  {intl.formatMessage({
+                                    id: activeSectionMeta.titleBadgeId,
+                                  })}
+                                </span>
+                              ) : null}
+                              {activeSection === "usage" ? (
+                                <SettingsUsageProviderTabs
+                                  activeTab={usageActiveTab}
+                                  codingPlanSources={usageCodingPlanSources}
+                                  onTabChange={handleUsageTabSelect}
+                                />
+                              ) : null}
                             </div>
-                            {activeSection === "general" ? (
-                              <GeneralSectionHeader localePreference={localePreference} />
-                            ) : null}
-                            {activeSection === "projects" ? (
-                              <p className="mt-2 max-w-2xl text-ui-base text-foreground-subtle">
-                                {intl.formatMessage({ id: "projectManagement.intro" })}
-                              </p>
-                            ) : null}
                           </div>
-                        ) : null}
+                          {activeSection === "general" ? (
+                            <GeneralSectionHeader localePreference={localePreference} />
+                          ) : null}
+                          {activeSection === "projects" ? (
+                            <p className="mt-2 max-w-2xl text-ui-base text-foreground-subtle">
+                              {intl.formatMessage({ id: "projectManagement.intro" })}
+                            </p>
+                          ) : null}
+                        </div>
                         <div className="space-y-8">
                           {activeSection === "general" ? (
                             <GeneralSectionContent
@@ -1963,6 +1893,17 @@ export function SettingsPage({
                               platform={platform}
                               notificationEnabled={notificationEnabled}
                               notificationSoundEnabled={notificationSoundEnabled}
+                              memberSessionNotificationEnabled={memberSessionNotificationEnabled}
+                              promptInjectionConcise={sharedSettings?.promptInjectionMode === "concise"}
+                              onPromptInjectionModeChange={(concise) =>
+                                updateSharedSettings({
+                                  promptInjectionMode: concise ? "concise" : "standard",
+                                })
+                              }
+                              modelStreamIdleTimeoutMs={sharedSettings?.modelStreamIdleTimeoutMs}
+                              onModelStreamIdleTimeoutMsChange={(timeoutMs) =>
+                                updateSharedSettings({ modelStreamIdleTimeoutMs: timeoutMs })
+                              }
                               closeToTrayOnWindows={closeToTrayOnWindows}
                               keepAwakeWhileRunning={sharedSettings?.keepAwakeWhileRunning ?? false}
                               desktopChromiumHardwareAccelerationEnabled={
@@ -2007,6 +1948,21 @@ export function SettingsPage({
                                     trigger: "switch",
                                   },
                                   operation: () => setNotificationSoundEnabled(enabled),
+                                  completed: {
+                                    resultSource: "local_commit",
+                                    stateAfter: enabled ? "enabled" : "disabled",
+                                  },
+                                  failureStage: "local_commit",
+                                })
+                              }
+                              setMemberSessionNotificationEnabled={(enabled) =>
+                                runUserAction({
+                                  input: {
+                                    featureId: "settings.notification",
+                                    action: "toggle_member_session_notifications",
+                                    trigger: "switch",
+                                  },
+                                  operation: () => setMemberSessionNotificationEnabled(enabled),
                                   completed: {
                                     resultSource: "local_commit",
                                     stateAfter: enabled ? "enabled" : "disabled",
@@ -2084,136 +2040,6 @@ export function SettingsPage({
                               // }
                               // Stepvoke(2026-11-22): [hide-upstream-account] 隐藏结束
                             />
-                          ) : activeSection === "dataSync" ? (
-                            isDesktop ? (
-                              <DataSyncSection
-                                snapshot={sourceManagementSnapshot}
-                                sourceServices={localHostServices}
-                                deviceSyncStateService={localHostServices.deviceSyncStateService}
-                                requestSourceSettingsAttachment={
-                                  platform?.requestSourceSettingsAttachment
-                                }
-                                onOpenRemoteConnection={onOpenRemoteWorkspace}
-                                onOpenMigration={requestMigrationDialog}
-                              />
-                            ) : null
-                          ) : activeSection === "remoteDevices" ? (
-                            sharedSettings && isDesktop && sourceManagement ? (
-                              <SourceServerManagementPanel
-                                key={`remote:${settingsSectionNavigationVersion}`}
-                                targetSourceServerId={targetSourceServerId}
-                                targetSourceServerDetails={targetSourceServerDetails}
-                                onTargetSourceServerFocused={() => {
-                                  setTargetSourceServerId(undefined);
-                                  setTargetSourceServerDetails(false);
-                                }}
-                                management={sourceManagement}
-                                onCreateConnection={
-                                  onOpenRemoteWorkspace
-                                    ? () =>
-                                        onOpenRemoteWorkspace({ completion: "device-management" })
-                                    : undefined
-                                }
-                                onConnectProfile={
-                                  remoteWorkspaceController
-                                    ? (profileId) =>
-                                        remoteWorkspaceController.dispatch({
-                                          type: "connect-device",
-                                          profileId,
-                                          effect: "device-management",
-                                        })
-                                    : onOpenRemoteWorkspace
-                                      ? (profileId) =>
-                                          onOpenRemoteWorkspace({
-                                            preferredProfileId: profileId,
-                                            completion: "device-management",
-                                          })
-                                      : undefined
-                                }
-                                onDisconnectSource={
-                                  remoteWorkspaceController
-                                    ? (sourceServerId) =>
-                                        remoteWorkspaceController.dispatch({
-                                          type: "disconnect-device",
-                                          sourceServerId,
-                                        })
-                                    : undefined
-                                }
-                                onOpenProject={
-                                  onOpenRemoteWorkspace
-                                    ? async (sourceServerId, path, profileId) => {
-                                        // 仅传目录会被 Root 当成新建；复用侧栏唯一目录 owner，同步固定原入口。
-                                        const preference =
-                                          projectDirectory &&
-                                          resolveRecentRemoteProjectPreference(
-                                            projectDirectory.directory,
-                                            {
-                                              sourceServerId,
-                                              path,
-                                              profileId,
-                                            },
-                                          );
-                                        if (!preference) {
-                                          throw Object.assign(
-                                            new Error("remote-project.entry-not-found"),
-                                            {
-                                              code: "recent-project-unresolved",
-                                            },
-                                          );
-                                        }
-                                        onBack?.();
-                                        onOpenRemoteWorkspace(preference);
-                                      }
-                                    : undefined
-                                }
-                                onShowUpdateDetails={(sourceServerId) => {
-                                  setPendingSettingsSectionIntent("remoteDevices", {
-                                    sourceServerId,
-                                    sourceServerDetails: true,
-                                  });
-                                  openSettingsTab();
-                                }}
-                                workspaceTabs={workspaceTabs}
-                                onShowInSidebar={(sourceServerId) => {
-                                  const target = workspaceTabs.find(
-                                    (tab) =>
-                                      getWorkspaceSourceServerId(tab, {
-                                        workspaceHistory:
-                                          sourceManagementSnapshot?.workspaceHistory,
-                                      }) === sourceServerId,
-                                  );
-                                  onBack?.();
-                                  if (target) {
-                                    activateTab(target.id);
-                                    requestAnimationFrame(() => {
-                                      const row = Array.from(
-                                        document.querySelectorAll<HTMLElement>(
-                                          "[data-remote-project-identity]",
-                                        ),
-                                      ).find(
-                                        (element) =>
-                                          element.dataset.remoteProjectIdentity ===
-                                          target.workspaceIdentity,
-                                      );
-                                      row?.scrollIntoView({ block: "center" });
-                                      row
-                                        ?.querySelector<HTMLElement>('[role="button"]')
-                                        ?.focus({ preventScroll: true });
-                                    });
-                                  }
-                                }}
-                                settings={sharedSettings}
-                                onUpdateSettings={updateSharedSettings}
-                                hideProjectDeviceNames={hideProjectDeviceNames}
-                                onHideProjectDeviceNamesChange={setHideProjectDeviceNames}
-                              />
-                            ) : (
-                              <p className="text-ui-sm text-remote-foreground-muted">
-                                {intl.formatMessage({
-                                  id: sharedSettings ? "settings.source.empty" : "common.loading",
-                                })}
-                              </p>
-                            )
                           ) : activeSection === "appearance" ? (
                             <AppearanceSectionContent
                               codePreviewSettings={codePreviewSettings}
@@ -2252,26 +2078,6 @@ export function SettingsPage({
                                 onConsumePendingModelProviderTarget={() =>
                                   setPendingModelProviderTarget(undefined)
                                 }
-                              />
-                            </ServiceProvider>
-                          ) : activeSection === "personalization" ? (
-                            // 个性化指令编辑的是本机 ~/.stepvoke/AGENTS.md（Agent 实际读取的文件）。
-                            // 仅桌面本地入口可编辑：手机远控的 base services 可能归属远程
-                            // Source（remoteWorkspaceServiceCollection 注册的是远端 settingService），
-                            // 编辑会写错机器；Web 端只显示本地桌面端指引。
-                            <PersonalizationSection
-                              settingService={localHostServices.settingService}
-                              isDesktop={Boolean(isDesktop)}
-                            />
-                          ) : activeSection === "memory" ? (
-                            <ServiceProvider services={localHostServices}>
-                              {/* Memory catalog 始终使用本地 Host，避免远程 workspace 误读本机数据。 */}
-                              <MemorySettingsSection
-                                memoryEnabled={memoryEnabled}
-                                memoryService={localHostServices.memoryService}
-                                onMemoryEnabledChange={handleMemoryEnabledChange}
-                                projectMemoryViewerAvailable={Boolean(isDesktop)}
-                                workspaceDisplayNames={memoryWorkspaceDisplayNames}
                               />
                             </ServiceProvider>
                           ) : activeSection === "plugin" ? (
@@ -2365,24 +2171,6 @@ export function SettingsPage({
                               workspacePath={activeWorkspacePath}
                               workspaceIdentity={activeWorkspaceIdentity}
                             />
-                          ) : activeSection === "commands" ? (
-                            <PluginsSection
-                              mode="command"
-                              isWebRemoteControl={isWebRemoteControl}
-                              workspacePath={activeWorkspacePath}
-                              workspaceIdentity={activeWorkspaceIdentity}
-                              onCreateTask={onCreateTask}
-                              onOpenPluginStore={(_returnScopeKey, intent) => {
-                                // 添加市场与浏览插件都先离开设置层，再显示商店。
-                                requestPluginStoreOpen({ returnScopeKey: "user", intent });
-                                onBack?.();
-                              }}
-                            />
-                          ) : activeSection === "hooks" ? (
-                            <HooksSection
-                              workspacePath={activeWorkspacePath}
-                              workspaceIdentity={activeWorkspaceIdentity}
-                            />
                           ) : activeSection === "triggers" ? (
                             <TriggersSettingsSection
                               residentPerWorkspace={triggerResidentPerWorkspace}
@@ -2396,6 +2184,10 @@ export function SettingsPage({
                               port={lanRemoteControlPort}
                               onEnabledChange={handleLanRemoteControlEnabledChange}
                               onPortChange={handleLanRemoteControlPortChange}
+                            />
+                          ) : activeSection === "multiUserCollab" ? (
+                            <MultiUserCollabSection
+                              enabled={lanRemoteControlEnabled}
                               memberVisibleAgents={sharedSettings?.lanRemoteControlMemberVisibleAgents}
                               agentReconcileSchedules={sharedSettings?.agentReconcileSchedules}
                               onMemberVisibleAgentsChange={handleLanRemoteControlMemberVisibleAgentsChange}
@@ -2408,6 +2200,8 @@ export function SettingsPage({
                               onPresetsChange={handleModelPresetsChange}
                               onActiveModelPresetIdChange={handleActiveModelPresetIdChange}
                             />
+                          ) : activeSection === "templates" ? (
+                            <ProjectTemplatesSection />
                           ) : activeSection === "workspaceFileSearch" ? (
                             <WorkspaceFileSearchSection
                               workspacePath={activeWorkspacePath}

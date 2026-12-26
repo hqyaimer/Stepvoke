@@ -46,6 +46,24 @@ export function parseEnvConfig(
       config.network.timeout = normalizeNumber(value);
     }
 
+    // Model stream config（specs/concise-prompt-mode.md §3）：host 设置页注入的无输出
+    // 空闲超时（毫秒）；非法/非正值忽略，落缺省 600000。
+    else if (configKey === "MODEL_STREAM_IDLE_TIMEOUT_MS") {
+      const parsed = normalizeNumber(value);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        if (!config.modelStream) config.modelStream = {};
+        config.modelStream.idleTimeoutMs = parsed;
+      }
+    }
+
+    // Prompt injection mode（specs/concise-prompt-mode.md §2）：standard 缺省不注入；
+    // 仅 concise 生效（其他值忽略落缺省）。
+    else if (configKey === "PROMPT_INJECTION_MODE") {
+      if (value.trim().toLowerCase() === "concise") {
+        config.promptInjection = { mode: "concise" };
+      }
+    }
+
     // Logging config
     else if (configKey === "LOG_FORMAT") {
       if (!config.logging) config.logging = {};

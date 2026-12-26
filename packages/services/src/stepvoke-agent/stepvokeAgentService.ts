@@ -1,13 +1,10 @@
 import { sessionLifecycleSnapshotSchema, type SessionLifecycleSnapshot } from "@stepvoke/shared";
-// 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族的
-// actor/条目/视图词汇（review/feedback 两 kind）。
+// 进度账本（ops-panel 通道；2026-12-26 运营面板退役后仅存进度族）：opsPanel/*
+// 反向请求族的 actor/视图词汇。
 import type {
   OpsPanelActor,
-  OpsPanelEntry,
-  OpsPanelView,
   ProgressEntry,
   ProgressView,
-  ReviewItem,
 } from "@stepvoke/shared";
 import {
   getNetworkErrorCodes,
@@ -182,17 +179,10 @@ import {
   stepvokeProtocolEmptyResultSchema,
   stepvokeProtocolMethods,
   stepvokeProtocolNotifications,
-  stepvokeOpsPanelListEntriesParamsSchema,
-  stepvokeOpsPanelGetEntryParamsSchema,
-  stepvokeOpsPanelCreateEntryParamsSchema,
-  stepvokeOpsPanelResolveFeedbackParamsSchema,
-  stepvokeOpsPanelAcknowledgeReviewParamsSchema,
+  stepvokeOpsPanelGetProgressViewParamsSchema,
   stepvokeOpsPanelAppendProgressParamsSchema,
   stepvokeOpsPanelUpdateProgressParamsSchema,
   stepvokeOpsPanelDeleteProgressParamsSchema,
-  stepvokeOpsPanelGetProgressViewParamsSchema,
-  stepvokeOpsPanelViewResultSchema,
-  stepvokeOpsPanelEntryResultSchema,
   stepvokeOpsPanelProgressViewResultSchema,
   stepvokeOpsPanelProgressEntryResultSchema,
   stepvokeOpsPanelProgressDeleteResultSchema,
@@ -625,18 +615,10 @@ function buildWorkspaceRef(params: StepvokeAgentWorkspaceTarget): StepvokeWorksp
   };
 }
 
-// opsPanel/* 反向请求族（2026-11-24 需求/审批/反馈面板 MVP；2026-11-25 起含进度账本
-// 四方法，specs/progress-ledger.md）：十个方法共用一条分发路径（parse params →
-// executor → result schema 校验 → respond）。触发器 install_packages 的单分支形态在
-// 方法族扩大后重复过甚，这里收敛为表驱动的一个 helper（与上面逐方法分支并存，
-// 不动既有路径）。
+// opsPanel/* 进度反向请求族（2026-11-25 项目进度账本，specs/progress-ledger.md；
+// 2026-12-26 运营面板退役后为方法族全部内容）：四个方法共用一条分发路径（parse
+// params → executor → result schema 校验 → respond，表驱动 helper）。
 const stepvokeOpsPanelParamsSchemas: Record<string, { parse(input: unknown): unknown }> = {
-  [stepvokeProtocolMethods.opsPanelListEntries]: stepvokeOpsPanelListEntriesParamsSchema,
-  [stepvokeProtocolMethods.opsPanelGetEntry]: stepvokeOpsPanelGetEntryParamsSchema,
-  [stepvokeProtocolMethods.opsPanelCreateEntry]: stepvokeOpsPanelCreateEntryParamsSchema,
-  [stepvokeProtocolMethods.opsPanelResolveFeedback]: stepvokeOpsPanelResolveFeedbackParamsSchema,
-  [stepvokeProtocolMethods.opsPanelAcknowledgeReview]:
-    stepvokeOpsPanelAcknowledgeReviewParamsSchema,
   [stepvokeProtocolMethods.opsPanelGetProgressView]: stepvokeOpsPanelGetProgressViewParamsSchema,
   [stepvokeProtocolMethods.opsPanelAppendProgress]: stepvokeOpsPanelAppendProgressParamsSchema,
   [stepvokeProtocolMethods.opsPanelUpdateProgress]: stepvokeOpsPanelUpdateProgressParamsSchema,
@@ -665,11 +647,8 @@ function dispatchOpsPanelRequest(
     const params = schema.parse(request.params) as {
       actor: OpsPanelActor;
       entryId?: string;
-      author?: "user" | "master";
-      kind?: "review" | "feedback";
       title?: string;
       body?: string;
-      items?: Array<Pick<ReviewItem, "kind" | "text" | "path" | "caption">>;
       links?: string[];
       note?: string;
     };
@@ -681,32 +660,21 @@ function dispatchOpsPanelRequest(
       workspaceIdentity: workspace.workspaceIdentity,
       actor: params.actor,
       ...(params.entryId !== undefined ? { entryId: params.entryId } : {}),
-      ...(params.kind !== undefined ? { kind: params.kind } : {}),
       ...(params.title !== undefined ? { title: params.title } : {}),
       ...(params.body !== undefined ? { body: params.body } : {}),
-      // 审核内容包清单（v2 重定位：一次提审 = 内容包多项清单）。
-      ...(params.items !== undefined ? { items: params.items } : {}),
       ...(params.links !== undefined ? { links: params.links } : {}),
-      // master 代录的来源标记（2026-11-24 录入与来源拆分）。
-      ...(params.author !== undefined ? { author: params.author } : {}),
       ...(params.note !== undefined ? { note: params.note } : {}),
       ...(request.trace !== undefined ? { trace: request.trace } : {}),
     });
-    // 返回形状按数据判别，不按方法名硬编码：面板视图（list）/面板条目（get/写动作）/
-    // 进度视图（list_progress）/进度条目（append/update_progress）/删除确认（delete_progress）。
-    const viewParsed = stepvokeOpsPanelViewResultSchema.safeParse(result);
-    const entryParsed = stepvokeOpsPanelEntryResultSchema.safeParse(result);
+    // 返回形状按数据判别，不按方法名硬编码：进度视图（get_progress_view）/
+    // 进度条目（append/update_progress）/删除确认（delete_progress）。
     const progressViewParsed = stepvokeOpsPanelProgressViewResultSchema.safeParse(result);
     const progressEntryParsed = stepvokeOpsPanelProgressEntryResultSchema.safeParse(result);
-    const validated = viewParsed.success
-      ? viewParsed.data
-      : entryParsed.success
-        ? entryParsed.data
-        : progressViewParsed.success
-          ? progressViewParsed.data
-          : progressEntryParsed.success
-            ? progressEntryParsed.data
-            : stepvokeOpsPanelProgressDeleteResultSchema.parse(result);
+    const validated = progressViewParsed.success
+      ? progressViewParsed.data
+      : progressEntryParsed.success
+        ? progressEntryParsed.data
+        : stepvokeOpsPanelProgressDeleteResultSchema.parse(result);
     await client.respond(request.id, validated);
   })().catch((error: unknown) =>
     client.respondError(request.id, {
@@ -1566,18 +1534,13 @@ interface CreateStepvokeAgentServiceBaseOptions extends Omit<
       }
   >;
   /**
-   * 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族 → host
-   * 面板服务（IOpsPanelService，权限矩阵 + worker 可见性在服务层强制）。actor 由 CLI
-   * 机制层随请求携带（服务层按 actor 复验权限）。desktop host 装配时注入；缺省（纯
-   * CLI）报错引导，不静默失败。
+   * 进度账本（ops-panel 通道；2026-12-26 运营面板退役后仅存进度族）：opsPanel/* 进度
+   * 反向请求族 → host 面板服务（IOpsPanelService，master 独占在服务层 assert）。actor
+   * 由 CLI 机制层随请求携带（服务层按 actor 复验权限）。desktop host 装配时注入；
+   * 缺省（纯 CLI）报错引导，不静默失败。
    */
   opsPanelExecutor?: (request: {
     method:
-      | typeof stepvokeProtocolMethods.opsPanelListEntries
-      | typeof stepvokeProtocolMethods.opsPanelGetEntry
-      | typeof stepvokeProtocolMethods.opsPanelCreateEntry
-      | typeof stepvokeProtocolMethods.opsPanelResolveFeedback
-      | typeof stepvokeProtocolMethods.opsPanelAcknowledgeReview
       | typeof stepvokeProtocolMethods.opsPanelGetProgressView
       | typeof stepvokeProtocolMethods.opsPanelAppendProgress
       | typeof stepvokeProtocolMethods.opsPanelUpdateProgress
@@ -1586,20 +1549,13 @@ interface CreateStepvokeAgentServiceBaseOptions extends Omit<
     workspaceIdentity?: string;
     actor: OpsPanelActor;
     entryId?: string;
-    kind?: "review" | "feedback";
     title?: string;
     body?: string;
-    /** 审核内容包清单（kind=review 必填；index/判定字段服务端收口）。 */
-    items?: Array<Pick<ReviewItem, "kind" | "text" | "path" | "caption">>;
     /** 关联文件路径（进度动作，2026-11-25）：≤8 条，空数组 = 清空链接。 */
     links?: string[];
-    /** 来源标记（2026-11-24 录入与来源拆分）：master 代录反馈时的 author。 */
-    author?: "user" | "master";
     note?: string;
     trace?: StepvokeProtocolTrace;
-  }) => Promise<
-    OpsPanelView | ProgressView | { entry: OpsPanelEntry | ProgressEntry } | { id: string }
-  >;
+  }) => Promise<ProgressView | { entry: ProgressEntry } | { id: string }>;
   topicResourceExecutor?: (
     request: StepvokeTopicResourceReadParams &
       StepvokeAgentWorkspaceTarget & { trace?: StepvokeProtocolTrace },
@@ -3482,8 +3438,8 @@ export function createStepvokeAgentService(
           return;
         }
         if (Object.hasOwn(stepvokeOpsPanelParamsSchemas, request.method)) {
-          // 需求/审批/反馈面板（2026-11-24 MVP）：opsPanel/* 方法族统一分发（表驱动，
-          // parse → 面板服务 executor → result 校验）。新增方法只需扩 params schema 表。
+          // 进度账本（ops-panel 通道；2026-12-26 面板退役后仅存进度族）：opsPanel/* 进度
+          // 方法族统一分发（表驱动，parse → 面板服务 executor → result 校验）。
           dispatchOpsPanelRequest(request, client, workspace, options);
           return;
         }

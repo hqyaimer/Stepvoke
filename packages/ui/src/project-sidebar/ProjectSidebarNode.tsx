@@ -17,7 +17,6 @@ import {
   useProjectRowActionLists,
 } from "@/project-sidebar/ProjectNodeContent.js";
 import type { ProjectNodeProps } from "@/project-sidebar/ProjectNodeContent.js";
-import { projectSourceServerId } from "@/project-sidebar/view.js";
 import { useTabStoreApi } from "@/store/TabStoreProvider.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
@@ -47,7 +46,7 @@ type Props = Pick<
   | "navigation"
   | "onSelect"
   | "refresh"
-> &
+  > &
   Pick<
     ProjectSidebarProps,
     "isDesktop" | "isWebRemoteControl" | "onCreateTask" | "onReconnectRemoteWorkspace"
@@ -56,6 +55,8 @@ type Props = Pick<
     remoteService?: IRemoteProjectService;
     onExpandedChange(project: VirtualProject, expanded: boolean): void;
     onEdit(value: { project: VirtualProject }): void;
+    /** 导出为模板（specs/project-templates.md §9）；缺席 = 门控隐藏入口（机主+桌面+本地项目）。 */
+    onExportTemplate?(project: VirtualProject): void;
     onViewFiles(project: VirtualProject, rootPath: string): Promise<void>;
     remoteActions(project: VirtualProject): ProjectRowAction[];
   };
@@ -75,6 +76,7 @@ type ProjectRowWiringProps = Pick<
   | "onCreateTask"
   | "onReconnectRemoteWorkspace"
   | "onEdit"
+  | "onExportTemplate"
   | "onViewFiles"
   | "remoteActions"
   | "navigation"
@@ -92,6 +94,7 @@ function useProjectRowWiring({
   onCreateTask,
   onReconnectRemoteWorkspace,
   onEdit,
+  onExportTemplate,
   onViewFiles,
   remoteActions,
   navigation,
@@ -102,7 +105,6 @@ function useProjectRowWiring({
   const confirm = useConfirmDialog();
   const tabStore = useTabStoreApi();
   const msg = (id: string) => intl.formatMessage({ id: `project.${id}` });
-  const sourceServerId = projectSourceServerId(project);
   const additionalActions: ProjectRowAction[] = [
     ...remoteActions(project),
     ...(remoteHost && remoteHost.connectionStatus !== "online"
@@ -129,13 +131,10 @@ function useProjectRowWiring({
   ];
   return {
     additionalActions,
-    onOpenDeviceSettings:
-      isDesktop && sourceServerId
-        ? () => {
-            setPendingSettingsSectionIntent("remoteDevices", { sourceServerId });
-            tabStore.getState().openSettingsTab();
-          }
-        : undefined,
+    // Stepvoke(2026-12-18): [prune-remote-devices] 0.0.8 批 2 设置页裁剪（用户裁决）：
+    // 「设置 › 远程设备」分区已隐藏，项目行菜单的远程设备设置入口随之断开（分区意图
+    // 会回落 general，保留只会制造跳错页的入口）。
+    onOpenDeviceSettings: undefined,
     onManageProjects: isDesktop
       ? () => {
           setPendingSettingsSectionIntent("projects");
@@ -162,6 +161,9 @@ function useProjectRowWiring({
         });
       }),
     onEditProject: () => onEdit({ project }),
+    // 导出为模板（specs §9）：外层签名带 project，转换成 ProjectNode 的无参回调；
+    // 缺席保持 undefined → 菜单项隐藏（门控在侧栏装配处）。
+    onExportTemplate: onExportTemplate ? () => onExportTemplate(project) : undefined,
     onViewFilesRoot: (rootPath: string) => runProjectAction(() => onViewFiles(project, rootPath)),
     onDelete: () =>
       runProjectAction(async () => {
@@ -218,6 +220,7 @@ export const ProjectSidebarNode = memo(
       tasks,
       children,
       onEdit: _onEditEntry,
+      onExportTemplate: _onExportTemplateEntry,
       onViewFiles: _onViewFilesEntry,
       ...rest
     } = props;
@@ -269,6 +272,7 @@ export function ProjectHeaderActions({
   onCreateTask,
   onReconnectRemoteWorkspace,
   onEdit,
+  onExportTemplate,
   onViewFiles,
   remoteActions,
   refresh,
@@ -295,6 +299,7 @@ export function ProjectHeaderActions({
     onCreateTask,
     onReconnectRemoteWorkspace,
     onEdit,
+    onExportTemplate,
     onViewFiles,
     remoteActions,
     navigation: undefined,
@@ -310,6 +315,7 @@ export function ProjectHeaderActions({
     onOpenDeviceSettings: wiring.onOpenDeviceSettings,
     onManageProjects: wiring.onManageProjects,
     onRemoveEntry: wiring.onRemoveEntry,
+    onExportTemplate: wiring.onExportTemplate,
     onCreate: wiring.onCreate,
     onViewFiles: wiring.onViewFilesRoot,
     onEdit: wiring.onEditProject,
@@ -318,8 +324,8 @@ export function ProjectHeaderActions({
   });
   return (
     <div className="flex items-center gap-1">
-      {/* 成员会话过滤切换（specs/multi-user.md §6.1）：智能体页头部同款入口——列表页
-          项目行内已有，进入项目后的头部此前缺失（2026-12-14 真机实测两处只有一处）。 */}
+      {/* 成员会话过滤切换（specs/multi-user.md §6.1）：智能体页头部唯一入口——项目行内的
+          入口已移除（2026-12-21 用户裁决：过滤对象是会话，项目列表页没有会话可过滤）。 */}
       <MemberSessionFilterToggle projectId={project.id} />
       <ProjectRowActionButtons
         management={lists.management}

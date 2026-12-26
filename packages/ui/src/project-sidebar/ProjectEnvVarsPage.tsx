@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge.js";
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.js";
 import { toast } from "@/components/ui/toast.js";
 import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
@@ -65,6 +66,23 @@ const EMPTY_DRAFT: RowDraft = {
 /** 五列表格（变量名/值/描述/启用/操作）的行网格；表头与各类行共用一套列宽。 */
 const ROW_GRID =
   "grid grid-cols-[minmax(150px,1.1fr)_minmax(200px,1.5fr)_minmax(160px,1.5fr)_auto_auto] items-center gap-3";
+
+/**
+ * 截断单元格的悬浮全文（2026-12-20 用户反馈：截断后要点编辑才能看全）。用与侧栏
+ * 「待填写」角标同款的 Tooltip 浮层（用户点名该样式），不限宽会顶出屏幕。
+ */
+function TruncatedHoverCell({ text, className }: { text: string; className?: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className={className}>{text}</span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[360px] break-words">
+        <span className="text-ui-sm">{text}</span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 /**
  * 触发器快照轮询兜底间隔：声明投影的刷新与 useTriggerSnapshots 同款三路合并
@@ -152,15 +170,17 @@ export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string })
   // 不复用 project-sidebar 的 useTriggerSnapshots——那会造出 project-env → project-sidebar
   // 依赖，与 project-sidebar → project-env 成环；按 ui-implementation-import 纪律在此做
   // 形状镜像的最小拉取（挂载拉取 + state:triggers 广播 + 30s 轮询兜底）。
+  // 2026-12-20 修订：侧栏入口「待填写」tag 走引擎 missingEnvKeys 聚合（useTriggerSnapshots，
+  // 语义=缺行/空值/停用，与触发器「不可用」徽章同源），与本页「待填写行」的缺行口径是
+  // 两回事——本页行存在的意义是把不存在的 key 显式摆出来让用户建，不共享此订阅。
   const triggerEngineService = services.triggerEngineService;
   const [declaredTriggers, setDeclaredTriggers] = useState<TriggerEntry[]>([]);
 
-  const refresh = useCallback(async () => {
+  const refreshVars = useCallback(async () => {
     if (!service) return;
     setLoadState("loading");
     try {
-      const next = await service.listVars({ workspacePath });
-      setVars(next);
+      setVars(await service.listVars({ workspacePath }));
       setLoadState("ready");
     } catch (cause) {
       logger.error("[project-env] 读取环境变量失败", cause);
@@ -169,8 +189,8 @@ export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string })
   }, [service, workspacePath]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void refreshVars();
+  }, [refreshVars]);
 
   useEffect(() => {
     if (!triggerEngineService) {
@@ -279,7 +299,7 @@ export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string })
       });
       toast(intl.formatMessage({ id: "projectEnv.toast.saved" }, { key: saved.key }));
       resetEditing();
-      await refresh();
+      await refreshVars();
     } catch (cause) {
       logger.error("[project-env] 保存环境变量失败", cause);
       toast(
@@ -300,7 +320,7 @@ export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string })
       toast(intl.formatMessage({ id: "projectEnv.toast.deleted" }, { key: deleteTarget.key }));
       if (editing?.mode === "edit" && editing.originalKey === deleteTarget.key) resetEditing();
       setDeleteTarget(null);
-      await refresh();
+      await refreshVars();
     } catch (cause) {
       logger.error("[project-env] 删除环境变量失败", cause);
       toast(
@@ -323,7 +343,7 @@ export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string })
         enabled,
         updatedBy: entry.updatedBy,
       });
-      await refresh();
+      await refreshVars();
     } catch (cause) {
       logger.error("[project-env] 切换环境变量启停失败", cause);
       toast(
@@ -391,10 +411,15 @@ export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string })
                   className={`group ${ROW_GRID} border-b border-border px-3 py-2 hover:bg-surface-hover`}
                 >
                   <span className="min-w-0 truncate font-mono text-ui-sm">{entry.key}</span>
-                  <span className="min-w-0 truncate font-mono text-ui-sm">{entry.value}</span>
-                  <span className="min-w-0 truncate text-ui-sm text-foreground-subtle">
-                    {entry.description}
-                  </span>
+                  {/* 长值（URL 等）与描述截断后无法查看全文——悬浮浮层显示完整内容。 */}
+                  <TruncatedHoverCell
+                    text={entry.value}
+                    className="min-w-0 truncate font-mono text-ui-sm"
+                  />
+                  <TruncatedHoverCell
+                    text={entry.description}
+                    className="min-w-0 truncate text-ui-sm text-foreground-subtle"
+                  />
                   <Switch
                     checked={entry.enabled}
                     onCheckedChange={(checked) => void toggleEnabled(entry, checked)}
@@ -448,12 +473,13 @@ export function ProjectEnvVarsPage({ workspacePath }: { workspacePath: string })
                   <span className="text-ui-sm text-foreground-subtlest">
                     {intl.formatMessage({ id: "projectEnv.pending.valuePlaceholder" })}
                   </span>
-                  <span className="min-w-0 truncate text-ui-sm text-foreground-subtle">
-                    {intl.formatMessage(
+                  <TruncatedHoverCell
+                    text={intl.formatMessage(
                       { id: "projectEnv.pending.declaredBy" },
                       { names: names.join(", ") },
                     )}
-                  </span>
+                    className="min-w-0 truncate text-ui-sm text-foreground-subtle"
+                  />
                   <Badge className="border-transparent bg-warning-surface text-warning-surface-foreground">
                     <KeyRound aria-hidden="true" data-icon="inline-start" />
                     {intl.formatMessage({ id: "triggerSidebar.status.envUnavailable" })}

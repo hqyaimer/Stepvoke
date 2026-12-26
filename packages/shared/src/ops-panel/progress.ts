@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 /**
- * 项目进度账本（运营面板·进度 tab）的协议层定义。
+ * 项目进度账本的协议层定义（ops-panel 服务的存活面；2026-12-26 运营面板退役后，
+ * 审核反馈词汇表 entries.ts 已随面板退役删除，本模块是 ops-panel 模块的全部内容）。
  *
- * 需求正身：specs/progress-ledger.md（2026-11-25）。追加式项目里程碑台账，只呈现
- * 有效记录（最终态）：master 独占维护（原位 update/delete，无修订史无角标），用户
- * 纯只读，worker 不读不写；无状态机、无事件面（不唤醒不通知）——与 entries.ts 的
- * REQ/APP/FBK 工作项体系刻意分离（不进 kind 判别、不共用状态机）。
+ * 需求正身：specs/progress-ledger.md（2026-11-25；2026-12-26 宿主变更注记）。追加式
+ * 项目里程碑台账，只呈现有效记录（最终态）：master 独占维护（原位 update/delete，
+ * 无修订史无角标），用户纯只读，worker 不读不写；无状态机、无事件面（不唤醒不通知）。
+ * 展示宿主 = 消息流看板的进度账本分段分隔（specs/message-flow-board.md）。
  *
  * 边界：本模块只是数据词汇表；写入权限（机制层 actor 派生 + 服务层 assert master）
  * 与系统锚条目的幂等播种在 services ops-panel 完成。
@@ -74,3 +75,18 @@ export type ProgressView = z.infer<typeof progressViewSchema>;
 /** 锚条目固定词（播种文案单一收口）。 */
 export const PROGRESS_ANCHOR_TITLE = "项目初始化";
 export const PROGRESS_ANCHOR_BODY = "项目工作空间已创建，运营进度由此开始记录。";
+
+// ---------------------------------------------------------------------------
+// 调用者身份（原 entries.ts 词汇，随面板退役迁入本模块；进度读写的权限载体）
+// ---------------------------------------------------------------------------
+
+/**
+ * 调用者身份（specs/progress-ledger.md §5 权限矩阵的载体）：user=UI 侧用户；
+ * agent=智能体（master 或 worker:<id>）。智能体身份由 CLI 机制层从会话派生后随
+ * 反向端口请求携带；服务层据此 assert master（worker 不读不写）。
+ */
+export const opsPanelActorSchema = z.union([
+  z.object({ role: z.literal("user") }).strict(),
+  z.object({ role: z.literal("agent"), agentId: z.string().min(1) }).strict(),
+]);
+export type OpsPanelActor = z.infer<typeof opsPanelActorSchema>;

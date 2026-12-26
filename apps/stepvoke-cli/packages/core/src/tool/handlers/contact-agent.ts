@@ -145,6 +145,7 @@ export const contactAgentToolEntry: ToolEntry = {
   capability: "Send a request to another agent (main agent or roster worker) with reply semantics",
   metadata: {
     shouldDefer: true,
+    searchHint: "messaging module: message/contact agents, task handoff, request replies",
     name: CONTACT_AGENT_TOOL_NAME,
     description: [
       "Send a message to another agent in this project - the main agent (`master`) or a roster worker (its wkr-* id) - as a request. This is also how tasks are handed between master and workers: deliver the task, its checklist reference and what to do now as the message.",
@@ -154,10 +155,10 @@ export const contactAgentToolEntry: ToolEntry = {
       "- The message body arrives in the counterpart's session verbatim (bare text, no wrapping); who sent it and whether a reply is expected are told by the <system-status> block that accompanies it (sender, senderName, fromSessionId, replyExpected).",
       "- Addressing is explicit: pass `sessionId` (returned by an earlier ContactAgent to this counterpart, or the `fromSessionId` in a <system-status> they sent you) to continue that exact conversation; omit it and a NEW session is created for the counterpart - delivery never lands in their latest session implicitly.",
       "- needReply defaults to true for the master session only; worker sessions cannot require a reply (hierarchy: a subordinate never compels a reply from its superior). Workers deliver results notification-only and the master decides whether to follow up. For whoever receives a needReply=true request: the counterpart does NOT call any reply tool - their final output for the turn that processes your request is returned to you automatically as the reply.",
-      "- Replies are bound per request (2026-11-29): the reply to THIS request is the final output of the turn that actually processes your message. If the counterpart is busy, your message queues and its reply comes from the later turn that reads it - one request, one answer. Requests delivered together into the same turn (steered mid-turn) are answered together by that turn's single output.",
-      "- When YOU receive a request with replyExpected=true, your final output for that turn IS the reply - deliver it once and never also send the same content as a follow-up ContactAgent (that double-delivers). A follow-up request is only for new matters or later updates; replyExpected=false messages are notification-only.",
+      "- Replies are bound per request: the reply to THIS request is the final output of the turn that actually processes your message. If the counterpart is busy, your message queues and its reply comes from the later turn that reads it - one request, one answer. Requests delivered together into the same turn (steered mid-turn) are answered together by that turn's single output.",
+      "- When YOU receive a request with replyExpected=true, your final output for that turn IS the reply - deliver it once and never also send the same content as a follow-up ContactAgent (that double-delivers: the requester reads your answer twice). A follow-up request is only for new matters or later updates; replyExpected=false messages are notification-only.",
       "- waitFor=true blocks this tool call until the reply arrives or timeoutMs expires (default 120000 ms). Otherwise call WaitReply later with the returned requestId; if your turn ends without waiting, the reply is injected into this session when it arrives.",
-      "- needReply=false sends a notification-only request (202-style): nothing will be sent back automatically.",
+      "- needReply=false sends a notification-only request: nothing will be sent back automatically.",
       "- Workers can only target `master`; worker-to-worker communication must be relayed by the main agent.",
       "- If the counterpart's session is taken over by the user before replying, you receive a synthesized notice instead of a reply; re-contact later with a new request.",
     ].join("\n"),

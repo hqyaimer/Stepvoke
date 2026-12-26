@@ -38,7 +38,7 @@ import {
   isRemoteWorkspaceIdentity,
   isWorkerGroupId,
   STEPVOKE_AGENT_PROVIDER,
-  workerGroupId,
+  workerGroupColorKey,
   workerIdFromWorkerGroupId,
 } from "@stepvoke/shared";
 import { TID_CHAT_EMPTY, TID_V4_SESSION_PANE, testId } from "@stepvoke/shared/test-ids";
@@ -395,7 +395,7 @@ export interface SessionPaneProps {
    * P2.6 群聊渲染：本 pane 会话的产出方（序列创建者）。主会话传 master（turn 组标签
    * 「主智能体」）；worker 会话传 worker + 显示名 + wkr-id（「工作者-<名>」+ 块取色）。
    * 不传（subagent 侧栏等观察视图）不画块头。第四轮（2026-11-18）起 worker 分支多带
-   * workerId，供会话区 agent 块经 workerGroupId → 任务组色取表面色。
+   * workerId，供会话区 agent 块经 workerGroupColorKey 别名键 → 任务组色取表面色。
    */
   conversationSender?:
     | {
@@ -625,6 +625,11 @@ function useAgentGroupColors(): ReadonlyMap<string, StepvokeTaskGroupColor> {
         const next = new Map<string, StepvokeTaskGroupColor>();
         for (const group of structure.groups) {
           next.set(group.id, group.color);
+          // worker 组补投 workerId 别名键（specs/project-templates.md §9 组 id 补项目维度
+          // 后，只有 workerId 手上没有 projectId 的头像染色面经 workerGroupColorKey 查表）。
+          if (isWorkerGroupId(group.id)) {
+            next.set(workerGroupColorKey(workerIdFromWorkerGroupId(group.id)), group.color);
+          }
         }
         setColorByGroupId(next);
       } catch {
@@ -3163,7 +3168,7 @@ export function SessionPane({
   const agentGroupColors = useAgentGroupColors();
 
   // P2.6 验收修复第四轮（2026-11-18）：会话本体 agent 的块身份。worker 会话凭 wkr-id
-  // 走 workerGroupId 取组色；master 会话的组是项目标配主智能体组（isMainAgentGroupId
+  // 走 workerGroupColorKey 别名键取组色；master 会话的组是项目标配主智能体组（isMainAgentGroupId
   // 命中，默认紫色）。组色只染块头头像（第四轮修正：块底统一半透明灰，不再用组色淡底）；
   // 解析不到（remote、服务缺席）surfaces 缺席 → 头像走中性回退，名称头照常渲染。
   const conversationAgentBlock = useMemo(() => {
@@ -3179,7 +3184,7 @@ export function SessionPane({
     if (conversationSender.kind === "worker") {
       color =
         conversationSender.workerId != null && conversationSender.workerId.trim().length > 0
-          ? agentGroupColors.get(workerGroupId(conversationSender.workerId))
+          ? agentGroupColors.get(workerGroupColorKey(conversationSender.workerId))
           : undefined;
     } else {
       const mainAgentGroupId = [...agentGroupColors.keys()].find(isMainAgentGroupId);
@@ -4048,6 +4053,57 @@ export function SessionPane({
               ...(readyAttachments.length > 0 ? { attachments: readyAttachments } : {}),
             },
             ...(targetWorkerId ? { targetWorkerId } : {}),
+          },
+          null,
+          undefined,
+          undefined,
+          options?.telemetrySeed,
+        );
+        if (ack.reasonCode === "guard.heldQueueConfirmationStale") {
+          return "confirmationRequired" as const;
+        }
+        if (ack.status !== "accepted") {
+          throw new Error(ack.reasonCode ?? "createSession 被拒绝");
+        }
+        const createdSessionId =
+          ack.result?.type === "createSession" ? ack.result.sessionId : null;
+        if (createdSessionId) {
+          await handleDraftSessionCreated(
+            createdSessionId,
+            createSourceAtSend,
+            ack.commandId,
+            taskGroupIdAtSend,
+          );
+        }
+        return "sent" as const;
+      }
+      // 机主 worker 分组新建对话（2026-12-25 机主对齐成员行为，specs/multi-user.md
+      // §12.18）：worker 分组草稿首发 = 一次性 createSession 随带 targetWorkerId
+      // （host 门面名册执法后翻成 agentIdentity，会话真带 worker 身份——此前机主走
+      // 下方预热路径，会话无身份却按 placement 摆进 worker 组，模型按 master 作答，
+      // 真机实锤「worker 自称项目总管」）。config 原子随带（预热路径的 followupMode
+      // CAS 等价物，buildDraftCreateConfigPayload 无选择时为空）；预热会话未提升，
+      // pane 绑定新会话后由预热生命周期就地清理。成员分支（上方）已覆盖 member 角色，
+      // 此处只剩机主；slash 命令草稿仍走既有路径。
+      if (
+        sessionId === null &&
+        principal.role !== "member" &&
+        !draftSlashCommand &&
+        taskGroupIdAtSend &&
+        isWorkerGroupId(taskGroupIdAtSend)
+      ) {
+        const targetWorkerId = workerIdFromWorkerGroupId(taskGroupIdAtSend);
+        const ack = await dispatchSubmissionCommand(
+          "createSession",
+          {
+            workspaceId: workspaceKey,
+            targetWorkerId,
+            ...buildDraftCreateConfigPayload(draftConfigRef.current, appFollowupMode),
+            firstInput: {
+              text,
+              ...submission,
+              ...(readyAttachments.length > 0 ? { attachments: readyAttachments } : {}),
+            },
           },
           null,
           undefined,

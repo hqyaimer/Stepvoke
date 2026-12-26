@@ -19,6 +19,9 @@ import {
 } from "#src/project/index.js";
 export { createLegacySingleRootProjectService } from "#src/project/index.js";
 export { createRemoteProjectService } from "#src/remote-projects/index.js";
+// 名册身份摘要（2026-12-25 机主 worker 组新建对话执法数据面）：node 侧专用——根入口被
+// 渲染进程消费，本模块（含 node:fs 的名册读取）不得进根（同 createHostCommandEnvelope 教训）。
+export { readWorkerRosterIdentity } from "./stepvoke-agent/model-preset-resolution/contract.js";
 import { getStepvokeDataRootDir as projectDataRoot } from "#src/paths.js";
 import { createTaskGroupService, ITaskGroupService, groupTaskKey } from "#src/task-groups/index.js";
 // Stepvoke 触发器引擎（2026-11-19 设计定稿，docs/trigger-system.md）：desktop host 常驻
@@ -36,14 +39,12 @@ import {
 // 档案加密（2026-11-25 引擎托管浏览器）：storageState 整文件加密落盘复用 credential
 // 服务的 cipher provider（OS 级密钥派生；AGENTS.md 凭据条款）。
 import { createCredentialCipherProvider } from "#src/credential/providers/credentialCipherProvider.js";
-// 需求/审批/反馈面板服务（2026-11-24 MVP）：三原语状态机 + 串行唤醒队列；唤醒经
-// dispatchOpsPanelWakeup 端口（host 装配：寻址 master 主会话）投递，系统特权订阅经
-// 触发器引擎 ensureSystemSubscription 播种。
+// 进度账本服务（ops-panel 通道；2026-12-26 运营面板退役后仅存进度族）：master 独占
+// 维护，无事件面——写动作广播 state:ops-panel 供看板分段分隔刷新。
 import {
   IOpsPanelService,
   OpsPanelRepo,
   OpsPanelService,
-  type OpsPanelWakeupRequest,
 } from "#src/ops-panel/index.js";
 // 项目环境变量表服务（2026-12-03，specs/project-env-vars.md）：中央库 project_env_vars
 // 读写 + 依赖解析；机密值 enc:v1: 字段级加密；变更经 onChanged 桥到引擎（防抖重启）与
@@ -53,6 +54,8 @@ import {
   ProjectEnvRepo,
   ProjectEnvService,
 } from "#src/project-env/index.js";
+// 项目模板服务（0.0.8 批 3，specs/project-templates.md）：安装/列表/删除/实例化。
+import { createProjectTemplatesService, IProjectTemplatesService } from "#src/project-templates/index.js";
 // 共享面文件登记表服务（2026-12-13，specs/partner-agents.md §6）：中央库 agent_files +
 // modifiers 子表；登记/可见性/对账机械步骤；对账 scheduled 订阅播种（§7）。
 import {
@@ -707,6 +710,8 @@ import {
   type StepvokeAutomationRun,
   getCapturedStepvokeAgentTelemetryEnv,
   STEPVOKE_DESKTOP_CONTEXT_PROMPT_ENABLED_ENV,
+  STEPVOKE_MODEL_STREAM_IDLE_TIMEOUT_MS_ENV_KEY,
+  STEPVOKE_PROMPT_INJECTION_MODE_ENV_KEY,
   ZAI_PROVIDER_ID,
   stepvokeAccountAccessSchema,
   stepvokeProviderAccountAccessSchema,
@@ -1322,11 +1327,6 @@ export function createLocalServices(options: {
     workspacePath: string;
     workspaceIdentity?: string;
   }) => Promise<boolean> | boolean;
-  /**
-   * 需求/审批/反馈面板的唤醒投递端口（desktop host 装配：寻址该 workspace 的 master
-   * 主会话 resume + sendPrompt，一次一条）。缺省时面板可读写但不唤醒（测试形态）。
-   */
-  dispatchOpsPanelWakeup?: (request: OpsPanelWakeupRequest) => Promise<{ taskId: string }>;
   /** 闲时任务翻 schedulable 后请求宿主立即唤醒 scheduler（desktop host 注入 parentPort 转发）。 */
   onOffPeakSchedulerWakeRequested?: () => void;
   // 注入点：默认 resolver 已能覆盖 dev/桌面/SSH 远端三类形态；
@@ -1350,6 +1350,8 @@ export function createLocalServices(options: {
   serviceAuthorityMode?: ServiceAuthorityMode;
   /** 可信 Server Core 注入，区分物理持库 Host 与历史 workspace canonical route。 */
   projectStorageHostId?: string;
+  /** 项目模板服务选项（0.0.8 批 3）：desktop host 传 process.resourcesPath/templates。 */
+  builtinTemplatesRoot?: string;
   sourceServerWorkspaceService?: ISourceServerWorkspaceService;
   resolveProjectHostService?: (hostId: string) => Promise<IProjectService>;
   /** Bot 复用窗口已有 Source 连接；不经 main 创建 workspace attachment。 */
@@ -2421,6 +2423,15 @@ export function createLocalServices(options: {
   });
   // python 供给日志独立 scope（下载/venv/pip 进度可追踪，不与引擎轮询日志混流）。
   const triggerEngineLogger = createServiceLogger("trigger-engine-python-runtime");
+  // 项目模板服务（0.0.8 批 3，specs/project-templates.md）：安装/列表/删除/实例化。
+  // 模板域自包含（不碰项目注册与 env 写入——实例化链由 UI 编排）。
+  const projectTemplatesLogger = createServiceLogger("project-templates");
+  const projectTemplatesService = createProjectTemplatesService({
+    ...(options?.builtinTemplatesRoot ? { builtinTemplatesRoot: options.builtinTemplatesRoot } : {}),
+    log: (message) => {
+      void projectTemplatesLogger.info(message);
+    },
+  });
   const triggerEngineService = createTriggerEngineService({
     // 项目树 → 工作区列表（主 root）；引擎逐项挂载、轮询注册表。
     listWorkspaces: async () => {
@@ -2569,6 +2580,7 @@ export function createLocalServices(options: {
           });
       },
       ensureSystemSubscription: (params) => triggerEngineService.ensureSystemSubscription(params),
+      removeSystemSubscription: (params) => triggerEngineService.removeSystemSubscription(params),
       backfillWorkspace: async (workspacePath) => {
         await agentFilesService.backfillWorkspace({
           workspacePath,
@@ -2590,24 +2602,13 @@ export function createLocalServices(options: {
       void syncAgentReconcileSubscriptionsSafe();
     }
   });
-  // 需求/审批/反馈面板服务（2026-11-24 MVP）：条目与串行唤醒队列落 tasks-index.sqlite
-  // （0008 迁移）；系统特权订阅经触发器引擎幂等播种；唤醒投递端口由 desktop host 装配
-  // （寻址 master 主会话），缺席 = 可读写不唤醒（测试形态）。UI 刷新走 state:ops-panel 广播。
+  // 进度账本服务（ops-panel 通道；2026-12-26 运营面板退役后仅存进度族）：数据落
+  // tasks-index.sqlite（0010 迁移 progress_entries）；无事件面，写动作广播
+  // state:ops-panel 供消息流看板进度分段分隔即时刷新。
   const opsPanelRepo = new OpsPanelRepo();
   const opsPanelLogger = createServiceLogger("ops-panel");
   const opsPanelService = new OpsPanelService({
     repo: opsPanelRepo,
-    dispatch: {
-      dispatchOpsPanelWakeup: async (request) => {
-        if (!options?.dispatchOpsPanelWakeup) {
-          throw new Error("ops panel dispatch port is not wired in this host");
-        }
-        return options.dispatchOpsPanelWakeup(request);
-      },
-    },
-    ensureSystemSubscription: {
-      ensureSystemSubscription: (params) => triggerEngineService.ensureSystemSubscription(params),
-    },
     notify: {
       panelChanged: (params) => {
         void broadcastService
@@ -2839,10 +2840,9 @@ export function createLocalServices(options: {
       }
       return { allowedAgentIds: [...allowed] };
     },
-    // 运营面板（2026-11-24 MVP；v2 2026-11-30 重定位）：opsPanel/* 反向请求族 → 面板
-    // 服务（闭包直引，服务在 agent service 之前创建）。权限矩阵 + worker 可见性过滤
-    // 都在面板服务层；getEntry 是 list 视图上的服务端单条投影（worker 过滤后不可见的
-    // 条目按不存在处理）。
+    // 进度账本（ops-panel 通道；2026-12-26 运营面板退役后仅存进度族）：opsPanel/*
+    // 进度反向请求族 → 面板服务（闭包直引，服务在 agent service 之前创建）。master
+    // 独占在服务层 assert。
     opsPanelExecutor: async (request) => {
       const panel = {
         workspacePath: request.workspacePath,
@@ -2858,59 +2858,6 @@ export function createLocalServices(options: {
         return request.entryId;
       };
       switch (request.method) {
-        case stepvokeProtocolMethods.opsPanelListEntries:
-          return opsPanelService.getPanelView(panel);
-        case stepvokeProtocolMethods.opsPanelGetEntry: {
-          const entryId = requireEntryId();
-          const view = await opsPanelService.getPanelView(panel);
-          const entry = view.entries.find((candidate) => candidate.id === entryId);
-          if (entry === undefined) {
-            throw new Error(
-              `No ops panel entry ${entryId} exists for this workspace or is visible to this caller`,
-            );
-          }
-          return { entry };
-        }
-        case stepvokeProtocolMethods.opsPanelCreateEntry: {
-          if (
-            request.kind === undefined ||
-            request.title === undefined ||
-            request.body === undefined
-          ) {
-            throw new Error(
-              "Protocol violation: opsPanel/createEntry requires kind, title and body",
-            );
-          }
-          return {
-            entry: await opsPanelService.createEntry({
-              ...panel,
-              kind: request.kind,
-              title: request.title,
-              body: request.body,
-              // 审核内容包清单（v2：一次提审 = 内容包多项清单；index/判定字段服务端收口）。
-              ...(request.items !== undefined ? { items: request.items } : {}),
-              // master 代录的来源标记（2026-11-24 录入与来源拆分；worker 自录时服务层忽略）。
-              author: request.author,
-            }),
-          };
-        }
-        case stepvokeProtocolMethods.opsPanelResolveFeedback:
-          return {
-            entry: await opsPanelService.resolveFeedback({
-              ...panel,
-              entryId: requireEntryId(),
-              note: request.note,
-            }),
-          };
-        case stepvokeProtocolMethods.opsPanelAcknowledgeReview:
-          return {
-            entry: await opsPanelService.acknowledgeReview({
-              ...panel,
-              entryId: requireEntryId(),
-              note: request.note,
-            }),
-          };
-        // ---- 进度账本（2026-11-25，specs/progress-ledger.md）：master 独占维护 ----
         case stepvokeProtocolMethods.opsPanelGetProgressView:
           return opsPanelService.getProgressView(panel);
         case stepvokeProtocolMethods.opsPanelAppendProgress: {
@@ -3184,6 +3131,17 @@ export function createLocalServices(options: {
           noProxy: agentNetwork.noProxy,
           caCertPath: settings.httpProxyCaCertPath,
         }),
+        // 精简提示词模式 + 无输出超时（specs/concise-prompt-mode.md）：设置页两项按
+        // spawn 读取注入（与上方代理同语义——改动下次 agent 启动生效，进程级快照）。
+        // standard / 缺席不注入 = CLI 缺省 standard；超时缺席 = CLI 缺省 600000。
+        ...(settings.promptInjectionMode === "concise"
+          ? { [STEPVOKE_PROMPT_INJECTION_MODE_ENV_KEY]: "concise" }
+          : {}),
+        ...(settings.modelStreamIdleTimeoutMs !== undefined
+          ? {
+              [STEPVOKE_MODEL_STREAM_IDLE_TIMEOUT_MS_ENV_KEY]: String(settings.modelStreamIdleTimeoutMs),
+            }
+          : {}),
         // 把 host 解析出的权威 origin（含 settings 覆盖）下发给 agent，否则 agent 侧只按
         // env 推导，test env + 自定义端点时两侧信任判定的输入分叉、官方 MCP 整体 fail closed。
         ...buildAgentEndpointOriginEnv(await resolveCurrentStepvokeEndpointOrigin()),
@@ -3223,7 +3181,9 @@ export function createLocalServices(options: {
               askUserQuestionAutoResolutionEnabled:
                 settings.askUserQuestionAutoResolutionEnabled !== false,
               nativeSearchEnhancementsEnabled: settings.nativeSearchEnhancementsEnabled !== false,
-              toolSearchMode: settings.toolSearchMode ?? "off",
+              // 回退值与 schema 缺省（auto）对齐——settings 来自 schema 解析后恒有值，
+              // 此兜底只防未定义路径，不该回落到比缺省更保守的 off。
+              toolSearchMode: settings.toolSearchMode ?? "auto",
               memoryEnabled: settings.memoryEnabled === true,
               modelContextBudgetStrategy,
               // user-execution 只消费 Shell；共享默认策略是统一 result schema 的兼容占位，
@@ -3496,6 +3456,7 @@ export function createLocalServices(options: {
     .register(ITriggerEngineService, triggerEngineService)
     .register(IOpsPanelService, opsPanelService)
     .register(IProjectEnvService, projectEnvService)
+    .register(IProjectTemplatesService, projectTemplatesService)
     .register(IAgentFilesService, agentFilesService)
     .register(
       IWorktreeEnvService,

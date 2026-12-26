@@ -3,6 +3,7 @@ import type { IProjectService, ITaskGroupService } from "@stepvoke/services";
 import type { ProjectTree, VirtualProject } from "@stepvoke/services";
 import {
   createMemberAllowedProjectIdsResolver,
+  resolveMemberVisibleAgentGroupIds,
   scopeProjectServiceForMemberAccess,
   scopeTaskGroupServiceForMemberAccess,
 } from "#src/host/member-project-access/contract.js";
@@ -12,6 +13,9 @@ import {
  * Project/TaskGroups 两通道按 `allowedProjectPaths`（项目主目录 path 白名单）收敛——
  * 白名单值刻意用 path 而非项目 id（两套 id 体系脱节，path 是跨层共享键），读面现场按
  * roots 匹配反查项目库 id；空白名单 = 空（fail-closed）；越权写 `feature_disabled` 拒绝。
+ * 可见智能体勾选展开（2026-12-26，specs/partner-agents.md §5）：勾选集（"master" 哨兵 +
+ * worker id）展开为确定性组 id（新形状 stepvoke-worker-<projectId>-<wkr-id>）；settings
+ * 键与项目库 rootPath 的盘符大小写/分隔符漂移经归一匹配（成员 worker 组不可见缺陷修复）。
  */
 
 const MEMBER_ERROR_KIND = { kind: "feature_disabled" };
@@ -260,5 +264,80 @@ describe("scopeTaskGroupServiceForMemberAccess（path 反查器注入）", () =>
       }),
     ).rejects.toMatchObject(MEMBER_ERROR_KIND);
     expect(base.move).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("resolveMemberVisibleAgentGroupIds（可见智能体勾选展开）", () => {
+  const projects = [
+    project("11111111-1111-4111-8111-11111111111", "E:\\proj-a"),
+    project("22222222-2222-4222-8222-22222222222", "E:\\proj-b"),
+  ];
+  const settings = {
+    lanRemoteControlMemberVisibleAgents: {
+      "m-00000001": {
+        // 勾选写入方的键 = 项目主目录 path 原始串（与项目库 readProjects 同源）。
+        "E:\\proj-a": ["master", "wkr-abc123"],
+      },
+    },
+  };
+
+  it("白名单命中项目：master 哨兵展开主智能体组、worker id 展开新形状组 id", () => {
+    const ids = resolveMemberVisibleAgentGroupIds({
+      memberPersonId: "m-00000001",
+      settings,
+      projects,
+      allowedPaths: ["E:\\proj-a"],
+    });
+    // 新形状（2026-12-23 批 7 三修）：stepvoke-worker-<projectId>-<workerId>——与
+    // 0017 迁移后的库内形状一致；旧形状（stepvoke-worker-<workerId>）永远匹配不上库。
+    expect(ids.has("stepvoke-main-agent-11111111-1111-4111-8111-11111111111")).toBe(true);
+    expect(ids.has("stepvoke-worker-11111111-1111-4111-8111-11111111111-wkr-abc123")).toBe(true);
+    // 白名单外项目的勾选不展开。
+    expect([...ids].some((id) => id.includes("22222222"))).toBe(false);
+  });
+
+  it("settings 键盘符大小写/分隔符漂移经归一命中（成员 worker 组不可见缺陷修复）", () => {
+    const drifted = {
+      lanRemoteControlMemberVisibleAgents: {
+        "m-00000001": {
+          // 键用正斜杠 + 小盘符写法（漂移形态），项目库 rootPath 是反斜杠大写。
+          "e:/proj-a": ["wkr-abc123"],
+        },
+      },
+    };
+    const ids = resolveMemberVisibleAgentGroupIds({
+      memberPersonId: "m-00000001",
+      settings: drifted,
+      projects,
+      allowedPaths: ["E:\\proj-a"],
+    });
+    expect(ids.has("stepvoke-worker-11111111-1111-4111-8111-11111111111-wkr-abc123")).toBe(true);
+  });
+
+  it("未配置成员 / 空勾选 / 空 personId = 空集（fail-closed 缺省语义）", () => {
+    expect(
+      resolveMemberVisibleAgentGroupIds({
+        memberPersonId: "m-00000002",
+        settings,
+        projects,
+        allowedPaths: ["E:\\proj-a"],
+      }),
+    ).toEqual(new Set());
+    expect(
+      resolveMemberVisibleAgentGroupIds({
+        memberPersonId: "",
+        settings,
+        projects,
+        allowedPaths: ["E:\\proj-a"],
+      }),
+    ).toEqual(new Set());
+    expect(
+      resolveMemberVisibleAgentGroupIds({
+        memberPersonId: "m-00000001",
+        settings: { lanRemoteControlMemberVisibleAgents: { "m-00000001": { "E:\\proj-a": [] } } },
+        projects,
+        allowedPaths: ["E:\\proj-a"],
+      }),
+    ).toEqual(new Set());
   });
 });

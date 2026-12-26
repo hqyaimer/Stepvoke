@@ -65,12 +65,14 @@ export const commandPayloadSchemas = {
     // sessions-index 全归项目）。additive，旧 CLI 的 z.object 静默丢弃该键（回落主目录，
     // 恰是 owner 语义）。
     cwd: z.string().min(1).optional(),
-    // 成员私有 worker 会话目标（2026-12-15，specs/multi-user.md §8.2 路径 B 新建入口）：
-    // 成员在 worker 分组「新建对话」时由 UI 随草稿预热 createSession 携带（draft 组
-    // stepvoke-worker-<id> 解析）；host 连接门面按连接 principal 执法——成员经可见性
-    // 勾选集校验后开/复用其名下私有会话（cwd=成员环境，创建即归属章），owner 连接不
-    // 消费（owner 在 worker 组新建 = 既有 master 会话行为零变化）。伪造面无害：目标
-    // worker 必须在勾选集内，会话落在成员本人环境/分支。additive，旧 CLI 静默丢弃。
+    // 私有 worker 会话目标（2026-12-15，specs/multi-user.md §8.2 路径 B 新建入口；
+    // 2026-12-25 机主对齐成员行为）：worker 分组「新建对话」时由 UI 随 createSession
+    // 携带（draft 组 stepvoke-worker-<id> 解析）；host 连接门面按连接 principal 执法——
+    // 成员经可见性勾选集校验后开/复用其名下私有会话（cwd=成员环境，创建即归属章）；
+    // owner 经名册校验（存在且 active）后翻成 agentIdentity={kind:"worker"}（此前
+    // owner 连接不消费，机主新建落成无身份 master 会话却按 UI placement 摆进 worker
+    // 组——真机实锤「worker 会话自称项目总管」）。伪造面无害：两角色都以 host 真值
+    // 校验后才落身份。additive，旧 CLI 静默丢弃。
     targetWorkerId: z.string().min(1).optional(),
     permissionScope: z.literal("session").optional(),
     firstInput: z

@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  type AgentReconcileSchedule,
-  type LanRemoteControlMemberVisibleAgents,
-  type LanRemoteControlStatus,
-} from "@stepvoke/shared";
+import { type LanRemoteControlStatus } from "@stepvoke/shared";
 import { Button } from "@/components/ui/button.js";
 import { Input } from "@/components/ui/input.js";
 import { Switch } from "@/components/ui/switch.js";
@@ -12,15 +8,14 @@ import { useStepvokeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { toast } from "@/components/ui/toast.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
-import { LanRemoteControlPersonsCard } from "@/settings/LanRemoteControlPersonsCard.js";
 
 /**
  * LAN 局域网远控设置分区（正身 docs/web-remote-control/lan-remote-control.md §1.1/§4）。
  *
  * 开关/端口写 AppSettings（useSettings 统一通道 → main syncImmediateAppSettings 联动启停）；
  * 状态卡轮询 main 的 mini-relay 监听状态并展示可收藏链接（含配对码，复制即用）。
- * 配对码轮换走专用 IPC；轮换后所有旧收藏链接立即失效。用户管理卡拆
- * LanRemoteControlPersonsCard（2026-12-16，文件行数上限纪律）。
+ * 配对码轮换走专用 IPC；轮换后所有旧收藏链接立即失效。用户管理 + 对账周期已拆出
+ * 「多用户协同」页（2026-12-21 用户裁决，MultiUserCollabSection）。
  */
 
 const PORT_MIN = 1;
@@ -35,32 +30,44 @@ function PortInput({
   onCommit: (next: number) => void;
 }) {
   const { intl } = useStepvokeIntl();
-  const [draft, setDraft] = useState(String(value));
-
+  const inputRef = useRef<HTMLInputElement>(null);
+  // **非受控输入**（2026-12-21，与 ReconcileScheduleControl 终版同规）：受控 value 在
+  // 「onChange 不触发的输入」（输入法组字期间 React 抑制 onChange）下，任何一次父级重渲染
+  // 都会用旧受控值覆盖输入框 DOM（真机截图实锤：输入未完成即弹回旧值）。DOM 即编辑期唯一
+  // 事实源；已提交值变化只在未聚焦时同步；失焦/回车提交 DOM 真值（组字中的回车不提交）。
   useEffect(() => {
-    setDraft((current) => (current === String(value) ? current : String(value)));
+    const el = inputRef.current;
+    if (el && document.activeElement !== el && el.value !== String(value)) {
+      el.value = String(value);
+    }
   }, [value]);
 
-  const commit = () => {
-    const parsed = Number(draft.trim());
+  const commit = (domValue: string) => {
+    const parsed = Number(domValue.trim());
     if (!Number.isInteger(parsed) || parsed < PORT_MIN || parsed > PORT_MAX) {
-      setDraft(String(value));
+      if (inputRef.current && inputRef.current.value !== String(value)) {
+        inputRef.current.value = String(value);
+      }
       return;
     }
-    setDraft(String(parsed));
+    if (inputRef.current && inputRef.current.value !== String(parsed)) {
+      inputRef.current.value = String(parsed);
+    }
     if (parsed !== value) onCommit(parsed);
   };
 
   return (
     <Input
+      ref={inputRef}
       data-testid="settings-lan-remote-control-port"
       aria-label={intl.formatMessage({ id: "settings.lanRemoteControl.port" })}
       inputMode="numeric"
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
+      defaultValue={String(value)}
+      onBlur={(event) => commit(event.currentTarget.value)}
       onKeyDown={(event) => {
-        if (event.key === "Enter") commit();
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          commit(event.currentTarget.value);
+        }
       }}
       className="w-24"
     />
@@ -72,21 +79,11 @@ export function LanRemoteControlSettingsSection({
   port,
   onEnabledChange,
   onPortChange,
-  memberVisibleAgents,
-  agentReconcileSchedules,
-  onMemberVisibleAgentsChange,
-  onReconcileSchedulesChange,
 }: {
   enabled: boolean;
   port: number | undefined;
   onEnabledChange: (next: boolean) => Promise<void>;
   onPortChange: (next: number) => Promise<void>;
-  /** 成员可见智能体（2026-12-13 二轮修订，specs/partner-agents.md §5）：personId → 项目主目录 path → 可见智能体 id。 */
-  memberVisibleAgents: LanRemoteControlMemberVisibleAgents | undefined;
-  /** 项目对账周期（specs/partner-agents.md §7）：项目主目录 path → 周期。 */
-  agentReconcileSchedules: Record<string, AgentReconcileSchedule> | undefined;
-  onMemberVisibleAgentsChange: (next: LanRemoteControlMemberVisibleAgents) => Promise<void>;
-  onReconcileSchedulesChange: (next: Record<string, AgentReconcileSchedule>) => Promise<void>;
 }) {
   const { intl } = useStepvokeIntl();
   const platform = useOptionalPlatform();
@@ -225,13 +222,6 @@ export function LanRemoteControlSettingsSection({
           }
         />
       </SettingsGroupCard>
-      <LanRemoteControlPersonsCard
-        enabled={enabled}
-        memberVisibleAgents={memberVisibleAgents}
-        agentReconcileSchedules={agentReconcileSchedules}
-        onMemberVisibleAgentsChange={onMemberVisibleAgentsChange}
-        onReconcileSchedulesChange={onReconcileSchedulesChange}
-      />
     </>
   );
 }

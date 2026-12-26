@@ -1103,6 +1103,7 @@ export function ModelProviderSection({
   }
 
   return (
+    // 精简提示词/无输出超时两设置已移「常规」分区（2026-12-18 用户反馈「不属于模型设置」）。
     <ModelProviderSectionLayout
       description={intl.formatMessage({ id: "settings.modelProviderDescription" })}
       refreshLabel={intl.formatMessage({ id: "settings.modelProvider.refresh" })}

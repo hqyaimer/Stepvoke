@@ -286,6 +286,12 @@ export interface AgentRuntimeConfig {
   // Context Builder config
   systemPrompt?: string;
   /**
+   * 精简提示词注入模式（0.0.8 批 4，specs/concise-prompt-mode.md）：concise = builder
+   * 走完全独立的最小提示词第四路径。进程级快照——bootstrap 由 CLI 配置（env 注入）
+   * 填充，进程生命周期内恒定；已存在会话不切换（KV cache 保护）。
+   */
+  promptInjectionMode?: "standard" | "concise";
+  /**
    * 动态工作流子代理的身份输入：在场即让
    * context builder 走「基座 + 工作流子代理契约 + persona 叠加」路径，而不是把 persona 当
    * `systemPrompt` 整段替换。与 `systemPrompt` 互斥（builder 抛错）。

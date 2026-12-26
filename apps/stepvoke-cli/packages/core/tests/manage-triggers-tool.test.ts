@@ -763,8 +763,8 @@ describe("ManageTriggers tool", () => {
   // create 侧由输入 schema 刻意不收 system config 形状兜底（模型无法伪造）。
   it("system 条目拒绝 set_status/delete/update，注册表保持原样", async () => {
     const systemEntry = {
-      id: "trg-ops-panel",
-      name: "运营面板订阅",
+      id: "trg-agent-reconcile",
+      name: "多用户进度巡检",
       ownerAgentId: "master",
       groupId: null,
       config: {
@@ -813,7 +813,7 @@ describe("ManageTriggers tool", () => {
     expect(registry.triggers).toHaveLength(1);
     expect(registry.triggers[0]?.status).toBe("active");
     expect(registry.triggers[0]?.deleted).toBeUndefined();
-    expect(registry.triggers[0]?.name).toBe("运营面板订阅");
+    expect(registry.triggers[0]?.name).toBe("多用户进度巡检");
   });
 
   it("create 输入无法伪造 system config（schema 刻意不收该形状）", () => {

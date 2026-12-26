@@ -5,6 +5,7 @@ import { memo, type ReactNode } from "react";
 import type { useSortable } from "@dnd-kit/sortable";
 import {
   Ellipsis,
+  FileDown,
   FolderMinus,
   Folders,
   ListFilter,
@@ -68,6 +69,8 @@ export interface ProjectRowActionInput {
   onOpenDeviceSettings?(): void;
   onManageProjects?(): void;
   onRemoveEntry?(): void;
+  /** 导出为模板（specs/project-templates.md §9）；回调缺席 = 门控隐藏（机主+桌面+本地项目）。 */
+  onExportTemplate?(): void;
   onCreate(): void;
   onViewFiles?(rootPath: string): void;
   onEdit(): void;
@@ -125,6 +128,19 @@ export function useProjectRowActionLists(input: ProjectRowActionInput) {
             label: msg("removeEntry"),
             icon: FolderMinus,
             run: input.onRemoveEntry,
+          },
+        ]
+      : []),
+    // 导出为模板（specs/project-templates.md §9）：入口由回调缺席门控（机主+桌面+本地项目
+    // 才接线）；与删除同组、管理项目前，分隔线让「破坏性/管理面」与「导出」各成一段。
+    ...(input.onExportTemplate
+      ? [
+          {
+            id: "export-template",
+            label: msg("exportTemplate"),
+            icon: FileDown,
+            run: input.onExportTemplate,
+            separatorBefore: true,
           },
         ]
       : []),
@@ -262,9 +278,11 @@ export function ProjectRowActionButtons({
 }
 
 /**
- * 成员会话过滤切换（2026-12-13 二轮裁决，specs/multi-user.md §6.1）：项目名称行右侧的
- * 「全部 / 与我相关」切换按钮——成员角色可见（机主全量视图零回归），激活态高亮；状态
- * 存 sessionFilterStore（按项目），TaskGroupedView 消费同一 store 过滤会话行。
+ * 会话过滤切换（2026-12-13 二轮裁决 + 2026-12-18 机主增补，specs/multi-user.md §6.1）：
+ * 智能体页头部（ProjectHeaderActions）的过滤切换按钮——成员是「全部 / 与我相关」，机主是
+ * 「全部 / 只看自己的」（隐藏成员归属会话），激活态高亮；状态存 sessionFilterStore（按
+ * 项目，同一布尔两角色语义各自成立），TaskGroupedView 消费同一 store 按角色分流过滤。
+ * 只放头部不放项目行（2026-12-21 用户裁决）：过滤对象是会话，项目列表页没有会话可过滤。
  */
 export function MemberSessionFilterToggle({ projectId }: { projectId: string }) {
   const principal = usePrincipal();
@@ -273,9 +291,14 @@ export function MemberSessionFilterToggle({ projectId }: { projectId: string }) 
   );
   const toggle = useMemberSessionFilterStore((state) => state.toggle);
   const { intl } = useStepvokeIntl();
-  if (principal.role !== "member") return null;
+  if (principal.role !== "member" && principal.role !== "owner") return null;
   const label = intl.formatMessage({
-    id: relatedOnly ? "project.sessionFilterRelated" : "project.sessionFilterAll",
+    id:
+      relatedOnly
+        ? principal.role === "owner"
+          ? "project.sessionFilterMine"
+          : "project.sessionFilterRelated"
+        : "project.sessionFilterAll",
   });
   return (
     <TaskRowActionButton
@@ -321,6 +344,8 @@ export type ProjectNodeProps = {
   onEdit(): void;
   onDelete(): void;
   onPin(): void;
+  /** 导出为模板（specs/project-templates.md §9）；缺席 = 门控隐藏入口。 */
+  onExportTemplate?(): void;
   onMove(task: { workspacePath: string; workspaceIdentity?: string; taskId: string }): void;
   onSelect: ProjectSidebarProps["onSelectTask"];
   refresh(): Promise<void>;
@@ -349,6 +374,7 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
   onEdit,
   onDelete,
   onPin,
+  onExportTemplate,
   onSelect,
   refresh,
   availability = DEFAULT_AVAILABILITY,
@@ -391,6 +417,7 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
       onOpenDeviceSettings,
       onManageProjects,
       onRemoveEntry,
+      onExportTemplate,
       onCreate,
       onViewFiles,
       onEdit,
@@ -547,8 +574,6 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
                 data-testid="virtual-project-actions"
                 className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project-row:opacity-100 group-focus-within/project-row:opacity-100 [&:has([data-state=open])]:opacity-100 [@media(hover:none)]:opacity-100"
               >
-                {/* 成员会话过滤切换（specs/multi-user.md §6.1，项目名称行右侧；成员角色可见）。 */}
-                <MemberSessionFilterToggle projectId={project.id} />
                 <ProjectRowActionButtons
                   management={management}
                   files={files}

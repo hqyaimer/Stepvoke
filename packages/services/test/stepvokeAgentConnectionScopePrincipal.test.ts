@@ -355,3 +355,115 @@ describe("连接门面成员复用转发就绪前置（multi-user §12.18）", (
     expect(ack.result).toMatchObject({ type: "createSession", sessionId: "sess-ua-new" });
   });
 });
+
+// 机主 worker 组新建对话（2026-12-25 机主对齐成员行为，specs/multi-user.md §12.18）：
+// owner createSession 携带 targetWorkerId（worker 分组「新建对话」）时名册执法并翻成
+// agentIdentity={kind:"worker"}——此前 owner 连接不消费该字段，机主新建落成无身份
+// master 会话却按 UI placement 摆进 worker 组（真机实锤：会话自称项目总管）。
+describe("连接门面机主 worker 组新建对话（multi-user §12.18 机主对齐）", () => {
+  function makeOwnerEnvelope(targetWorkerId?: string) {
+    return {
+      type: "createSession" as const,
+      sessionId: null,
+      clientId: "client-1",
+      payload: {
+        workspaceId: "E:/ws",
+        firstInput: { text: "学习一下这个模板" },
+        ...(targetWorkerId ? { targetWorkerId } : {}),
+      },
+    };
+  }
+
+  it("名册命中：targetWorkerId 翻成 agentIdentity={kind:worker} 随信封转发", async () => {
+    const { base, sendConversationCommandV4 } = makeBase();
+    const { service } = createStepvokeAgentConnectionScope(
+      base,
+      {
+        connectionId: "conn-1",
+        clientMode: "desktop-continuous",
+        principal: { personId: "owner", role: "owner" as const },
+      },
+      {
+        resolveOwnerWorkerIdentity: async () => ({
+          workerId: "wkr-1ee8c057",
+          workerName: "内容生产",
+        }),
+      },
+    );
+    await handshake(service);
+    await service.sendConversationCommandV4({
+      workspacePath: "E:/ws",
+      envelope: makeOwnerEnvelope("wkr-1ee8c057"),
+    });
+    expect(sendConversationCommandV4).toHaveBeenCalledTimes(1);
+    const forwarded = sendConversationCommandV4.mock.calls[0]?.[0] as {
+      envelope: { type: string; payload: Record<string, unknown> };
+    };
+    expect(forwarded.envelope.type).toBe("createSession");
+    expect(forwarded.envelope.payload.agentIdentity).toEqual({
+      kind: "worker",
+      workerId: "wkr-1ee8c057",
+    });
+    // targetWorkerId 原样保留（additive，CLI 侧只认 agentIdentity）。
+    expect(forwarded.envelope.payload.targetWorkerId).toBe("wkr-1ee8c057");
+    expect(forwarded.envelope.payload.firstInput).toMatchObject({ text: "学习一下这个模板" });
+  });
+
+  it("名册未命中：fail-closed 拒建（fault.command.workerNotFound），不转发", async () => {
+    const { base, sendConversationCommandV4 } = makeBase();
+    const { service } = createStepvokeAgentConnectionScope(
+      base,
+      {
+        connectionId: "conn-1",
+        clientMode: "desktop-continuous",
+        principal: { personId: "owner", role: "owner" as const },
+      },
+      {
+        resolveOwnerWorkerIdentity: async () => null,
+      },
+    );
+    await handshake(service);
+    await expect(
+      service.sendConversationCommandV4({
+        workspacePath: "E:/ws",
+        envelope: makeOwnerEnvelope("wkr-deleted"),
+      }),
+    ).rejects.toThrow("fault.command.workerNotFound");
+    expect(sendConversationCommandV4).not.toHaveBeenCalled();
+  });
+
+  it("无 targetWorkerId / 选项缺席：信封原样透传（不注入，行为回本批前）", async () => {
+    const { base, sendConversationCommandV4 } = makeBase();
+    // 旧宿主/测试形态：选项缺席。
+    const withoutOption = createStepvokeAgentConnectionScope(base, {
+      connectionId: "conn-1",
+      clientMode: "desktop-continuous",
+      principal: { personId: "owner", role: "owner" as const },
+    });
+    await handshake(withoutOption.service);
+    await withoutOption.service.sendConversationCommandV4({
+      workspacePath: "E:/ws",
+      envelope: makeOwnerEnvelope("wkr-1"),
+    });
+    const plain = createStepvokeAgentConnectionScope(base, {
+      connectionId: "conn-2",
+      clientMode: "desktop-continuous",
+      principal: { personId: "owner", role: "owner" as const },
+    });
+    await handshake(plain.service);
+    await plain.service.sendConversationCommandV4({
+      workspacePath: "E:/ws",
+      envelope: makeOwnerEnvelope(),
+    });
+    const forwarded = sendConversationCommandV4.mock.calls[0]?.[0] as {
+      envelope: { payload: Record<string, unknown> };
+    };
+    expect(forwarded.envelope.payload.agentIdentity).toBeUndefined();
+    expect(forwarded.envelope.payload.targetWorkerId).toBe("wkr-1");
+    const forwardedSecond = sendConversationCommandV4.mock.calls[1]?.[0] as {
+      envelope: { payload: Record<string, unknown> };
+    };
+    expect(forwardedSecond.envelope.payload.agentIdentity).toBeUndefined();
+    expect(forwardedSecond.envelope.payload.targetWorkerId).toBeUndefined();
+  });
+});

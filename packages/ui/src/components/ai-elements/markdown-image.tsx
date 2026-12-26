@@ -29,6 +29,8 @@ export type MarkdownImageProps = ComponentProps<"img"> & {
   node?: unknown;
   workspacePath?: string;
   workspaceHomePath?: string;
+  /** 当前 md 源文件绝对路径；同目录相对图片引用按其所在目录解析。 */
+  sourceFilePath?: string;
   sessionId?: string;
   readAttachment?: (params: {
     sessionId: string;
@@ -148,6 +150,7 @@ export function MarkdownImage({
   readAttachment,
   sessionId,
   src,
+  sourceFilePath,
   workspacePath,
   workspaceHomePath,
   ...props
@@ -157,11 +160,20 @@ export function MarkdownImage({
   const resolvedSrc = typeof src === "string" ? src : "";
   const artifactRef = useMemo(() => decodeMarkdownArtifactImageSource(resolvedSrc), [resolvedSrc]);
   const localImageLink = useMemo(() => {
-    const fileLink = resolveMarkdownFileLink(workspacePath, resolvedSrc, {
-      homePath: workspaceHomePath,
-    });
-    return fileLink && isImagePreviewPath(fileLink.path) ? fileLink : null;
-  }, [resolvedSrc, workspaceHomePath, workspacePath]);
+    const resolveLocalLink = (relativeBasePath?: string) => {
+      const fileLink = resolveMarkdownFileLink(workspacePath, resolvedSrc, {
+        homePath: workspaceHomePath,
+        ...(relativeBasePath ? { relativeBasePath } : {}),
+      });
+      return fileLink && isImagePreviewPath(fileLink.path) ? fileLink : null;
+    };
+    // md 预览场景优先按 md 所在目录解析同目录引用；base 解析被拒绝时
+    // 回退 workspace 根口径，保持旧行为兜底。
+    return (
+      resolveLocalLink(sourceFilePath) ??
+      (sourceFilePath ? resolveLocalLink() : null)
+    );
+  }, [resolvedSrc, sourceFilePath, workspaceHomePath, workspacePath]);
   const [localImageDataUrl, setLocalImageDataUrl] = useState<string | null>(null);
   const [localImageFailed, setLocalImageFailed] = useState(false);
   const [artifactImageUrl, setArtifactImageUrl] = useState<string | null>(null);

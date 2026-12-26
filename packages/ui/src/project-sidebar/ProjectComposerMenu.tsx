@@ -691,7 +691,9 @@ function ComposerAgentMenu({
   // 停用即隐藏（2026-11-17 裁决）：下拉与侧栏同一投影口径，只列 active worker 的组。
   const { workers } = useWorkers(workspacePath);
   const agents = useMemo(() => {
-    const activeWorkerGroupIds = new Set(workers.map((worker) => workerGroupId(worker.id)));
+    const activeWorkerGroupIds = new Set(
+      workers.map((worker) => workerGroupId(project.id, worker.id)),
+    );
     const own = structure.groups.filter(
       (group) =>
         group.projectId === project.id &&
