@@ -1,46 +1,62 @@
-version: 0.0.7
+version: 0.0.8
 files:
-  - url: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.7/Stepvoke-0.0.7-mac-x64.zip
-    sha512: d29A5nIl8JcaZkctrYyYcGlBM5FqZ2NKUpD4wTJ5+Xdf5xKL00Drto7TSicYDbCZYhOB8X6fwI45eugrpiG5ow==
-    size: 288013461
-  - url: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.7/Stepvoke-0.0.7-mac-x64.dmg
-    sha512: apk6UnfGlYHqlqZlqX6NF2arFSsNTv6XEHq7QD/zuJp/3yEjhNa0Hbie/SvZpSa59z4NdKpQAS3nkFxLC6O4HA==
-    size: 295564648
-path: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.7/Stepvoke-0.0.7-mac-x64.zip
-sha512: d29A5nIl8JcaZkctrYyYcGlBM5FqZ2NKUpD4wTJ5+Xdf5xKL00Drto7TSicYDbCZYhOB8X6fwI45eugrpiG5ow==
-releaseDate: '2026-12-17T16:18:35.302Z'
+  - url: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.8/Stepvoke-0.0.8-mac-x64.zip
+    sha512: NMZTzb5kRs5l8vg8K6gTsx2hnXSYMEhf+PQg0qOhEwe3fm92bq1AYBYh/TUPILUq/YDDixKLrksRpTRk/Ss8vA==
+    size: 287965483
+  - url: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.8/Stepvoke-0.0.8-mac-x64.dmg
+    sha512: ls83ka0kAcDDuFCvfRrDQpV42s5o8tzhL08E3wTI7OInJA/6XFHW2eb3ynlKkbscpEu8uUTZFgIHbI8nOX0a0A==
+    size: 295545994
+path: https://github.com/hqyaimer/Stepvoke/releases/download/v0.0.8/Stepvoke-0.0.8-mac-x64.zip
+sha512: NMZTzb5kRs5l8vg8K6gTsx2hnXSYMEhf+PQg0qOhEwe3fm92bq1AYBYh/TUPILUq/YDDixKLrksRpTRk/Ss8vA==
+releaseDate: '2026-12-28T09:10:26.417Z'
 minimumSystemVersion: 22.0.0
 
 releaseNotes: |-
-  # v0.0.7 更新说明
+  # v0.0.8 更新说明
 
-  **多用户体系上线：局域网远控升级为一套完整的多人协作系统。** 现在可以为团队成员开设成员账号，
-  成员用浏览器打开专属链接即可进入项目与智能体协作，各自的消息、会话、工作环境相互隔离。
+  **项目模板上线，智能体启动更快、运营面板更轻。** 本版本把「建项目」从白手起家变成选模板即用，
+  大幅精简智能体开场的提示词开销；同时按用户反馈下线运营面板，审核改为在会话中直接确认，进度
+  记录并入消息总览。
 
-  ## 成员访问与授权
+  ## 项目模板
 
-  - 设置页新增「用户管理」：为每位成员生成专属访问链接（免密码，链接即身份，可随时停用/吊销）；
-  - 成员用手机或电脑浏览器打开专属链接即可访问（桌面客户端连接将在后续版本提供）；
-  - 按人授权可访问的项目：未授权的项目对成员不可见、不可操作，收回授权即时生效；
-  - 成员发送的消息自动归属到本人名下，不再与主用户混淆；
-  - 会话列表新增「全部 / 与我相关」筛选，主用户可快速找到与自己相关的协作会话。
+  - 新建项目可选模板：一键复制完整项目（智能体编制、触发器、骨架文件），补上环境变量即可运行；
+  - 内置「空白」「通用运营」两套模板，随包附带；
+  - 支持 zip 包 / GitHub 目录包 / git 仓库三种方式导入模板；
+  - 项目可一键「导出为模板」：直接导出（原样复制），或智能导出（主智能体自动裁剪密钥等敏感内容、
+    生成环境变量待填清单，敏感值不会进入模板包）。
 
-  ## 用户代理（分管合伙人）
+  ## 更快的响应
 
-  - 每位成员在被授权的项目内自动获得一个「用户代理」智能体，代表成员与项目主智能体及各 worker 沟通协作；
-  - 主用户可逐成员勾选其可见的智能体（缺省只见自己的用户代理，master 始终保留）；
-  - 智能体间共享文件引入共享登记表：文件对哪些智能体/成员可见有据可查。
+  - 新增「精简提示词」模式（设置 → 常规）：大幅精简智能体开场的系统提示词，项目规则与协作契约
+    改为按需读取的知识包，显著降低首个字的等待；项目协作规范等内容不受影响；
+  - 工具清单按需加载：智能体按任务需要才看到相关工具，降低每次请求的固定开销；
+  - 「无输出超时」时长可在设置中调整，模型卡住时自动恢复。
 
-  ## 成员环境隔离
+  ## 运营面板退役，审核更直接
 
-  - 成员的会话运行在按人隔离的 git worktree 中，成员之间、成员与主用户互不干扰；
-  - 成员在自己的环境里提交成果，主智能体合并时保全成员的提交历史（只 merge，不做 rebase）；
-  - 每个会话至多归属一位成员，机主可只读围观成员的会话。
-  - **注意：该功能需要本机已安装 Git**（Windows 安装包暂未内置精简版 Git，后续版本随包内置；
-    macOS / Linux 使用系统 git）。未安装 Git 时成员环境隔离相关功能会被明确拦截提示。
+  - 运营面板下线：进度记录完整保留，直接显示在消息总览（看板）时间线上；
+  - 对外内容审核改为更直接的方式：主智能体把待发布内容整理为待审核文件，在会话中逐项与你确认，
+    通过后才发布；
+  - 反馈功能下线（各项目可直接在规则中约定反馈方式）。
 
-  ## 其他更新
+  ## 多用户协作
 
-  - LAN 远控默认端口由 43112 改为 29901（旧端口段易被 Windows 系统保留，导致每次启动随机换端口）；
-  - 修复成员页面把机主消息渲染成成员自己发送的问题；
-  - 多项用户管理体验优化（添加成员一步式设置、成员列表与授权状态更清晰）。
+  - 机主在 worker 分组「新建对话」即直接与该 worker 开启会话，智能体身份不再漂移；
+  - 成员页面正确显示被授权可见的 worker 智能体分组；
+  - 主智能体的「多用户进度巡检」触发器（原「对账」）更名并仅对设置过成员的项目出现，未使用
+    多用户的项目不再显示该条目；
+  - 会话列表新增「只看自己的」过滤；成员会话的完成通知可按需关闭；智能体分组内会话默认显示
+    5 条，可「显示更多」。
+
+  ## 触发器与会话
+
+  - 无绑定会话的触发器点击可打开「触发记录」整页，倒序列出它创建过的会话，点击跳转；
+  - 修复触发器定时会话「改名失败」的问题，侧栏标题正确显示触发器名；
+  - 修复切换项目时残留上一个项目整页视图（消息总览 / 触发记录 / 环境变量）的问题。
+
+  ## 设置与其他
+
+  - 设置页精简：隐藏低频分区（个性化、记忆、命令、钩子等），常用设置更聚焦；
+  - 新建项目流程移除设备相关选项；智谱品牌卡与套餐卡下线（已登录用户的模型不受影响）；
+  - 多项稳定性修复。
