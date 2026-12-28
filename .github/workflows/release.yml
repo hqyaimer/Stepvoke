@@ -94,8 +94,34 @@ jobs:
           pnpm install || (sleep 15 && pnpm install)
           pnpm bootstrap
 
+      # macOS DMG 收尾 hdiutil detach 偶发 "Resource busy"（run #22 mac-x64 实况，
+      # dmgbuild 内部 detach_retries 也没救回来）：①打包前关掉 Spotlight 全局索引
+      # （mds 对新挂载卷的索引占用是社区公认首要嫌疑；无 mds 环境 no-op）；②mac 整包
+      # 重试一次——napari#1611 同款「首跑挂、重跑好」形态；win/linux 保持单次不受影响。
+      - name: Disable Spotlight indexing (macOS DMG detach flake mitigation)
+        if: runner.os == 'macOS'
+        run: sudo mdutil -a -i off || true
+
       - name: Bundle desktop installer
+        if: runner.os != 'macOS'
         run: pnpm bundle:desktop -- --os ${{ matrix.target }} --arch ${{ matrix.arch }}
+
+      - name: Bundle desktop installer (macOS, retry once)
+        if: runner.os == 'macOS'
+        run: |
+          attempt=1
+          while true; do
+            if pnpm bundle:desktop -- --os ${{ matrix.target }} --arch ${{ matrix.arch }}; then
+              exit 0
+            fi
+            if [ "$attempt" -ge 2 ]; then
+              echo "::error::macOS bundle failed twice (Spotlight mitigation active in both attempts); giving up."
+              exit 1
+            fi
+            echo "::warning::macOS bundle attempt ${attempt} failed (DMG detach flakes are intermittent); retrying once."
+            attempt=$((attempt + 1))
+            sleep 15
+          done
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@v4
