@@ -66,6 +66,23 @@ Stepvoke 的方案：**静态 manifest（latest\*.yml）+ GitHub Release 附件*
 平台目录命名 = 客户端 `getElectronReleasePlatform()`（`windows-x86_64` / `darwin-aarch64` /
 `darwin-x86_64` / `linux-x86_64`），改名必须与代码同步。
 
+### 重跑失败发布的守卫（2026-12-28，v0.0.8 发布事故）
+
+对失败的 release run 用 **Re-run failed jobs** 部分重跑是危险的：只有失败的 job 会重建，
+其余平台的构建产物一过 retention 就已被清理，release job 只拿到部分 artifact。v0.0.8 首发时
+release job 因此在改写清单步骤 ENOENT，且此前已把一个只带 mac-arm64 资产的残缺 Release
+发布了出去（feed 未受影响：manifests 推送在后续步骤，从未成功，updates 分支停留上一版本）。
+
+落地两道防线（release.yml）：
+
+- **产物完整性守卫**：release job 在动 Release 之前机械校验四平台 `latest*.yml` 与主安装包
+  （exe / dmg×2 / zip×2 / AppImage）齐备，缺失即失败并指引 Re-run ALL jobs。
+- **构建产物 retention 1 → 3 天**：给隔日重跑留窗口。
+
+重发操作（同版本号，v0.0.5 有先例）：删远端 tag（已发布 Release 自动退回草稿）→ 把 tag 重打
+到修复提交并推送 → 流水线整跑重发；Create release 步骤幂等（view→edit 转正 + `--clobber`
+覆盖同名资产），残缺 Release 会被整跑补齐，无需手工删 Release。
+
 ### 自动更新启用矩阵（构建期 env）
 
 | env                                                                 | 作用                                                            | 首版默认                          |

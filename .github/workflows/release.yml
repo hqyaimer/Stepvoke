@@ -101,7 +101,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.target }}-${{ matrix.arch }}
-          retention-days: 1
+          # 3 天（v0.0.8 发布事故 2026-12-28）：1 天保留下隔日重跑失败 job，其余平台产物
+          # 已过期，release job 只拿到部分 artifact（见 release job 的 Guard 步骤）。
+          retention-days: 3
           if-no-files-found: error
           path: |
             packages/desktop/dist/*.exe
@@ -131,6 +133,35 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
+
+      # 残缺产物守卫（v0.0.8 发布事故 2026-12-28）：对失败 run 做 "Re-run failed jobs"
+      # 只会重建失败的 job，其余平台的构建产物一过 retention 就已被清理，release job
+      # 只拿到部分 artifact——当时改写清单步骤 ENOENT 之外，还把只带 mac-arm64 资产的
+      # 残缺 Release 发布了出去（feed 未受影响：manifests 推送在后续步骤，从未成功）。
+      # 动 Release 之前先机械校验四平台清单与主安装包齐备，缺失即失败并指引整跑重发。
+      - name: "Guard: require all four platform artifacts"
+        run: |
+          missing=0
+          require() {
+            if ! compgen -G "$1" >/dev/null; then
+              echo "::error::release artifact missing: $1"
+              missing=1
+            fi
+          }
+          require "artifacts/dist-win-x64/latest.yml"
+          require "artifacts/dist-win-x64/*.exe"
+          require "artifacts/dist-mac-arm64/latest-mac.yml"
+          require "artifacts/dist-mac-arm64/*.dmg"
+          require "artifacts/dist-mac-arm64/*.zip"
+          require "artifacts/dist-mac-x64/latest-mac.yml"
+          require "artifacts/dist-mac-x64/*.dmg"
+          require "artifacts/dist-mac-x64/*.zip"
+          require "artifacts/dist-linux-x64/latest-linux.yml"
+          require "artifacts/dist-linux-x64/*.AppImage"
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::四平台构建产物不完整（多半是部分重跑时其余平台产物已过 retention 被清理）。请到 Actions 页对本 run 选 Re-run ALL jobs 整跑重发，不要只重跑失败 job。"
+          fi
+          exit "$missing"
 
       - name: Collect release files
         run: |
